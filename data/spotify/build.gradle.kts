@@ -12,3 +12,12 @@ dependencies {
     compileOnly(files("libs/spotify-app-remote-release-0.8.0.aar"))
     testImplementation(files("libs/spotify-app-remote-release-0.8.0.aar"))
 }
+
+android {
+    defaultConfig {
+        // Required by the Spotify auth library manifest (also set in :app). Redirect: innovadrive://spotify-callback
+        manifestPlaceholders["redirectSchemeName"] = "innovadrive"
+        manifestPlaceholders["redirectHostName"] = "spotify-callback"
+        manifestPlaceholders["redirectPathPattern"] = ".*"
+    }
+}
