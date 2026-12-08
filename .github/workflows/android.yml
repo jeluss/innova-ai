@@ -1,0 +1,76 @@
+name: Android APK
+
+on:
+  push:
+    branches: [ "main", "ccr-*", "claude/**" ]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      INNOVA_VERSION_CODE: ${{ github.run_number }}
+      INNOVA_VERSION_SUFFIX: "+${{ github.run_number }}"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --continue --stacktrace
+
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Build release APK (minified)
+        # Signed with the user's key when INNOVA_KEYSTORE_* secrets exist, otherwise with the repo debug key
+        # so it installs/updates over the debug APK.
+        env:
+          INNOVA_KEYSTORE_B64: ${{ secrets.INNOVA_KEYSTORE_B64 }}
+          INNOVA_KEYSTORE_PASSWORD: ${{ secrets.INNOVA_KEYSTORE_PASSWORD }}
+          INNOVA_KEY_ALIAS: ${{ secrets.INNOVA_KEY_ALIAS }}
+          INNOVA_KEY_PASSWORD: ${{ secrets.INNOVA_KEY_PASSWORD }}
+        run: |
+          if [ -n "$INNOVA_KEYSTORE_B64" ]; then
+            echo "$INNOVA_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export INNOVA_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          fi
+          ./gradlew :app:assembleRelease --stacktrace
+
+      - name: Collect APKs
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/debug/app-debug.apk "out/INNOVA-Drive-debug-${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/release/app-release*.apk "out/INNOVA-Drive-${{ github.run_number }}.apk"
+          ls -la out
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: INNOVA-Drive-apk-${{ github.run_number }}
+          path: out/*.apk
+          retention-days: 30
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-${{ github.run_number }}
+          path: "**/build/reports/tests/"
+          retention-days: 14

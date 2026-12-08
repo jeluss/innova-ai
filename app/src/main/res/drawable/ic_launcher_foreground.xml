@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- INNOVA mark: a stylised road chevron / "A" apex in electric blue on graphite. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#00000000" android:strokeColor="#84ADFF" android:strokeWidth="5"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M36,72 L54,34 L72,72" />
+    <path android:fillColor="#00000000" android:strokeColor="#F3F5F8" android:strokeWidth="5"
+        android:strokeLineCap="round" android:pathData="M46,60 L62,60" />
+</vector>
