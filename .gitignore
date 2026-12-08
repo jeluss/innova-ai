@@ -10,3 +10,4 @@ captures/
 !config/debug.keystore
 release-signing.properties
 /screenshots/tmp/
+.claude/worktrees/
