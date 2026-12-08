@@ -19,6 +19,8 @@ data class RadioStation(
     val bitrateKbps: Int?,
     /** Result of Radio Browser's last health check; false = known broken. */
     val lastCheckOk: Boolean,
+    /** Optional container hint, e.g. "application/x-mpegURL" for HLS links not ending in .m3u8 (Radio Browser `hls` flag). */
+    val mimeTypeHint: String? = null,
 )
 
 enum class RadioCategory(val tag: String?) {
@@ -125,6 +127,8 @@ interface LocalMediaRepository {
     suspend fun addFolder(treeUri: String): DataResult<LocalFolder>
     suspend fun removeFolder(treeUri: String)
     suspend fun items(folderUri: String, kind: LocalMediaKind? = null): DataResult<List<LocalMediaItem>>
+    /** Folder (granted tree) that contains [itemUri], or null if not inside any granted folder. */
+    suspend fun folderOf(itemUri: String): LocalFolder?
     suspend fun rescan(): DataResult<Int>
     suspend fun savePosition(uri: String, positionMs: Long)
     suspend fun lastPosition(uri: String): Long

@@ -80,6 +80,7 @@ internal class FakeLocalMediaRepository : LocalMediaRepository {
     override suspend fun rescan(): DataResult<Int> = DataResult.Success(0, provenance)
     override suspend fun savePosition(uri: String, positionMs: Long) { positions[uri] = positionMs }
     override suspend fun lastPosition(uri: String): Long = positions[uri] ?: 0L
+    override suspend fun folderOf(itemUri: String): LocalFolder? = folders.value.firstOrNull { itemUri.startsWith(it.uri) }
 }
 
 internal fun localItem(folder: String, n: Int, kind: LocalMediaKind = LocalMediaKind.AUDIO) = LocalMediaItem(
