@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Overrides :media's file of the same name (a library's resources win over its dependencies').
+  One APK = one com.google.android.gms.car.application descriptor, so it must list both:
+  Tier 1 media service and Tier 2/3 Car App Library templates.
+-->
+<automotiveApp>
+    <uses name="media" />
+    <uses name="template" />
+</automotiveApp>

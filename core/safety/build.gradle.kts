@@ -5,5 +5,4 @@ plugins {
 dependencies {
     implementation(project(":core:common"))
     implementation(libs.androidx.core.ktx)
-    implementation(project(":core:location"))
 }
