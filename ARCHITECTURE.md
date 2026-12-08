@@ -1,0 +1,113 @@
+# INNOVA Drive — Architecture (binding for all contributors / agents)
+
+Priority order for every decision: **Android Auto compatibility > stability > functionality > premium design > performance.**
+
+## 1. Android Auto integration strategy (decided after Fermata analysis)
+
+Fermata Auto (GPL-3.0) draws custom UI on Android Auto in two ways:
+1. `CATEGORY_PROJECTION` services built on `aauto.aar` — an unofficial, reverse-engineered GMS car SDK
+   (unclear license, Xposed hooks). **Rejected**: licensing risk and breaks with AA updates.
+2. `MirrorServiceFS`: an **official Car App Library `CarAppService` in the NAVIGATION category**,
+   which receives a drawing `Surface` (`AppManager.setSurfaceCallback`) and renders arbitrary content
+   through a `VirtualDisplay`. **Adopted** (re-implemented from scratch, no GPL code copied).
+
+Fermata performs no parking detection at all. We do (see §4).
+
+INNOVA therefore ships three tiers in one APK:
+
+| Tier | Component | API | Status |
+|---|---|---|---|
+| 1 | `InnovaMediaService` (`:media`) — Media3 `MediaLibraryService` | Official media app API | Always on. Appears in AA media launcher, works in Coolwalk split-screen next to Google Maps, steering-wheel keys. Radio, local music, favourites. |
+| 2 | `InnovaPoiCarAppService` (`:car`) — Car App Library, category **POI** | Official templates | Enabled by default. Fuel, nearby places, weather, trip as list/pane/grid templates; navigation handed to Google Maps via `CarContext.startCarApp(ACTION_NAVIGATE)`. Does not compete with Maps. |
+| 3 | `InnovaSurfaceCarAppService` (`:car`) — Car App Library, category **NAVIGATION** + `ACCESS_SURFACE` | Official library, non-standard use | **Disabled by default** (`android:enabled="false"`). Phone setting "Gelişmiş araç ekranı (deneysel)" swaps tier 2 ↔ tier 3 with `PackageManager.setComponentEnabledSetting` (never both enabled). Renders the full INNOVA Compose UI (`:ui:car`) into a `VirtualDisplay` + `Presentation`; touch from `SurfaceCallback.onClick/onScroll/onFling/onScale`. Required for video/TV on the car screen. Risk: AA may treat it as the active map app; must be verified on the real car. |
+
+Sideloaded car apps require Android Auto developer settings → "Unknown sources". Documented in COMPATIBILITY.md.
+
+Google Maps is never re-implemented. Destinations are sent with `google.navigation:` intents (phone) or
+`CarContext.ACTION_NAVIGATE` with `geo:` URI (car). We never claim to read Maps' active route.
+
+## 2. Modules and ownership
+
+| Module | Owner (agent) | Content |
+|---|---|---|
+| `:core:model` | Orchestrator only | Domain models + repository interfaces. **The contract.** Changes only via orchestrator. |
+| `:core:common` | Orchestrator | Dispatchers, `ApplicationScope`, `Backoff`, `ConnectivityMonitor`, `NavigationIntents`. |
+| `:core:design` | UI/UX | Tokens (`Tokens.kt` is the only colour source), theme, components. |
+| `:core:network` | Backend | OkHttp/Retrofit/Json, `toAppError()`, redacting logger. |
+| `:core:settings` | Backend | DataStore `SettingsRepository`, Keystore-backed `SecretStore`. |
+| `:core:location` | Backend | Location provider (fused, fallback LocationManager), permission state. |
+| `:core:safety` | Android Auto | `SafetyController` implementation. |
+| `:data:fuel/weather/traffic/places/trip/radio` | Backend | Repositories + Room/cache. |
+| `:data:tv/youtube/spotify/localmedia` | Multimedia | IPTV/M3U/XMLTV, YouTube Data API, Spotify App Remote, SAF media. |
+| `:media` | Android Auto (service) / Multimedia (player details) | Media3 `MediaLibraryService`, ExoPlayer, browse tree. |
+| `:car` | Android Auto | Car App services, template screens, surface host. |
+| `:ui:car` | UI/UX | Car-screen Compose UI (landscape 800×480 … 1280×720), state holders. |
+| `:app` | UI/UX (phone UI) / Orchestrator (wiring) | Phone UI, onboarding, settings, Hilt app. |
+
+Never edit a module you do not own; ask the orchestrator (write the request in your report).
+
+## 3. Code rules
+
+- Kotlin, coroutines/Flow, Hilt. Each data module binds its own implementation with
+  `@Module @InstallIn(SingletonComponent::class) abstract class XModule { @Binds ... }`.
+- Repositories return `DataResult<T>`; never throw to UI. Map exceptions with `toAppError()`.
+- **No fabricated data.** No placeholder prices, fake songs, fake channels or invented URLs. If data is
+  missing return `DataResult.Error(AppError.NoData | MissingApiKey | Unsupported)`. Demo mode, if ever added,
+  is a separate explicit setting and visibly labelled.
+- Every user-visible string in `res/values/strings.xml` (Turkish, default) of the owning module.
+  English in `values-en` is optional.
+- Colours/radii/spacing only from `InnovaTheme`. No raw `Color(0x...)` outside `Tokens.kt`.
+- Touch targets ≥ 48dp phone, ≥ 56dp car (`InnovaTheme.sizes.minTouch`).
+- Secrets: only through `SecretStore`. Never log keys/tokens (logger redacts `key=`, `token=`).
+- Caching: every network repository keeps last good result (Room or file) and returns it as
+  `DataResult.Error(cached=…)` when offline. Respect `AppSettings.lowDataMode` (longer TTL, no images).
+- Free services first: Open-Meteo, Radio Browser, Overpass/OSM, distributor price pages.
+  Keyed services (TomTom, YouTube Data API, Spotify client id) are optional; missing key → that feature
+  shows a clear "Anahtar gerekli" state, everything else works.
+- Tests: JUnit4 + Robolectric + MockWebServer + Turbine. Each repository: success, HTTP error, timeout,
+  malformed JSON, offline-with-cache.
+
+## 4. Safety policy (`SafetyController`, `:core:safety`)
+
+Android Auto does not give third-party apps parking-brake or gear state. Inputs available:
+- Car speed from Car App Library `CarHardwareManager.getCarInfo().addSpeedListener` (may be unavailable).
+- Phone GPS speed.
+- Car connection (`CarConnection`).
+- Explicit user confirmation "Araç park halinde".
+
+Rules (no debug flag may bypass them):
+- `PARKED` only if: car connected AND car speed available AND car speed == 0 for ≥ 5 s AND GPS speed
+  (if a fix < 10 s old exists) < 3 km/h AND user confirmed while these held.
+- Any car speed > 2 km/h or GPS speed > 8 km/h → `MOVING`, confirmation cleared, video/TV/browser on car
+  screen paused and hidden immediately.
+- Car speed unavailable → never `PARKED` on car screen; video only on phone.
+- Phone (not projected) use: allowed unless connected to car and `MOVING`.
+- GPS alone is never sufficient to mark parked.
+
+## 5. Car UI hosting contract (`:ui:car` ↔ `:car`)
+
+- `:ui:car` exposes `@Composable fun InnovaCarRoot(modifier: Modifier, visibleInsets: PaddingValues, onRequestExit: () -> Unit)`.
+- It obtains dependencies with `EntryPointAccessors.fromApplication(...)` (`CarUiEntryPoint`), creates
+  plain state-holder classes in `remember { }` bound to `rememberCoroutineScope()`. No `hiltViewModel()`
+  inside `:ui:car` (a `Presentation` is not a `ComponentActivity`).
+- `:car` hosts it in a `Presentation` on a `VirtualDisplay` sized to the AA surface, setting ViewTree
+  Lifecycle/ViewModelStore/SavedStateRegistry owners on the `ComposeView`, and passes
+  `SurfaceCallback.onVisibleAreaChanged` as `visibleInsets`.
+- The phone app hosts the same root in `CarPreviewActivity` (landscape) for testing and screenshots.
+
+## 6. Media
+
+- Single Media3 `MediaLibraryService` (`InnovaMediaService`), one `ExoPlayer`, audio focus handled by
+  Media3 (`handleAudioFocus = true`) → navigation prompts duck, calls pause.
+- Browse tree root: `Radyo` (Favoriler, Son dinlenenler, categories), `Yerel müzik` (folders),
+  `Son çalınanlar`. Search supported (`onSearch`).
+- Spotify is **not** proxied through our session (Spotify owns its own AA media session). Spotify is
+  controlled via App Remote in the phone UI and in `:ui:car`; INNOVA never shows fake Spotify data.
+- Video (TV/YouTube/local video) never goes through the AA media session.
+
+## 7. Build
+
+- AGP 8.13.2 · Kotlin 2.2.21 · Gradle 8.14.3 · compileSdk 36 · targetSdk 35 · minSdk 29 · JDK 21 (bytecode 17).
+- `./gradlew :app:assembleDebug`, `./gradlew testDebugUnitTest`.
+- Release is minified; signed with the user's key from CI secrets, else the repo debug key (`config/debug.keystore`)
+  so that it updates in place.
