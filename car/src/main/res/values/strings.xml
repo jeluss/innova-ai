@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="car_app_label">INNOVA Drive</string>
+
+    <!-- Home -->
+    <string name="car_home_title">INNOVA Drive</string>
+    <string name="car_tile_fuel">Yakıt</string>
+    <string name="car_tile_places">Yakındaki yerler</string>
+    <string name="car_tile_weather">Hava &amp; yol</string>
+    <string name="car_tile_trip">Yolculuk</string>
+    <string name="car_tile_parking">Park konumu</string>
+
+    <!-- Common -->
+    <string name="car_action_retry">Tekrar dene</string>
+    <string name="car_action_refresh">Yenile</string>
+    <string name="car_action_navigate">Google Maps ile rota</string>
+    <string name="car_action_request_permission">İzin ver</string>
+    <string name="car_action_menu">Menü</string>
+    <string name="car_stale_suffix">güncel değil</string>
+    <string name="car_title_with_stale">%1$s (%2$s)</string>
+    <string name="car_navigation_failed">Navigasyon başlatılamadı. Google Maps yüklü mü?</string>
+    <string name="car_updated_at">Güncelleme %1$s</string>
+    <string name="car_source">Kaynak: %1$s</string>
+    <string name="car_join_dot">%1$s • %2$s</string>
+
+    <!-- Errors -->
+    <string name="car_error_title">Bilgi alınamadı</string>
+    <string name="car_error_no_network">İnternet bağlantısı yok.</string>
+    <string name="car_error_timeout">Sunucu zamanında yanıt vermedi.</string>
+    <string name="car_error_http">Sunucu hatası (%1$d).</string>
+    <string name="car_error_rate_limited">Çok fazla istek gönderildi. Biraz sonra tekrar deneyin.</string>
+    <string name="car_error_missing_key">Bu özellik için API anahtarı gerekli. Telefonda Ayarlar › API anahtarları bölümünden ekleyin.</string>
+    <string name="car_error_invalid_key">API anahtarı geçersiz. Telefonda Ayarlar › API anahtarları bölümünü kontrol edin.</string>
+    <string name="car_error_permission">Konum izni gerekli. İzin vermek için telefonunuza bakın.</string>
+    <string name="car_error_location">Konum alınamadı. Açık alanda tekrar deneyin.</string>
+    <string name="car_error_unsupported">Bu özellik bu araçta desteklenmiyor.</string>
+    <string name="car_error_no_data">Veri bulunamadı.</string>
+    <string name="car_error_parse">Veri okunamadı.</string>
+    <string name="car_error_unknown">Beklenmeyen bir hata oluştu.</string>
+
+    <!-- Fuel -->
+    <string name="car_fuel_title">Yakıt</string>
+    <string name="car_fuel_title_type">Yakıt • %1$s</string>
+    <string name="fuel_gasoline">Benzin</string>
+    <string name="fuel_diesel">Motorin</string>
+    <string name="fuel_lpg">LPG</string>
+    <string name="car_fuel_price_per_liter">%1$s ₺/L</string>
+    <string name="car_fuel_no_price">Fiyat bilgisi yok</string>
+    <string name="price_kind_station">İstasyon fiyatı</string>
+    <string name="price_kind_brand_district">Marka il/ilçe fiyatı</string>
+    <string name="price_kind_regional">Bölge ortalaması</string>
+    <string name="car_fuel_empty">Yakında istasyon bulunamadı.</string>
+    <string name="car_fuel_price_row">%1$s: %2$s</string>
+    <string name="car_address">Adres</string>
+    <string name="car_opening_hours">Çalışma saatleri</string>
+    <string name="car_distance">Mesafe</string>
+
+    <!-- Places -->
+    <string name="car_places_title">Yakındaki yerler</string>
+    <string name="car_places_empty">Yakında sonuç bulunamadı.</string>
+    <string name="car_place_open">Şu an açık</string>
+    <string name="car_place_closed">Şu an kapalı</string>
+    <string name="car_place_phone">Telefon</string>
+    <string name="place_restaurant">Restoran</string>
+    <string name="place_rest_area">Dinlenme tesisi</string>
+    <string name="place_parking">Otopark</string>
+    <string name="place_supermarket">Market</string>
+    <string name="place_pharmacy">Eczane</string>
+    <string name="place_hospital">Hastane</string>
+    <string name="place_tire_shop">Lastikçi</string>
+    <string name="place_car_repair">Oto servis</string>
+    <string name="place_ev_charging">Şarj istasyonu</string>
+    <string name="place_cafe">Kafe</string>
+    <string name="place_fuel">Akaryakıt</string>
+
+    <!-- Weather -->
+    <string name="car_weather_title">Hava &amp; yol</string>
+    <string name="car_weather_now">%1$s • %2$s</string>
+    <string name="car_weather_feels_wind">Hissedilen %1$s • Rüzgâr %2$s km/sa</string>
+    <string name="car_weather_feels">Hissedilen %1$s</string>
+    <string name="car_weather_risk_title">Yol riski (tahmini)</string>
+    <string name="car_weather_risk_text">Buzlanma: %1$s • Sis: %2$s</string>
+    <string name="car_weather_risk_text2">Rüzgâr: %1$s • Yoğun yağış: %2$s</string>
+    <string name="car_weather_hourly">Saatlik</string>
+    <string name="car_weather_hourly_title">Saatlik tahmin</string>
+    <string name="car_weather_hour_row">%1$s • %2$s</string>
+    <string name="car_weather_precip_prob">Yağış olasılığı %%%1$d</string>
+    <string name="car_temperature">%1$s°</string>
+    <string name="risk_none">Yok</string>
+    <string name="risk_low">Düşük</string>
+    <string name="risk_moderate">Orta</string>
+    <string name="risk_high">Yüksek</string>
+    <string name="weather_clear">Açık</string>
+    <string name="weather_partly_cloudy">Parçalı bulutlu</string>
+    <string name="weather_cloudy">Bulutlu</string>
+    <string name="weather_fog">Sisli</string>
+    <string name="weather_drizzle">Çiseleme</string>
+    <string name="weather_rain">Yağmurlu</string>
+    <string name="weather_heavy_rain">Kuvvetli yağmur</string>
+    <string name="weather_freezing_rain">Donan yağmur</string>
+    <string name="weather_snow">Karlı</string>
+    <string name="weather_heavy_snow">Yoğun kar</string>
+    <string name="weather_thunderstorm">Gök gürültülü fırtına</string>
+    <string name="weather_unknown">Bilinmiyor</string>
+
+    <!-- Trip & parking -->
+    <string name="car_trip_title">Yolculuk</string>
+    <string name="car_trip_none">Aktif yolculuk yok</string>
+    <string name="car_trip_none_detail">Yolculuk kaydı telefondaki ayarlardan açılabilir.</string>
+    <string name="car_trip_distance">Mesafe: %1$s</string>
+    <string name="car_trip_duration">Süre: %1$s</string>
+    <string name="car_trip_moving">Hareket halinde: %1$s</string>
+    <string name="car_trip_speeds">Ortalama %1$s km/sa • En yüksek %2$s km/sa</string>
+    <string name="car_trip_cost">Tahmini yakıt maliyeti: %1$s ₺</string>
+    <string name="car_duration_hm">%1$d sa %2$d dk</string>
+    <string name="car_duration_m">%1$d dk</string>
+    <string name="car_parking_title">Park konumu</string>
+    <string name="car_parking_none">Kayıtlı park konumu yok</string>
+    <string name="car_parking_saved_at">Kaydedildi: %1$s</string>
+    <string name="car_parking_coords">%1$s, %2$s</string>
+    <string name="car_parking_save">Park konumunu kaydet</string>
+    <string name="car_parking_navigate">Park konumuna git</string>
+    <string name="car_parking_saved_toast">Park konumu kaydedildi</string>
+    <string name="car_parking_target">Park konumum</string>
+
+    <!-- Surface host -->
+    <string name="car_surface_title">INNOVA Drive</string>
+</resources>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Browse tree -->
+    <string name="media_root_title">INNOVA Drive</string>
+    <string name="media_node_radio">Radyo</string>
+    <string name="media_node_radio_favorites">Favoriler</string>
+    <string name="media_node_radio_recents">Son dinlenenler</string>
+    <string name="media_node_local">Yerel müzik</string>
+    <string name="media_node_history">Son çalınanlar</string>
+
+    <string name="radio_category_popular_tr">Popüler (Türkiye)</string>
+    <string name="radio_category_pop">Pop</string>
+    <string name="radio_category_rock">Rock</string>
+    <string name="radio_category_news">Haber</string>
+    <string name="radio_category_turkish">Türkçe</string>
+    <string name="radio_category_foreign">Yabancı</string>
+    <string name="radio_category_classical">Klasik</string>
+    <string name="radio_category_jazz">Caz</string>
+
+    <string name="media_subtitle_radio">Canlı radyo</string>
+    <string name="media_subtitle_bitrate">%1$d kbps</string>
+    <plurals name="media_folder_item_count">
+        <item quantity="one">%d parça</item>
+        <item quantity="other">%d parça</item>
+    </plurals>
+
+    <!-- Library errors (shown by Android Auto in the browse view) -->
+    <string name="media_error_no_network">İnternet bağlantısı yok. Kayıtlı veri de bulunamadı.</string>
+    <string name="media_error_timeout">Sunucu zamanında yanıt vermedi. Daha sonra tekrar deneyin.</string>
+    <string name="media_error_server">Radyo listesi sunucusu şu an yanıt vermiyor.</string>
+    <string name="media_error_rate_limited">Çok fazla istek gönderildi. Biraz sonra tekrar deneyin.</string>
+    <string name="media_error_permission">Klasör erişim izni kaldırılmış. Telefonda klasörü yeniden ekleyin.</string>
+    <string name="media_error_no_data">Burada henüz içerik yok.</string>
+    <string name="media_error_unknown">İçerik yüklenemedi.</string>
+    <string name="media_error_not_found">Bu öğe artık bulunamıyor.</string>
+    <string name="media_error_nothing_to_resume">Devam ettirilecek bir yayın yok.</string>
+
+    <!-- Playback errors (shown on the Android Auto media card) -->
+    <string name="playback_error_network">Bağlantı kurulamadı. İnternet bağlantınızı kontrol edin.</string>
+    <string name="playback_error_http">Yayın sunucusu yanıt vermiyor; istasyon çevrimdışı olabilir.</string>
+    <string name="playback_error_not_found">Dosya bulunamadı veya erişim izni kaldırılmış.</string>
+    <string name="playback_error_format">Bu yayın/dosya biçimi desteklenmiyor.</string>
+    <string name="playback_error_stalled">Yayın uzun süredir veri göndermiyor.</string>
+    <string name="playback_error_generic">Oynatma hatası oluştu.</string>
+    <string name="playback_error_live_gave_up">Radyo yayınına %1$d denemede bağlanılamadı. %2$s</string>
+</resources>

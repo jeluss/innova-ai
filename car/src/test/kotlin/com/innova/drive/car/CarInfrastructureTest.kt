@@ -1,0 +1,187 @@
+package com.innova.drive.car
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
+import android.view.MotionEvent
+import androidx.car.app.hardware.common.CarValue
+import androidx.car.app.hardware.info.Speed
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.innova.drive.car.surface.SurfaceInsets
+import com.innova.drive.car.surface.TouchInjector
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+
+@RunWith(AndroidJUnit4::class)
+class CarInfrastructureTest {
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    // ---------------------------------------------------------------- component switcher
+
+    @Test
+    fun switcherEnablesExactlyOneService() {
+        val switcher = CarComponentSwitcher(context)
+        val pm = context.packageManager
+
+        assertTrue(switcher.apply(advancedCarScreenEnabled = true))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, pm.getComponentEnabledSetting(switcher.poiComponent))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, pm.getComponentEnabledSetting(switcher.surfaceComponent))
+        assertTrue(switcher.isAdvancedActive())
+
+        assertTrue(switcher.apply(advancedCarScreenEnabled = false))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, pm.getComponentEnabledSetting(switcher.poiComponent))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, pm.getComponentEnabledSetting(switcher.surfaceComponent))
+        assertFalse(switcher.isAdvancedActive())
+    }
+
+    @Test
+    fun switcherAlwaysDisablesBeforeEnabling() {
+        val switcher = CarComponentSwitcher(context)
+        listOf(true, false).forEach { advanced ->
+            val plan = switcher.plan(advanced)
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, plan.first().second)
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, plan.last().second)
+            assertEquals(2, plan.map { it.first }.toSet().size)
+        }
+        assertEquals(switcher.surfaceComponent, switcher.plan(true).last().first)
+        assertEquals(switcher.poiComponent, switcher.plan(false).last().first)
+    }
+
+    @Test
+    fun switcherFollowsSettings() = runTest(UnconfinedTestDispatcher()) {
+        val switcher = CarComponentSwitcher(context)
+        val settings = FakeSettings()
+        val job = switcher.bind(backgroundScope, settings)
+        assertFalse(switcher.isAdvancedActive())
+        settings.update { it.copy(advancedCarScreenEnabled = true) }
+        assertTrue(switcher.isAdvancedActive())
+        settings.update { it.copy(advancedCarScreenEnabled = false) }
+        assertFalse(switcher.isAdvancedActive())
+        job.cancel()
+    }
+
+    @Test
+    fun manifestDeclaresSurfaceServiceDisabledByDefault() {
+        val switcher = CarComponentSwitcher(context)
+        val pm = context.packageManager
+        // Untouched components report DEFAULT; the manifest default must be enabled=false for the surface service.
+        val surfaceInfo = pm.getServiceInfo(switcher.surfaceComponent, PackageManager.MATCH_DISABLED_COMPONENTS)
+        val poiInfo = pm.getServiceInfo(switcher.poiComponent, PackageManager.MATCH_DISABLED_COMPONENTS)
+        assertFalse(surfaceInfo.enabled)
+        assertTrue(poiInfo.enabled)
+    }
+
+    // ---------------------------------------------------------------- speed mapping
+
+    @Test
+    fun speedPrefersRawThenDisplayThenUnavailable() {
+        fun speed(raw: CarValue<Float>, display: CarValue<Float>) =
+            Speed.Builder().setRawSpeedMetersPerSecond(raw).setDisplaySpeedMetersPerSecond(display).build()
+        val ok = CarValue(5f, 0, CarValue.STATUS_SUCCESS)
+        val okDisplay = CarValue(4f, 0, CarValue.STATUS_SUCCESS)
+        val unavailable = CarValue<Float>(null, 0, CarValue.STATUS_UNAVAILABLE)
+        assertEquals(5f, CarSpeedBridge.speedMetersPerSecond(speed(ok, okDisplay)))
+        assertEquals(4f, CarSpeedBridge.speedMetersPerSecond(speed(unavailable, okDisplay)))
+        assertNull(CarSpeedBridge.speedMetersPerSecond(speed(unavailable, CarValue.UNKNOWN_FLOAT)))
+    }
+
+    // ---------------------------------------------------------------- surface insets
+
+    @Test
+    fun insetsFromVisibleArea() {
+        assertArrayEquals(intArrayOf(100, 20, 0, 40), SurfaceInsets.insetsPx(1280, 720, Rect(100, 20, 1280, 680)))
+        assertArrayEquals(IntArray(4), SurfaceInsets.insetsPx(1280, 720, null))
+        assertArrayEquals(IntArray(4), SurfaceInsets.insetsPx(1280, 720, Rect()))
+        val padding = SurfaceInsets.toPadding(intArrayOf(240, 0, 0, 0), dpi = 240)
+        assertEquals(160.dp, padding.calculateLeftPadding(LayoutDirection.Ltr))
+        assertEquals(0.dp, padding.calculateTopPadding())
+    }
+
+    // ---------------------------------------------------------------- touch injection
+
+    private class Recorder {
+        val events = mutableListOf<Triple<Int, Float, Float>>()
+        val dispatch: (MotionEvent) -> Boolean = { events += Triple(it.actionMasked, it.x, it.y); true }
+        fun actions() = events.map { it.first }
+    }
+
+    private var clock = 1_000L
+
+    private fun injector(rec: Recorder) =
+        TouchInjector(Handler(Looper.getMainLooper()), rec.dispatch) { clock }.apply { setActiveArea(Rect(0, 0, 800, 480)) }
+
+    @Test
+    fun clickIsDownUpAtPoint() {
+        val rec = Recorder()
+        injector(rec).click(120f, 300f)
+        assertEquals(listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP), rec.actions())
+        assertTrue(rec.events.all { it.second == 120f && it.third == 300f })
+    }
+
+    @Test
+    fun scrollBecomesDragLiftedAfterIdle() {
+        val rec = Recorder()
+        val inj = injector(rec)
+        inj.scroll(0f, 30f) // finger moves up
+        inj.scroll(0f, 30f)
+        assertEquals(listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_MOVE), rec.actions())
+        val down = rec.events[0]
+        assertEquals(480 * 0.85f, down.third, 0.01f) // starts near the bottom for an upward drag
+        assertEquals(down.third - 60f, rec.events[2].third, 0.01f)
+        shadowOf(Looper.getMainLooper()).idleFor(TouchInjector.SCROLL_IDLE_MS + 10, TimeUnit.MILLISECONDS)
+        assertEquals(MotionEvent.ACTION_UP, rec.actions().last())
+    }
+
+    @Test
+    fun longScrollRegrabsInsteadOfLeavingTheArea() {
+        val rec = Recorder()
+        val inj = injector(rec)
+        repeat(20) { inj.scroll(0f, 40f) } // 800 px upwards on a 480 px area
+        val actions = rec.actions()
+        assertTrue(actions.count { it == MotionEvent.ACTION_DOWN } >= 2)
+        assertTrue(rec.events.all { it.third in 0f..480f })
+    }
+
+    @Test
+    fun flingEndsDragOrSynthesizesOne() {
+        val rec = Recorder()
+        val inj = injector(rec)
+        inj.scroll(0f, 20f)
+        inj.fling(0f, -2000f)
+        assertEquals(MotionEvent.ACTION_UP, rec.actions().last())
+
+        val rec2 = Recorder()
+        injector(rec2).fling(0f, 3000f)
+        val actions = rec2.actions()
+        assertEquals(MotionEvent.ACTION_DOWN, actions.first())
+        assertEquals(MotionEvent.ACTION_UP, actions.last())
+        assertTrue(rec2.events.last().third > rec2.events.first().third) // finger moved down
+    }
+
+    @Test
+    fun clickDuringDragLiftsDragFirst() {
+        val rec = Recorder()
+        val inj = injector(rec)
+        inj.scroll(10f, 0f)
+        inj.click(5f, 5f)
+        assertEquals(
+            listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP, MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP),
+            rec.actions(),
+        )
+    }
+}
