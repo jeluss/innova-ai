@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="spotify_state_not_configured">Spotify için Client ID gerekli (Ayarlar › API anahtarları).</string>
+    <string name="spotify_state_not_installed">Spotify uygulaması yüklü değil.</string>
+    <string name="spotify_state_disconnected">Spotify bağlı değil.</string>
+    <string name="spotify_state_connecting">Spotify\'a bağlanılıyor…</string>
+    <string name="spotify_state_connected">Spotify bağlı</string>
+    <string name="spotify_state_auth_required">Spotify izni gerekli. Spotify\'da oturum açın ve INNOVA Drive\'a izin verin.</string>
+    <string name="spotify_state_premium_required">Şarkı seçerek çalma Spotify Premium gerektirir. Çalma listeleri karışık modda çalınabilir.</string>
+    <string name="spotify_state_error">Spotify ile bağlantı kurulamadı.</string>
+    <string name="spotify_open_app">Spotify\'ı aç</string>
+</resources>

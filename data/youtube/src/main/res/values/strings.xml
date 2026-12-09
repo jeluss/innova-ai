@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="youtube_key_required">YouTube araması için kendi YouTube Data API anahtarınızı girin (Ayarlar › API anahtarları).</string>
+    <string name="youtube_key_invalid">YouTube API anahtarı geçersiz ya da bu uygulama için kısıtlı.</string>
+    <string name="youtube_quota_exceeded">YouTube günlük kotası doldu. Kota her gün Pasifik saatiyle gece yarısı sıfırlanır.</string>
+    <string name="youtube_live">CANLI</string>
+    <string name="youtube_views">%1$s görüntüleme</string>
+</resources>

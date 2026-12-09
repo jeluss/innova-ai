@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="localmedia_folder_unavailable">Bu klasöre erişim izni kaldırılmış. Klasörü yeniden seçin veya listeden kaldırın.</string>
+    <string name="localmedia_folder_missing">Klasör bulunamadı (kart çıkarılmış ya da klasör silinmiş olabilir).</string>
+    <string name="localmedia_empty">Bu klasörde desteklenen ses veya video dosyası yok.</string>
+    <string name="localmedia_supported_formats">Desteklenen biçimler: MP3, FLAC, AAC/M4A, OGG/Opus, WAV, MP4, MKV, WebM, 3GP. Altyazı: aynı adlı .srt/.vtt.</string>
+    <string name="localmedia_unknown_artist">Bilinmeyen sanatçı</string>
+</resources>

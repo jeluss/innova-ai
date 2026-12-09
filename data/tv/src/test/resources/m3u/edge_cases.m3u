@@ -1,0 +1,25 @@
+﻿#EXTM3U url-tvg="https://epg.example.org/guide.xml.gz,https://epg.example.org/alt.xml" x-tvg-url="https://epg.example.org/guide.xml.gz"
+#EXTINF:-1 tvg-id="TRT1.tr" tvg-name="TRT 1 HD" tvg-logo="https://logo.example.org/trt1.png" group-title="Ulusal, Genel",TRT 1 HD
+https://stream.example.org/trt1/index.m3u8
+
+#EXTINF:-1 tvg-id='haber.tr' tvg-name='Haber, Kanal' group-title='HABER',Haber, Kanal: Canlı
+#EXTVLCOPT:http-user-agent=Mozilla/5.0 (X11; Linux) Test
+#EXTVLCOPT:http-referrer=https://www.example.org/
+https://stream.example.org/haber.m3u8?token=abc,def
+#EXTINF:0 tvg-id=spor1 group-title=Spor,Spor 1
+live/spor1.m3u8
+#EXTINF:-1,Müzik Kanalı
+#EXTGRP:Müzik
+/abs/muzik.m3u8
+#EXTINF:-1 tvg-id="drm.tr" group-title="Film",DRM Kanal
+#KODIPROP:inputstream.adaptive.license_type=clearkey
+#KODIPROP:inputstream.adaptive.license_key=00112233:44556677
+https://stream.example.org/drm.mpd
+#EXTINF:-1 group-title="Çocuk",Unsupported Scheme
+plugin://plugin.video.something/play
+https://stream.example.org/no-extinf/channel.m3u8
+#EXTINF:-1 tvg-id="İZMİR.tr" tvg-name="İzmir TV" group-title="Yerel",
+#EXTHTTP:{"User-Agent":"ExtHttpAgent/1.0","Referer":"https:\/\/ref.example.org\/","X-Ignored":"no"}
+http://stream.example.org/izmir.ts
+#EXTINF:-1 tvg-name="Belgesel" group-title="Documentary",
+rtmp://stream.example.org/live/belgesel
