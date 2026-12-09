@@ -1,12 +1,18 @@
 package com.innova.drive.data.traffic
 
+import android.content.Context
+import com.innova.drive.core.common.IoDispatcher
+import com.innova.drive.core.model.FavoriteLocationRepository
 import com.innova.drive.core.model.TrafficRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.io.File
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 
@@ -20,5 +26,14 @@ abstract class TrafficModule {
         @Provides @Singleton
         fun tomTomClient(okHttp: OkHttpClient, json: Json): TomTomTrafficClient =
             TomTomTrafficClient(okHttp.newBuilder().cache(null).build(), json)
+
+        /** Ev / İş places for the keyless traffic shortcuts (app-private file, not the network cache). */
+        @Provides @Singleton
+        fun favoriteLocations(
+            @ApplicationContext context: Context,
+            json: Json,
+            @IoDispatcher io: CoroutineDispatcher,
+        ): FavoriteLocationRepository =
+            FavoriteLocationStore(File(context.filesDir, FavoriteLocationStore.FILE_NAME), json, io)
     }
 }

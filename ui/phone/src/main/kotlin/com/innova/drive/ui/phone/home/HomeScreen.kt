@@ -54,6 +54,8 @@ import com.innova.drive.core.model.WeatherReport
 import com.innova.drive.ui.car.playback.CarPlayback
 import com.innova.drive.ui.car.playback.PlaybackUiState
 import com.innova.drive.ui.phone.R
+import com.innova.drive.ui.phone.traffic.HomeTrafficRoute
+import com.innova.drive.ui.phone.traffic.TrafficLinks
 import com.innova.drive.ui.phone.common.PhoneIntents
 import com.innova.drive.ui.phone.common.distanceText
 import com.innova.drive.ui.phone.common.fuelTypeLabel
@@ -94,6 +96,7 @@ fun HomeRoute(
         onRefresh = { viewModel.refresh() },
         onGrantLocation = { PhoneIntents.openAppSettings(context) },
         onNavigate = onNavigate,
+        traffic = { HomeTrafficRoute(onOpenSettings = { onNavigate(TrafficLinks.SETTINGS) }) },
     )
 }
 
@@ -117,6 +120,8 @@ fun HomeScreen(
     onRefresh: () -> Unit,
     onGrantLocation: () -> Unit,
     onNavigate: (String) -> Unit,
+    /** Keyless traffic card (Google Maps traffic, Ev/İş routes); hosted by [HomeRoute]. */
+    traffic: @Composable () -> Unit = {},
 ) {
     PhoneScreen(
         title = stringResource(R.string.phone_tab_home),
@@ -140,13 +145,12 @@ fun HomeScreen(
                 WeatherSummaryCard(state.weather, onRefresh, onGrantLocation, Modifier.weight(1f).fillMaxHeight())
             }
         }
+        item(key = "traffic") { traffic() }
         item(key = "links") {
             SettingsGroup(stringResource(R.string.phone_home_shortcuts)) {
                 ListRow(stringResource(R.string.phone_trip_title), subtitle = stringResource(R.string.phone_home_trip_sub), leading = { RowIcon(InnovaIcons.Trip) }, showChevron = true, onClick = { onNavigate(HomeLinks.TRIP) })
                 GroupDivider()
                 ListRow(stringResource(R.string.phone_sources_title), subtitle = stringResource(R.string.phone_home_sources_sub), leading = { RowIcon(PhoneIcons.VideoLibrary) }, showChevron = true, onClick = { onNavigate(HomeLinks.SOURCES) })
-                GroupDivider()
-                ListRow(stringResource(R.string.phone_keys_title), subtitle = stringResource(R.string.phone_home_keys_sub), leading = { RowIcon(InnovaIcons.Key) }, showChevron = true, onClick = { onNavigate(HomeLinks.KEYS) })
                 GroupDivider()
                 ListRow(stringResource(R.string.phone_diag_title), subtitle = stringResource(R.string.phone_home_diag_sub), leading = { RowIcon(PhoneIcons.Diagnostics) }, showChevron = true, onClick = { onNavigate(HomeLinks.DIAGNOSTICS) })
             }

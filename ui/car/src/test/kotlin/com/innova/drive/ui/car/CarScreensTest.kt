@@ -12,6 +12,7 @@ import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.AppError
 import com.innova.drive.core.model.DataResult
 import com.innova.drive.core.model.SpotifyConnectionState
+import com.innova.drive.ui.car.fakes.FakeFavorites
 import com.innova.drive.ui.car.fakes.FakeFuelRepository
 import com.innova.drive.ui.car.fakes.FakePlayback
 import com.innova.drive.ui.car.fakes.FakeRadioRepository
@@ -26,6 +27,7 @@ import com.innova.drive.ui.car.state.CarSection
 import com.innova.drive.ui.car.state.MediaTab
 import com.innova.drive.ui.car.ui.VideoGate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -145,12 +147,56 @@ class CarScreensTest {
     // ---------------- Other screens ----------------
 
     @Test
-    fun weather_showsTomTomMissingKeyState() {
+    fun weather_withoutTomTomKey_showsKeylessTraffic_notAKeyError() {
         rule.setContent { TestCarApp(fakeDeps(), CarNavState(CarSection.WEATHER)) }
         rule.waitForIdle()
-        assertTrue(exists("TomTom anahtarı gerekli"))
-        assertTrue(exists("Telefonda Ayarlar > API anahtarları"))
+        assertTrue(exists("Canlı trafik ve varış süresi Google Maps'te"))
+        assertTrue(exists("Ev ve iş konumunu telefonda Ayarlar › Trafik bölümünden kaydedin."))
+        assertFalse(exists("anahtar", substring = true))
+        assertFalse(exists("API", substring = true))
+        // Car screen: no "open the map on the phone" action while driving.
+        assertFalse(exists("Haritada trafik"))
         assertTrue(exists("tahmini"))
+    }
+
+    @Test
+    fun weather_keylessTraffic_homeAndWorkHandToNavigator() {
+        val home = com.innova.drive.core.model.GeoPoint(40.990912, 29.030345)
+        val work = com.innova.drive.core.model.GeoPoint(41.076512, 29.012201)
+        val favorites = FakeFavorites(
+            listOf(
+                com.innova.drive.core.model.FavoriteLocation(0, com.innova.drive.core.model.FavoriteKind.HOME, "HOME", home, null),
+                com.innova.drive.core.model.FavoriteLocation(1, com.innova.drive.core.model.FavoriteKind.WORK, "WORK", work, "Levent"),
+            ),
+        )
+        val targets = mutableListOf<com.innova.drive.core.model.NavigationTarget>()
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(LocalCarNavigator provides CarNavigator { targets += it; true }) {
+                TestCarApp(fakeDeps(favorites = favorites), CarNavState(CarSection.WEATHER))
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("Ev").performClick()
+        rule.onNodeWithText("İş").performClick()
+        assertEquals(listOf(home, work), targets.map { it.location })
+        assertEquals(listOf("Ev", "İş"), targets.map { it.name })
+        assertFalse(exists("Ev ve iş konumunu telefonda", substring = true))
+    }
+
+    @Test
+    fun weather_keylessTraffic_phonePreviewOffersTrafficMap() {
+        rule.setContent { TestCarApp(fakeDeps(), CarNavState(CarSection.WEATHER), displayTarget = com.innova.drive.core.model.DisplayTarget.PHONE) }
+        rule.waitForIdle()
+        assertTrue(exists("Haritada trafik"))
+    }
+
+    @Test
+    fun weather_invalidTomTomKey_stillKeylessWithSmallNote() {
+        val traffic = com.innova.drive.ui.car.fakes.FakeTrafficRepository(DataResult.Error(AppError.InvalidApiKey(com.innova.drive.core.model.ApiService.TOMTOM_TRAFFIC)))
+        rule.setContent { TestCarApp(fakeDeps(traffic = traffic), CarNavState(CarSection.WEATHER)) }
+        rule.waitForIdle()
+        assertTrue(exists("Canlı trafik ve varış süresi Google Maps'te"))
+        assertTrue(exists("TomTom anahtarı geçersiz (isteğe bağlı)"))
     }
 
     @Test

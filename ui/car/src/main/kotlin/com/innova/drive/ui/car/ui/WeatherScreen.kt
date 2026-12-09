@@ -39,6 +39,8 @@ import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.AppError
 import com.innova.drive.core.model.CongestionLevel
+import com.innova.drive.core.model.FavoriteLocation
+import com.innova.drive.core.model.GeoPoint
 import com.innova.drive.core.model.HourlyForecast
 import com.innova.drive.core.model.RoadRiskEstimate
 import com.innova.drive.core.model.RoadRiskLevel
@@ -58,6 +60,8 @@ import kotlin.math.roundToInt
 internal fun WeatherScreen(state: WeatherScreenState, trip: TripScreenState) {
     val weather by state.weather.collectAsState()
     val traffic by state.traffic.collectAsState()
+    val favorites by state.favorites.collectAsState()
+    val center by state.center.collectAsState()
     val activeTrip by trip.activeTrip.collectAsState()
     val gutter = InnovaTheme.spacing.m
     when (val w = weather) {
@@ -71,7 +75,7 @@ internal fun WeatherScreen(state: WeatherScreenState, trip: TripScreenState) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(gutter)) {
                 CurrentCard(w.data, Modifier.weight(0.4f).fillMaxHeight())
                 RiskCard(w.data.risk, Modifier.weight(0.3f).fillMaxHeight())
-                TrafficCard(traffic, state::refresh, Modifier.weight(0.3f).fillMaxHeight())
+                TrafficCard(traffic, favorites, center, state::refresh, Modifier.weight(0.3f).fillMaxHeight())
             }
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(gutter)) {
                 HourlyCard(w.data, Modifier.weight(0.62f).fillMaxHeight())
@@ -155,8 +159,18 @@ private fun RiskCard(risk: RoadRiskEstimate, modifier: Modifier) {
     }
 }
 
+/**
+ * Traffic card. No TomTom key (the default) → [KeylessTrafficCard] (Google Maps traffic, Ev/İş routes), never a
+ * "key required" error. With a key: TomTom flow + incidents with source and time.
+ */
 @Composable
-private fun TrafficCard(state: UiState<TrafficSummary>, onRetry: () -> Unit, modifier: Modifier) {
+private fun TrafficCard(
+    state: UiState<TrafficSummary>,
+    favorites: List<FavoriteLocation>,
+    center: GeoPoint?,
+    onRetry: () -> Unit,
+    modifier: Modifier,
+) {
     val type = InnovaTheme.typography
     val colors = InnovaTheme.colors
     when (state) {
@@ -167,12 +181,11 @@ private fun TrafficCard(state: UiState<TrafficSummary>, onRetry: () -> Unit, mod
         is UiState.Failed -> {
             val e = state.error
             if (e is AppError.MissingApiKey || e is AppError.InvalidApiKey) {
-                AlertCard(
-                    icon = InnovaIcons.Key,
-                    title = appErrorMessage(e),
-                    tone = AlertTone.WARNING,
-                    body = stringResource(com.innova.drive.core.design.R.string.innova_missing_key_hint),
+                KeylessTrafficCard(
+                    favorites = favorites,
+                    center = center,
                     modifier = modifier,
+                    note = if (e is AppError.InvalidApiKey) stringResource(R.string.car_traffic_invalid_key_note) else null,
                 )
             } else {
                 AlertCard(InnovaIcons.Traffic, stringResource(R.string.car_weather_traffic), AlertTone.WARNING, modifier, body = appErrorMessage(e), onClick = onRetry)
@@ -198,6 +211,14 @@ private fun TrafficCard(state: UiState<TrafficSummary>, onRetry: () -> Unit, mod
                     color = if (n == 0) colors.textSecondary else colors.warning,
                     maxLines = 1,
                 )
+                state.provenance?.let { p ->
+                    Text(
+                        stringResource(R.string.car_traffic_source, formatClock(p.fetchedAt, LocalCarZone.current)),
+                        style = type.caption,
+                        color = if (state.staleError != null) colors.warning else colors.textTertiary,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keyless traffic (car templates). Separate file so parallel edits of strings.xml do not conflict. -->
+<resources>
+    <string name="car_tile_traffic">Trafik</string>
+    <string name="car_traffic_title">Trafik</string>
+    <string name="car_traffic_home">Eve git</string>
+    <string name="car_traffic_work">İşe git</string>
+    <string name="car_traffic_home_target">Ev</string>
+    <string name="car_traffic_work_target">İş</string>
+    <string name="car_traffic_route_hint">Google Maps canlı trafiği ve varış süresini gösterir</string>
+    <string name="car_traffic_no_places">Ev ve iş konumu kayıtlı değil</string>
+    <string name="car_traffic_no_places_hint">Telefonda Ayarlar › Trafik bölümünden kaydedin</string>
+    <string name="car_traffic_maps_info">Canlı trafik Google Maps\'te</string>
+    <string name="car_traffic_maps_info_text">Bir rota başlattığınızda Google Maps yoldaki trafiği ve varış süresini gösterir.</string>
+    <string name="car_traffic_flow">Trafik: %1$s</string>
+    <string name="car_traffic_flow_speed">%1$d km/sa (serbest akış %2$d km/sa)</string>
+    <string name="car_traffic_no_flow">Yakında ölçüm yok</string>
+    <string name="car_traffic_incidents">%1$d olay bildirildi</string>
+    <string name="car_traffic_no_incidents">Bildirilen olay yok</string>
+    <string name="car_traffic_source">Kaynak: TomTom • %1$s</string>
+    <string name="car_traffic_source_stale">Kaynak: TomTom • %1$s (güncel değil)</string>
+    <string name="car_traffic_detail_failed">Ayrıntılı trafik alınamadı</string>
+    <string name="car_traffic_invalid_key">TomTom anahtarı geçersiz (isteğe bağlı)</string>
+    <string name="car_congestion_FREE">Akıcı</string>
+    <string name="car_congestion_LIGHT">Hafif yoğun</string>
+    <string name="car_congestion_MODERATE">Yoğun</string>
+    <string name="car_congestion_HEAVY">Çok yoğun</string>
+    <string name="car_congestion_STANDSTILL">Duran trafik</string>
+    <string name="car_congestion_UNKNOWN">Bilinmiyor</string>
+</resources>

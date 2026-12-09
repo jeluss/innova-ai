@@ -88,7 +88,8 @@ fun buildSummary(env: EnvironmentSnapshot, keys: Set<SecretKey>, carConnected: B
     SummaryEntry(SummaryItem.SPOTIFY, if (SecretKey.SPOTIFY_CLIENT_ID in keys) Readiness.READY else Readiness.OPTIONAL),
     SummaryEntry(SummaryItem.FUEL, Readiness.READY),
     SummaryEntry(SummaryItem.WEATHER, if (env.anyLocation) Readiness.READY else Readiness.ACTION_NEEDED),
-    SummaryEntry(SummaryItem.TRAFFIC, if (SecretKey.TOMTOM_API_KEY in keys) Readiness.READY else Readiness.OPTIONAL),
+    // Keyless: Google Maps shows live traffic (no TomTom key needed).
+    SummaryEntry(SummaryItem.TRAFFIC, if (env.googleMaps != null) Readiness.READY else Readiness.OPTIONAL),
     SummaryEntry(SummaryItem.CAR_CONNECTION, if (carConnected) Readiness.READY else Readiness.OPTIONAL),
 )
 
@@ -190,7 +191,7 @@ class OnboardingViewModel @Inject constructor(
     fun changeConsumption(delta: Double) = updateSettings { it.copy(consumptionLPer100Km = SettingsLimits.consumption(it.consumptionLPer100Km + delta)) }
     fun changeTank(delta: Double) = updateSettings { it.copy(tankCapacityLiters = SettingsLimits.tank(it.tankCapacityLiters + delta)) }
 
-    // ---- secrets (Spotify client id, TomTom) ----
+    // ---- secrets (optional Spotify client id; TomTom only under Ayarlar › Gelişmiş) ----
 
     fun saveSecret(key: SecretKey, raw: String): KeyValidation {
         val v = KeyValidator.validate(key, raw)

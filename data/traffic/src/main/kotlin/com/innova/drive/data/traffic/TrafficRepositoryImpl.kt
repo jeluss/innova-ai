@@ -82,9 +82,12 @@ object TrafficMapper {
 data class StoredTraffic(val flow: TomTomFlowResponse.FlowSegmentData?, val incidents: TomTomIncidentsResponse)
 
 /**
- * Traffic from TomTom with the user's own key (SecretStore). No key → [AppError.MissingApiKey]; 401/403 →
- * [AppError.InvalidApiKey]. Results are cached only briefly (2 min, 5 min in low-data mode; stale ≤ 15 min)
- * in line with TomTom's caching terms. KGM offers no machine-readable feed, so TomTom is the only source.
+ * Optional detailed traffic from TomTom with the user's own key (SecretStore). No key → [AppError.MissingApiKey]
+ * without any network request; the UIs render that case as the keyless traffic view (Google Maps traffic layer,
+ * Ev/İş navigation via [com.innova.drive.core.model.FavoriteLocationRepository]), never as an error.
+ * 401/403 → [AppError.InvalidApiKey]. Results are cached only briefly (2 min, 5 min in low-data mode;
+ * stale ≤ 15 min) in line with TomTom's caching terms. No verified keyless traffic API exists (İBB unreachable
+ * for verification, KGM has no official feed — docs/API_RESEARCH.md §6–§9), so TomTom is the only data source.
  */
 @Singleton
 class TrafficRepositoryImpl @Inject constructor(

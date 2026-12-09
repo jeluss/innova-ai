@@ -1,7 +1,11 @@
 package com.innova.drive.ui.car
 
 import com.innova.drive.core.common.NetworkStatus
+import com.innova.drive.core.model.FavoriteKind
+import com.innova.drive.core.model.FavoriteLocation
+import com.innova.drive.core.model.FavoriteLocationRepository
 import com.innova.drive.core.model.FuelRepository
+import com.innova.drive.core.model.GeoPoint
 import com.innova.drive.core.model.LocalMediaRepository
 import com.innova.drive.core.model.PlacesRepository
 import com.innova.drive.core.model.RadioRepository
@@ -13,7 +17,9 @@ import com.innova.drive.core.model.TripRepository
 import com.innova.drive.core.model.TvRepository
 import com.innova.drive.core.model.WeatherRepository
 import com.innova.drive.core.model.YouTubeRepository
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 
 /** Plain dependency bundle for the car UI (no Hilt types), so tests can pass fakes. */
 class CarUiDeps(
@@ -31,6 +37,8 @@ class CarUiDeps(
     val localMedia: LocalMediaRepository,
     val location: CarUiLocationSource,
     val network: StateFlow<NetworkStatus>,
+    /** Ev / İş places for the keyless traffic shortcuts (Google Maps navigation). */
+    val favorites: FavoriteLocationRepository = NoFavoriteLocations,
 ) {
     companion object {
         fun from(entryPoint: CarUiEntryPoint): CarUiDeps = CarUiDeps(
@@ -48,6 +56,14 @@ class CarUiDeps(
             localMedia = entryPoint.localMediaRepository(),
             location = entryPoint.carUiLocationSource(),
             network = entryPoint.connectivityMonitor().status,
+            favorites = entryPoint.favoriteLocationRepository(),
         )
     }
+}
+
+/** Read-only empty favourites (used when a host does not provide the repository, e.g. in tests). */
+object NoFavoriteLocations : FavoriteLocationRepository {
+    override val favorites: Flow<List<FavoriteLocation>> = flowOf(emptyList())
+    override suspend fun save(kind: FavoriteKind, location: GeoPoint, address: String?) = Unit
+    override suspend fun remove(kind: FavoriteKind) = Unit
 }

@@ -3,10 +3,12 @@ package com.innova.drive.car
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import com.innova.drive.core.common.TimeSource
+import com.innova.drive.core.model.FavoriteLocationRepository
 import com.innova.drive.core.model.FuelRepository
 import com.innova.drive.core.model.PlacesRepository
 import com.innova.drive.core.model.SafetyController
 import com.innova.drive.core.model.SettingsRepository
+import com.innova.drive.core.model.TrafficRepository
 import com.innova.drive.core.model.TripRepository
 import com.innova.drive.core.model.WeatherRepository
 import dagger.Binds
@@ -46,6 +48,10 @@ class CarScreenDependencies @Inject constructor(
     val time: TimeSource,
     val connectionMonitor: CarConnectionMonitor,
     val surfaceContent: Optional<CarSurfaceContent>,
+    /** Optional TomTom detail (MissingApiKey without a user key — rendered as the keyless view). */
+    val traffic: TrafficRepository,
+    /** Ev / İş places for "Eve/İşe git" (Google Maps shows live traffic + ETA). */
+    val favorites: FavoriteLocationRepository,
 )
 
 @Module

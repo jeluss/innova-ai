@@ -69,10 +69,10 @@ class CarScreensTest {
     private fun Row.texts(): List<String> = texts.map { it.toString() }
 
     @Test
-    fun homeGridHasTheFiveFeatures() {
+    fun homeGridHasTheSixFeatures() {
         val grid = template(HomeScreen(carContext, t.deps)) as GridTemplate
         val titles = grid.singleList!!.items.map { (it as GridItem).title.toString() }
-        assertEquals(listOf("Yakıt", "Yakındaki yerler", "Hava & yol", "Yolculuk", "Park konumu"), titles)
+        assertEquals(listOf("Yakıt", "Yakındaki yerler", "Hava & yol", "Trafik", "Yolculuk", "Park konumu"), titles)
         assertEquals(Action.APP_ICON, grid.headerAction)
 
         (grid.singleList!!.items[0] as GridItem).onClickDelegate!!.sendClick(noopCallback)

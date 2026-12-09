@@ -108,6 +108,15 @@ fun ApiKeysScreen(
 ) {
     var confirmClear by rememberSaveable { mutableStateOf<SecretKey?>(null) }
     PhoneScreen(title = stringResource(R.string.phone_keys_title), onBack = onBack) {
+        item(key = "optional") {
+            AlertCard(
+                icon = InnovaIcons.Success,
+                title = stringResource(R.string.phone_keys_optional_title),
+                body = stringResource(R.string.phone_keys_optional_body),
+                tone = AlertTone.SUCCESS,
+                modifier = Modifier.testTag("keys_optional"),
+            )
+        }
         item(key = "intro") {
             AlertCard(
                 icon = PhoneIcons.Security,
@@ -148,6 +157,8 @@ fun ApiKeysScreen(
                 FreeServiceRow(InnovaIcons.Radio, stringResource(com.innova.drive.core.design.R.string.innova_service_radio_browser), stringResource(R.string.phone_keys_free_radio))
                 GroupDivider()
                 FreeServiceRow(InnovaIcons.Places, stringResource(com.innova.drive.core.design.R.string.innova_service_overpass), stringResource(R.string.phone_keys_free_places))
+                GroupDivider()
+                FreeServiceRow(InnovaIcons.Traffic, stringResource(R.string.phone_app_google_maps), stringResource(R.string.phone_keys_free_traffic))
             }
         }
     }

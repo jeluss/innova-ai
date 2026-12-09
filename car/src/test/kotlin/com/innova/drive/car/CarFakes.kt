@@ -2,11 +2,15 @@ package com.innova.drive.car
 
 import android.content.Context
 import com.innova.drive.core.common.TimeSource
+import com.innova.drive.core.model.ApiService
 import com.innova.drive.core.model.AppError
 import com.innova.drive.core.model.AppSettings
 import com.innova.drive.core.model.CurrentWeather
 import com.innova.drive.core.model.DataProvenance
 import com.innova.drive.core.model.DataResult
+import com.innova.drive.core.model.FavoriteKind
+import com.innova.drive.core.model.FavoriteLocation
+import com.innova.drive.core.model.FavoriteLocationRepository
 import com.innova.drive.core.model.FuelPrice
 import com.innova.drive.core.model.FuelQuery
 import com.innova.drive.core.model.FuelRepository
@@ -25,6 +29,8 @@ import com.innova.drive.core.model.RoadRiskLevel
 import com.innova.drive.core.model.SafetyController
 import com.innova.drive.core.model.SafetyState
 import com.innova.drive.core.model.SettingsRepository
+import com.innova.drive.core.model.TrafficRepository
+import com.innova.drive.core.model.TrafficSummary
 import com.innova.drive.core.model.TripRepository
 import com.innova.drive.core.model.TripStats
 import com.innova.drive.core.model.WeatherCondition
@@ -101,6 +107,26 @@ internal class FakeLocation : CarLocationSource {
     override suspend fun current(): DataResult<GeoPoint> = result
 }
 
+/** Default: no TomTom key configured (the keyless path). */
+internal class FakeTraffic : TrafficRepository {
+    var result: DataResult<TrafficSummary> = DataResult.Error(AppError.MissingApiKey(ApiService.TOMTOM_TRAFFIC))
+    var calls = 0
+    override suspend fun summary(center: GeoPoint, radiusMeters: Int, forceRefresh: Boolean): DataResult<TrafficSummary> {
+        calls++
+        return result
+    }
+}
+
+internal class FakeFavorites : FavoriteLocationRepository {
+    override val favorites = MutableStateFlow<List<FavoriteLocation>>(emptyList())
+    override suspend fun save(kind: FavoriteKind, location: GeoPoint, address: String?) {
+        favorites.value = favorites.value.filterNot { it.kind == kind } + FavoriteLocation(kind.ordinal.toLong(), kind, kind.name, location, address)
+    }
+    override suspend fun remove(kind: FavoriteKind) {
+        favorites.value = favorites.value.filterNot { it.kind == kind }
+    }
+}
+
 internal class TestDeps(context: Context) {
     val fuel = FakeFuel()
     val places = FakePlaces()
@@ -109,6 +135,8 @@ internal class TestDeps(context: Context) {
     val settings = FakeSettings()
     val safety = FakeSafety()
     val location = FakeLocation()
+    val traffic = FakeTraffic()
+    val favorites = FakeFavorites()
     val deps = CarScreenDependencies(
         fuel = fuel,
         places = places,
@@ -120,6 +148,8 @@ internal class TestDeps(context: Context) {
         time = TimeSource { NOW.toEpochMilli() },
         connectionMonitor = CarConnectionMonitor(context, safety),
         surfaceContent = Optional.empty(),
+        traffic = traffic,
+        favorites = favorites,
     )
 }
 

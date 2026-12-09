@@ -10,7 +10,7 @@ import androidx.car.app.model.Template
 import com.innova.drive.car.CarScreenDependencies
 import com.innova.drive.car.R
 
-/** Grid of the template features: Yakıt, Yakındaki yerler, Hava & yol, Yolculuk, Park konumu. */
+/** Grid of the template features: Yakıt, Yakındaki yerler, Hava & yol, Trafik, Yolculuk, Park konumu. */
 internal class HomeScreen(
     carContext: CarContext,
     private val deps: CarScreenDependencies,
@@ -24,6 +24,7 @@ internal class HomeScreen(
         Tile(R.string.car_tile_fuel, R.drawable.ic_car_fuel) { FuelListScreen(carContext, deps) },
         Tile(R.string.car_tile_places, R.drawable.ic_car_place) { PlaceCategoriesScreen(carContext, deps) },
         Tile(R.string.car_tile_weather, R.drawable.ic_car_weather) { WeatherScreen(carContext, deps) },
+        Tile(R.string.car_tile_traffic, R.drawable.ic_car_traffic) { TrafficScreen(carContext, deps) },
         Tile(R.string.car_tile_trip, R.drawable.ic_car_trip) { TripScreen(carContext, deps) },
         Tile(R.string.car_tile_parking, R.drawable.ic_car_parking) { ParkingScreen(carContext, deps) },
     )

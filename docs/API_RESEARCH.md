@@ -210,7 +210,12 @@ Brand names seen: `OPET`, `SHELL`, `PO`, `T` (= TP; values identical to tppd.com
   The LPG licensee is often not the station's fuel brand (e.g. Opet stations sell another company's autogas),
   so only identical-company licensees are mapped.
 
-## 6. TomTom Traffic (user key)
+## 6. TomTom Traffic (optional user key — "Gelişmiş")
+
+Since 2026-12-09 TomTom is an optional extra only. Without a key `TrafficRepository` returns
+`AppError.MissingApiKey` **without any request**, and every UI (phone home card, Ayarlar › Trafik, car template
+"Trafik", car Compose weather screen) renders that case as the keyless traffic view of §9 — never as an error
+or a key prompt. The key is entered only under Ayarlar › Gelişmiş › API anahtarları.
 
 | | |
 |---|---|
@@ -236,7 +241,7 @@ iconCategory: 1 accident, 2 fog, 3 dangerous conditions, 4 rain, 5 ice, 6 jam, 7
 `https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/CalismaYapilanYollar.aspx` and the "Trafiğe Kapalı
 Yollar" / "Günlük Yol Durumu Bülteni" pages are SharePoint HTML pages per regional directorate; the site's
 `rss.aspx` is an HTML page, not a feed. **No machine-readable public road-status feed was found** → not
-implemented. Traffic data comes only from TomTom when the user supplies a key.
+implemented. Re-checked on 2026-12-09, see §9.3.
 
 ## 8. How the data modules use these sources
 
@@ -247,7 +252,7 @@ implemented. Traffic data comes only from TomTom when the user supplies a key.
 | `:data:fuel` stations | Overpass `amenity=fuel` | 10 min / 30 min | ≤ 7 days |
 | `:data:fuel` prices | distributors first (PO, Shell, TP, Aytemiz), then EPDK only for brand/fuel pairs still missing | 6 h / 12 h per source + region | ≤ 48 h |
 | `:data:fuel` region | Nominatim → province/district, kept per ~1 km cell (no expiry) | — | — |
-| `:data:traffic` | TomTom (user key) | 2 min / 5 min | ≤ 15 min |
+| `:data:traffic` | TomTom (optional user key); Ev/İş places in `files/innova-favorites.json` (no network) | 2 min / 5 min | ≤ 15 min |
 | `:data:radio` | Radio Browser (DNS discovery + `/json/servers` daily + bootstrap list, failover) | 6 h / 12 h per category; search 30 min | ≤ 30 days |
 
 Fuel price attachment rules: a station gets prices only if its OSM `brand`/`name`/`operator` maps to a brand
@@ -255,3 +260,46 @@ key and a verified source has a row for the query point's region; stations whose
 names a different province get none. The region is resolved from the query centre (not per station), so near
 district borders a BRAND_DISTRICT price may belong to the neighbouring district — the label says
 "Marka il/ilçe fiyatı", never a pump price.
+
+## 9. Keyless traffic (research 2026-12-09)
+
+Goal: traffic that is useful with **zero** API keys. Checked from the same container on **2026-12-09
+(~18:30 UTC)**, same honest User-Agent. Result: the only verified keyless traffic source is Google Maps itself,
+used through its official intents/URLs (Google Maps is never re-implemented, no traffic data is copied into the
+app). No Turkish public traffic API could be verified, so none is implemented.
+
+### 9.1 Google Maps (no key) — ✅ implemented
+
+| | |
+|---|---|
+| Docs | `https://developers.google.com/maps/documentation/urls/get-started` (HTTP 200, fetched 2026-12-09) and `https://developers.google.com/maps/documentation/urls/android-intents` (HTTP 200) |
+| Traffic map | `https://www.google.com/maps/@?api=1&map_action=map&center={lat}%2C{lon}&zoom=13&layer=traffic`. Documented parameters: `map_action=map` (required), `center` (optional; without it Maps centres on the user), `zoom` 0–21, `layer` = `none` \| `transit` \| `traffic` \| `bicycling`. Opened as `ACTION_VIEW` with package `com.google.android.apps.maps`, falling back to any handler (browser). Built by `core.model.GoogleMapsUrls.trafficMap`. |
+| Ev / İş traffic | `google.navigation:q={lat},{lon}&mode=d` (`core.common.NavigationIntents`) — documented: "q … latitude and longitude coordinates or a query-formatted address", "mode … d for driving". Maps then shows live traffic on the route and the ETA. |
+| Car (Car App Library) | `CarContext.startCarApp` accepts only `ACTION_NAVIGATE` with `geo:{lat},{lon}`, `geo:0,0?q={address}` or `geo:0,0?q={place}` (verified in the `CarContext` reference, HTTP 200, 2026-12-09). There is **no** Car-App intent to open a map view with a traffic layer, so the car screens offer only "Eve git" / "İşe git"; "Haritada trafik" exists on the phone and in the phone's car preview only. |
+| Data | None stored or shown by INNOVA; the user sees Google's own traffic in Google Maps. Ev/İş coordinates stay in an app-private file and go to Maps only when the user taps a route. |
+
+### 9.2 İstanbul (İBB Açık Veri) — ❌ not verifiable, not implemented
+
+- `https://data.ibb.gov.tr/api/3/action/package_search?q=trafik…`, `https://data.ibb.gov.tr/`,
+  `https://api.ibb.gov.tr/`, `https://data.istanbul/…`, `https://www.data.istanbul/…`: **TLS handshake reset**
+  (`curl: (35) Recv failure: Connection reset by peer`) on every attempt from this container (3+ tries,
+  2026-12-09 18:27–18:30 UTC). The web fetcher got HTTP 503 for the dataset pages.
+- What public search results say (not verified by a request from here): the portal lists a dataset
+  "Trafik İndeksi Web Servisi" (`/dataset/trafik-indeks-degeri-web-servisi`) with a `…/TrafficIndexHistory/{n}/{unit}`
+  history call, and a CSV dataset "İstanbul Trafik İndeksi" with **daily** min/max/average values whose
+  listing shows last update April 2024, licence "İBB Açık Veri Lisansı". A third-party tool describes a live
+  index, but its exact URL, scale (0–100 vs 1–99), refresh rate and terms could not be checked.
+- Decision: per the project rules (no unverified endpoints, no invented URLs) **no İBB adapter and no
+  "İstanbul trafik yoğunluğu: %NN" line**. Re-test from a phone on a Turkish network; if the web service
+  answers without a key and the licence allows app use, add an adapter with a recorded fixture.
+
+### 9.3 KGM — ❌ no official feed, not implemented
+
+- `https://www.kgm.gov.tr/` (HTTP 200), `…/YolDanisma/CalismaYapilanYollar.aspx` (200),
+  `…/YolDanisma/TrafigeKapaliYollar.aspx` (200): SharePoint HTML, no feed; `robots.txt` → 404.
+- The home page now links `https://yol.kgm.gov.tr/kapaliyollar` (HTTP 200): a single-page web app (MapLibre)
+  whose bundle calls relative, **undocumented** internal paths (`api/enums`, `api/workings/search`). These are
+  not a published/official data feed, have no stated terms, and were not called; using them would be scraping a
+  private web-app API → **rejected**.
+- `https://yol.kgm.gov.tr/robots.txt` → 404. No RSS/JSON/GeoJSON road-works feed found.
+

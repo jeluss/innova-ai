@@ -37,6 +37,7 @@ import com.innova.drive.ui.phone.onboarding.OnboardingRoute
 import com.innova.drive.ui.phone.settings.SettingsRoute
 import com.innova.drive.ui.phone.settings.SettingsViewModel
 import com.innova.drive.ui.phone.sources.MediaSourcesRoute
+import com.innova.drive.ui.phone.traffic.TrafficSettingsRoute
 import com.innova.drive.ui.phone.trip.TripRoute
 import com.innova.drive.ui.phone.video.LocalVideoRoute
 import com.innova.drive.ui.phone.video.TvRoute
@@ -51,6 +52,7 @@ object PhoneRoutes {
     const val KEYS = "settings/keys"
     const val SOURCES = "settings/sources"
     const val DIAGNOSTICS = "settings/diagnostics"
+    const val TRAFFIC = "settings/traffic"
     const val TV = "media/tv"
     const val YOUTUBE = "media/youtube"
     const val LOCAL_VIDEO = "media/local"
@@ -123,6 +125,7 @@ private fun PhoneMain(onOpenCarPreview: () -> Unit) {
             composable(PhoneRoutes.KEYS) { ApiKeysRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.SOURCES) { MediaSourcesRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.DIAGNOSTICS) { DiagnosticsRoute(onBack = { nav.popBackStack() }) }
+            composable(PhoneRoutes.TRAFFIC) { TrafficSettingsRoute(onBack = { nav.popBackStack() }, onOpenKeys = { nav.go(PhoneRoutes.KEYS) }) }
             composable(PhoneRoutes.TV) { TvRoute(playback, onBack = { nav.popBackStack() }, onOpenSources = { nav.go(PhoneRoutes.SOURCES) }) }
             composable(PhoneRoutes.YOUTUBE) { YouTubeRoute(playback, onBack = { nav.popBackStack() }, onOpenKeys = { nav.go(PhoneRoutes.KEYS) }) }
             composable(PhoneRoutes.LOCAL_VIDEO) { LocalVideoRoute(playback, onBack = { nav.popBackStack() }, onOpenSources = { nav.go(PhoneRoutes.SOURCES) }) }

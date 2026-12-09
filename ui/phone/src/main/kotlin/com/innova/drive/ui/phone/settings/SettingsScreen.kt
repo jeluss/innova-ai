@@ -64,6 +64,7 @@ object SettingsLinks {
     const val KEYS = "settings/keys"
     const val SOURCES = "settings/sources"
     const val DIAGNOSTICS = "settings/diagnostics"
+    const val TRAFFIC = "settings/traffic"
 }
 
 @Composable
@@ -86,7 +87,7 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
         val s = settings
         item(key = "links") {
             SettingsGroup(stringResource(R.string.phone_settings_connections)) {
-                ListRow(stringResource(R.string.phone_keys_title), subtitle = stringResource(R.string.phone_home_keys_sub), leading = { RowIcon(InnovaIcons.Key) }, showChevron = true, onClick = { onNavigate(SettingsLinks.KEYS) })
+                ListRow(stringResource(R.string.phone_traffic_settings_title), subtitle = stringResource(R.string.phone_traffic_settings_row_sub), leading = { RowIcon(InnovaIcons.Traffic) }, showChevron = true, onClick = { onNavigate(SettingsLinks.TRAFFIC) }, modifier = Modifier.testTag("row_traffic"))
                 GroupDivider()
                 ListRow(stringResource(R.string.phone_sources_title), subtitle = stringResource(R.string.phone_home_sources_sub), leading = { RowIcon(PhoneIcons.VideoLibrary) }, showChevron = true, onClick = { onNavigate(SettingsLinks.SOURCES) })
                 GroupDivider()
@@ -212,6 +213,19 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
                     trailingContent = { StatusPill(stringResource(R.string.phone_experimental), AlertTone.WARNING) },
                     onClick = { advancedTarget = !s.advancedCarScreenEnabled },
                     modifier = Modifier.testTag("row_advanced"),
+                )
+            }
+        }
+        item(key = "advanced_keys") {
+            // API keys are an optional extra; the app never asks for them elsewhere.
+            SettingsGroup(stringResource(R.string.phone_settings_advanced_group), footer = stringResource(R.string.phone_traffic_advanced_line)) {
+                ListRow(
+                    stringResource(R.string.phone_keys_title),
+                    subtitle = stringResource(R.string.phone_settings_keys_optional_sub),
+                    leading = { RowIcon(InnovaIcons.Key, tint = InnovaTheme.colors.textSecondary) },
+                    showChevron = true,
+                    onClick = { onNavigate(SettingsLinks.KEYS) },
+                    modifier = Modifier.testTag("row_keys"),
                 )
             }
         }

@@ -15,8 +15,7 @@
     <string name="traffic_incident_OTHER">Diğer olay</string>
     <string name="traffic_speed">%1$d km/s (serbest akış %2$d km/s)</string>
     <string name="traffic_delay_minutes">+%1$d dk gecikme</string>
-    <string name="traffic_missing_key">Trafik bilgisi için Ayarlar &gt; API anahtarları bölümünden TomTom anahtarı girin.</string>
-    <string name="traffic_invalid_key">TomTom anahtarı geçersiz. Ayarlar &gt; API anahtarları bölümünden kontrol edin.</string>
+    <string name="traffic_invalid_key">TomTom anahtarı geçersiz (isteğe bağlı). Ayarlar › Gelişmiş › API anahtarları.</string>
     <string name="traffic_no_segment">Yakında trafik ölçümü olan yol bulunamadı.</string>
     <string name="traffic_attribution">Trafik verisi © TomTom</string>
 </resources>

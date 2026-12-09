@@ -139,7 +139,7 @@ fun OnboardingFlow(viewModel: OnboardingViewModel, platform: OnboardingPlatformA
                     OnboardingStep.SPOTIFY -> spotifyStep(state, viewModel)
                     OnboardingStep.LOCATION -> locationStep(state, viewModel, platform)
                     OnboardingStep.FUEL -> fuelStep(state, viewModel)
-                    OnboardingStep.WEATHER_TRAFFIC -> weatherStep(state, viewModel)
+                    OnboardingStep.WEATHER_TRAFFIC -> weatherStep()
                     OnboardingStep.CAR_TEST -> carTestStep(state)
                     OnboardingStep.SUMMARY -> summaryStep(state)
                 }
@@ -165,10 +165,10 @@ private fun stepSubtitle(step: OnboardingStep): Int = when (step) {
     OnboardingStep.LANGUAGE -> R.string.phone_ob_language_sub
     OnboardingStep.ANDROID_AUTO -> R.string.phone_ob_aa_sub
     OnboardingStep.PERMISSIONS -> R.string.phone_ob_perm_sub
-    OnboardingStep.SPOTIFY -> R.string.phone_ob_spotify_sub
+    OnboardingStep.SPOTIFY -> R.string.phone_ob_spotify_keyless_sub
     OnboardingStep.LOCATION -> R.string.phone_ob_location_sub
     OnboardingStep.FUEL -> R.string.phone_ob_fuel_sub
-    OnboardingStep.WEATHER_TRAFFIC -> R.string.phone_ob_weather_sub
+    OnboardingStep.WEATHER_TRAFFIC -> R.string.phone_ob_weather_keyless_sub
     OnboardingStep.CAR_TEST -> R.string.phone_ob_car_sub
     OnboardingStep.SUMMARY -> R.string.phone_ob_summary_sub
 }
@@ -426,38 +426,73 @@ private fun LazyListScope.spotifyStep(state: OnboardingUiState, vm: OnboardingVi
             )
         }
     }
-    item(key = "entry") {
-        Panel(Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.phone_key_spotify), style = InnovaTheme.typography.titleSmall, color = InnovaTheme.colors.textPrimary)
-            Spacer(Modifier.height(InnovaTheme.spacing.m))
-            SecretEntry(SecretKey.SPOTIFY_CLIENT_ID, configured, state.savedKey == SecretKey.SPOTIFY_CLIENT_ID) { vm.saveSecret(SecretKey.SPOTIFY_CLIENT_ID, it) }
-            if (configured) {
-                Spacer(Modifier.height(InnovaTheme.spacing.m))
-                val test = state.spotifyTest
-                PrimaryButton(
-                    stringResource(R.string.phone_ob_spotify_test),
-                    vm::connectSpotify,
-                    icon = InnovaIcons.Spotify,
-                    loading = test == ActionState.Running,
-                    enabled = state.environment.spotifyApp != null,
-                    modifier = Modifier.fillMaxWidth().testTag("spotify_test"),
-                )
-                when {
-                    state.spotifyConnection == SpotifyConnectionState.CONNECTED ->
-                        ResultLine(stringResource(R.string.phone_spotify_connected_ok), AlertTone.SUCCESS)
-                    test is ActionState.Failed -> ResultLine(appErrorMessage(test.error), AlertTone.WARNING)
-                    state.environment.spotifyApp == null -> ResultLine(stringResource(R.string.phone_spotify_body_not_installed), AlertTone.INFO)
-                }
-            }
-        }
+    item(key = "skip_hint") { SkipHint() }
+    item(key = "entry") { SpotifyAdvancedEntry(state, vm, configured) }
+}
+
+/** Optional Spotify client-id entry, collapsed unless a value is already configured. */
+@Composable
+private fun SpotifyAdvancedEntry(state: OnboardingUiState, vm: OnboardingViewModel, configured: Boolean) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    if (!configured && !expanded) {
+        GhostButton(
+            stringResource(R.string.phone_ob_spotify_advanced),
+            { expanded = true },
+            icon = InnovaIcons.Key,
+            modifier = Modifier.testTag("ob_spotify_advanced"),
+        )
+        return
     }
-    item(key = "steps") {
+    Column {
+        if (!configured) {
+            GhostButton(stringResource(R.string.phone_ob_spotify_advanced_hide), { expanded = false }, modifier = Modifier.testTag("ob_spotify_advanced_hide"))
+            Spacer(Modifier.height(InnovaTheme.spacing.s))
+        }
+        SpotifyEntryPanel(state, vm, configured)
+        Spacer(Modifier.height(InnovaTheme.spacing.m))
         Panel(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.phone_key_show_steps), style = InnovaTheme.typography.label, color = InnovaTheme.colors.textSecondary)
             Spacer(Modifier.height(InnovaTheme.spacing.m))
             NumberedSteps(stringArrayResource(R.array.phone_steps_spotify).toList())
         }
     }
+}
+
+@Composable
+private fun SpotifyEntryPanel(state: OnboardingUiState, vm: OnboardingViewModel, configured: Boolean) {
+    Panel(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.phone_key_spotify), style = InnovaTheme.typography.titleSmall, color = InnovaTheme.colors.textPrimary)
+        Spacer(Modifier.height(InnovaTheme.spacing.m))
+        SecretEntry(SecretKey.SPOTIFY_CLIENT_ID, configured, state.savedKey == SecretKey.SPOTIFY_CLIENT_ID) { vm.saveSecret(SecretKey.SPOTIFY_CLIENT_ID, it) }
+        if (configured) {
+            Spacer(Modifier.height(InnovaTheme.spacing.m))
+            val test = state.spotifyTest
+            PrimaryButton(
+                stringResource(R.string.phone_ob_spotify_test),
+                vm::connectSpotify,
+                icon = InnovaIcons.Spotify,
+                loading = test == ActionState.Running,
+                enabled = state.environment.spotifyApp != null,
+                modifier = Modifier.fillMaxWidth().testTag("spotify_test"),
+            )
+            when {
+                state.spotifyConnection == SpotifyConnectionState.CONNECTED ->
+                    ResultLine(stringResource(R.string.phone_spotify_connected_ok), AlertTone.SUCCESS)
+                test is ActionState.Failed -> ResultLine(appErrorMessage(test.error), AlertTone.WARNING)
+                state.environment.spotifyApp == null -> ResultLine(stringResource(R.string.phone_spotify_body_not_installed), AlertTone.INFO)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SkipHint() {
+    Text(
+        stringResource(R.string.phone_ob_skip_hint),
+        style = InnovaTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+        color = InnovaTheme.colors.success,
+        modifier = Modifier.testTag("ob_skip_hint"),
+    )
 }
 
 @Composable
@@ -583,7 +618,7 @@ private fun LazyListScope.fuelStep(state: OnboardingUiState, vm: OnboardingViewM
     }
 }
 
-private fun LazyListScope.weatherStep(state: OnboardingUiState, vm: OnboardingViewModel) {
+private fun LazyListScope.weatherStep() {
     item(key = "meteo") {
         AlertCard(
             InnovaIcons.Weather,
@@ -592,26 +627,16 @@ private fun LazyListScope.weatherStep(state: OnboardingUiState, vm: OnboardingVi
             body = stringResource(R.string.phone_ob_weather_meteo_body),
         )
     }
-    item(key = "tomtom") {
-        Panel(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RowIcon(InnovaIcons.Traffic)
-                Spacer(Modifier.width(InnovaTheme.spacing.m))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.phone_key_tomtom), style = InnovaTheme.typography.titleSmall, color = InnovaTheme.colors.textPrimary)
-                    Text(stringResource(R.string.phone_optional), style = InnovaTheme.typography.caption, color = InnovaTheme.colors.textSecondary)
-                }
-            }
-            Spacer(Modifier.height(InnovaTheme.spacing.s))
-            Text(stringResource(R.string.phone_ob_weather_tomtom_body), style = InnovaTheme.typography.bodySmall, color = InnovaTheme.colors.textSecondary)
-            Spacer(Modifier.height(InnovaTheme.spacing.m))
-            SecretEntry(SecretKey.TOMTOM_API_KEY, SecretKey.TOMTOM_API_KEY in state.configuredKeys, state.savedKey == SecretKey.TOMTOM_API_KEY) {
-                vm.saveSecret(SecretKey.TOMTOM_API_KEY, it)
-            }
-            Spacer(Modifier.height(InnovaTheme.spacing.m))
-            NumberedSteps(stringArrayResource(R.array.phone_steps_tomtom).toList())
-        }
+    item(key = "traffic") {
+        AlertCard(
+            InnovaIcons.Traffic,
+            stringResource(R.string.phone_ob_traffic_keyless_title),
+            AlertTone.SUCCESS,
+            body = stringResource(R.string.phone_ob_traffic_keyless_body),
+            modifier = Modifier.testTag("ob_traffic_keyless"),
+        )
     }
+    item(key = "skip_hint") { SkipHint() }
 }
 
 private fun LazyListScope.carTestStep(state: OnboardingUiState) {
@@ -653,7 +678,7 @@ private fun summaryTitle(item: SummaryItem): Int = when (item) {
     SummaryItem.SPOTIFY -> R.string.phone_spotify
     SummaryItem.FUEL -> R.string.phone_sum_fuel
     SummaryItem.WEATHER -> R.string.phone_sum_weather
-    SummaryItem.TRAFFIC -> R.string.phone_sum_traffic
+    SummaryItem.TRAFFIC -> R.string.phone_sum_traffic_keyless
     SummaryItem.CAR_CONNECTION -> R.string.phone_sum_car
 }
 
@@ -675,7 +700,8 @@ private fun summaryHint(e: SummaryEntry): Int? = when {
     e.item == SummaryItem.ANDROID_AUTO || e.item == SummaryItem.GOOGLE_MAPS -> R.string.phone_sum_hint_install
     e.item == SummaryItem.LOCATION || e.item == SummaryItem.WEATHER -> R.string.phone_sum_hint_location
     e.item == SummaryItem.NOTIFICATIONS -> R.string.phone_sum_hint_notifications
-    e.item == SummaryItem.SPOTIFY || e.item == SummaryItem.TRAFFIC -> R.string.phone_sum_hint_key
+    e.item == SummaryItem.SPOTIFY -> R.string.phone_sum_hint_optional
+    e.item == SummaryItem.TRAFFIC -> R.string.phone_sum_hint_maps
     e.item == SummaryItem.CAR_CONNECTION -> R.string.phone_sum_hint_car
     else -> null
 }

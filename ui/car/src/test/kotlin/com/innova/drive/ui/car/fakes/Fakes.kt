@@ -7,6 +7,9 @@ import com.innova.drive.core.model.AppSettings
 import com.innova.drive.core.model.ChannelGroup
 import com.innova.drive.core.model.DataResult
 import com.innova.drive.core.model.EpgProgram
+import com.innova.drive.core.model.FavoriteKind
+import com.innova.drive.core.model.FavoriteLocation
+import com.innova.drive.core.model.FavoriteLocationRepository
 import com.innova.drive.core.model.FuelQuery
 import com.innova.drive.core.model.FuelRepository
 import com.innova.drive.core.model.FuelStation
@@ -231,6 +234,16 @@ class FakePlayback(initial: PlaybackUiState = PlaybackUiState(connected = true))
     override fun release() { commands += "release" }
 }
 
+class FakeFavorites(initial: List<FavoriteLocation> = emptyList()) : FavoriteLocationRepository {
+    override val favorites = MutableStateFlow(initial)
+    override suspend fun save(kind: FavoriteKind, location: GeoPoint, address: String?) {
+        favorites.value = favorites.value.filterNot { it.kind == kind } + FavoriteLocation(kind.ordinal.toLong(), kind, kind.name, location, address)
+    }
+    override suspend fun remove(kind: FavoriteKind) {
+        favorites.value = favorites.value.filterNot { it.kind == kind }
+    }
+}
+
 fun fakeDeps(
     settings: FakeSettingsRepository = FakeSettingsRepository(),
     safety: FakeSafetyController = FakeSafetyController(),
@@ -246,10 +259,11 @@ fun fakeDeps(
     local: FakeLocalMediaRepository = FakeLocalMediaRepository(),
     location: FakeLocation = FakeLocation(),
     network: NetworkStatus = NetworkStatus(online = true, metered = true),
+    favorites: FakeFavorites = FakeFavorites(),
 ) = CarUiDeps(
     settings = settings, safety = safety, fuel = fuel, weather = weather, traffic = traffic, places = places,
     trip = trip, radio = radio, tv = tv, youtube = youtube, spotify = spotify, localMedia = local,
-    location = location, network = MutableStateFlow(network),
+    location = location, network = MutableStateFlow(network), favorites = favorites,
 )
 
 /** Playing-state sample for screenshots. */

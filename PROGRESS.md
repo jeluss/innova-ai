@@ -23,7 +23,22 @@ Legend: ✅ done & verified by build/tests · 🟡 implemented, not verified on 
 
 Local: 453 unit tests, 0 failures; debug + release APK build.
 
+## Phase 3 — keyless traffic, fewer key prompts (2026-12-09, backend agent worktree)
+- 🟡 Traffic works with zero keys: "Trafiği Google Maps'te göster" (official Maps URL, `layer=traffic`) and
+  "Eve/İşe trafik durumu" (Ev/İş saved on the phone, `google.navigation:` / car `ACTION_NAVIGATE geo:`); Google
+  Maps shows live traffic + ETA. Phone home card, Ayarlar › Trafik, car template "Trafik" tile, car Compose
+  weather-screen card. No "anahtar gerekli" state anywhere when no TomTom key exists.
+- 🟡 TomTom only under Ayarlar › Gelişmiş › API anahtarları ("isteğe bağlı"); onboarding has no TomTom entry,
+  Spotify Client ID collapsed behind "Gelişmiş", "Bu adımı atlayabilirsiniz, her şey anahtarsız çalışır".
+- ❌ İBB traffic index: hosts unreachable from the build container (TLS reset) → not verified, not implemented.
+  ❌ KGM: no official feed (only an undocumented web-app API) → not implemented. See docs/API_RESEARCH.md §9.
+- Not tested on a real phone/car.
+
 ## Open follow-ups
+- Orchestrator: ARCHITECTURE.md §3 ("missing key → 'Anahtar gerekli'") and DESIGN.md weather screen ("TomTom
+  anahtarı gerekli" state) are outdated for traffic — traffic now renders the keyless view.
+- app/: surface host does not provide `LocalCarNavigator` (tier 3 navigation falls back to phone intents).
+- Re-check the İBB "Trafik İndeksi Web Servisi" from a Turkish network before any adapter.
 - SpotifyController.canPlayOnDemand; subtitles for LocalMediaItem.subtitleUri in :media
 - Turkish text for AppError reasons; attribution strings (OSM, Open-Meteo, TomTom, Radio Browser) in UI
 - CarUiLocationSource → core:location LocationProvider; auto-start trip on AA connect

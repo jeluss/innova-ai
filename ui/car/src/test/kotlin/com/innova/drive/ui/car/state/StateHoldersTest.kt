@@ -135,6 +135,21 @@ class StateHoldersTest {
     }
 
     @Test
+    fun weather_keylessTraffic_exposesFavoritesAndCenter() = runTest {
+        val favorites = com.innova.drive.ui.car.fakes.FakeFavorites()
+        val state = WeatherScreenState(backgroundScope, FakeWeatherRepository(), FakeTrafficRepository(), FakeLocation(), favorites)
+        testScheduler.runCurrent()
+        assertEquals(emptyList<Any>(), state.favorites.value)
+        assertEquals(com.innova.drive.ui.car.fakes.TestData.here, state.center.value)
+        favorites.save(com.innova.drive.core.model.FavoriteKind.HOME, com.innova.drive.ui.car.fakes.TestData.here)
+        testScheduler.runCurrent()
+        assertEquals(listOf(com.innova.drive.core.model.FavoriteKind.HOME), state.favorites.value.map { it.kind })
+        // No key: the optional TomTom part is a typed MissingApiKey (rendered keyless), weather unaffected.
+        assertTrue((state.traffic.value as UiState.Failed).error is AppError.MissingApiKey)
+        assertTrue(state.weather.value is UiState.Ready)
+    }
+
+    @Test
     fun radio_toggleFavoriteIsForwarded() = runTest {
         val repo = FakeRadioRepository()
         val state = RadioScreenState(backgroundScope, repo)

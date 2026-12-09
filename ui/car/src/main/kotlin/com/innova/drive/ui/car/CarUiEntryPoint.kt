@@ -1,6 +1,7 @@
 package com.innova.drive.ui.car
 
 import com.innova.drive.core.common.ConnectivityMonitor
+import com.innova.drive.core.model.FavoriteLocationRepository
 import com.innova.drive.core.model.FuelRepository
 import com.innova.drive.core.model.GeoPoint
 import com.innova.drive.core.model.LocalMediaRepository
@@ -45,6 +46,7 @@ interface CarUiEntryPoint {
     fun fuelRepository(): FuelRepository
     fun weatherRepository(): WeatherRepository
     fun trafficRepository(): TrafficRepository
+    fun favoriteLocationRepository(): FavoriteLocationRepository
     fun placesRepository(): PlacesRepository
     fun tripRepository(): TripRepository
     fun radioRepository(): RadioRepository

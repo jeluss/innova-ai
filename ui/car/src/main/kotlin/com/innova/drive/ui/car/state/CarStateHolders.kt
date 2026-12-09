@@ -23,7 +23,7 @@ class CarStateHolders(private val scope: CoroutineScope, val deps: CarUiDeps) {
     val safety: StateFlow<SafetyState> get() = deps.safety.state
 
     val home by lazy { HomeScreenState(scope, deps.fuel, deps.location, deps.settings.settings) }
-    val weather by lazy { WeatherScreenState(scope, deps.weather, deps.traffic, deps.location) }
+    val weather by lazy { WeatherScreenState(scope, deps.weather, deps.traffic, deps.location, deps.favorites) }
     val fuel by lazy { FuelScreenState(scope, deps.fuel, deps.location, deps.settings.settings) }
     val places by lazy { PlacesScreenState(scope, deps.places, deps.location) }
     val trip by lazy { TripScreenState(scope, deps.trip, deps.location, deps.settings) }
