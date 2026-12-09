@@ -11,7 +11,8 @@ Legend: ✅ done & verified by build/tests · 🟡 implemented, not verified on 
 - ✅ GitHub Actions workflow (tests + debug + release APK artifacts)
 
 ## Phase 1 — agents wave 1
-- ⏳ Android Auto: media service, car app services, safety controller
+- ✅ Android Auto: media service, car app services, safety controller (87 unit tests; merged)
+- ⚠️ CI red until backend + UI wave-1 branches are merged (Hilt bindings for repositories missing in :app)
 - ⏳ Backend: settings, location, fuel, weather, traffic, places, trip, radio
 - ⏳ UI: design components, car UI, phone UI
 
