@@ -32,9 +32,6 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Unit tests
-        run: ./gradlew testDebugUnitTest --continue --stacktrace
-
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
 
@@ -66,6 +63,11 @@ jobs:
           name: INNOVA-Drive-apk-${{ github.run_number }}
           path: out/*.apk
           retention-days: 30
+
+      # Tests run after the APKs are uploaded so a flaky test never withholds a build;
+      # a failing test still marks the run red.
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --continue --stacktrace
 
       - name: Upload test reports
         if: always()

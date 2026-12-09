@@ -29,9 +29,24 @@ fun Throwable.toAppError(): AppError = when (this) {
     is UnexpectedResponseException -> AppError.Parse(message ?: "unexpected response")
     is InterruptedIOException -> AppError.Timeout
     is UnknownHostException -> AppError.NoNetwork
-    is IOException -> AppError.NoNetwork
+    // OkHttp/retry layers may surface a later connection error with the original timeout attached as
+    // cause or suppressed exception; report the timeout, which is what the user actually experienced.
+    is IOException -> if (hasTimeoutInChain()) AppError.Timeout else AppError.NoNetwork
     is SerializationException, is IllegalArgumentException -> AppError.Parse(message?.take(200) ?: javaClass.simpleName)
     else -> AppError.Unknown(javaClass.simpleName)
+}
+
+private fun Throwable.hasTimeoutInChain(): Boolean {
+    val seen = HashSet<Throwable>()
+    val stack = ArrayDeque<Throwable>().apply { add(this@hasTimeoutInChain) }
+    while (stack.isNotEmpty()) {
+        val t = stack.removeLast()
+        if (!seen.add(t)) continue
+        if (t is InterruptedIOException) return true
+        t.cause?.let(stack::add)
+        t.suppressed.forEach(stack::add)
+    }
+    return false
 }
 
 private fun httpCodeToError(code: Int, retryAfter: Long?): AppError = when (code) {
