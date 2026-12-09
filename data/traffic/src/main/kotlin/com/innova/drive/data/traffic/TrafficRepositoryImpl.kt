@@ -87,7 +87,7 @@ data class StoredTraffic(val flow: TomTomFlowResponse.FlowSegmentData?, val inci
  * Ev/İş navigation via [com.innova.drive.core.model.FavoriteLocationRepository]), never as an error.
  * 401/403 → [AppError.InvalidApiKey]. Results are cached only briefly (2 min, 5 min in low-data mode;
  * stale ≤ 15 min) in line with TomTom's caching terms. No verified keyless traffic API exists (İBB unreachable
- * for verification, KGM has no official feed — docs/API_RESEARCH.md §6–§9), so TomTom is the only data source.
+ * for verification, KGM has no official feed — docs/API_RESEARCH.md §6–§8, §12), so TomTom is the only data source.
  */
 @Singleton
 class TrafficRepositoryImpl @Inject constructor(

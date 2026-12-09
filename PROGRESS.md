@@ -31,8 +31,13 @@ Local: 453 unit tests, 0 failures; debug + release APK build.
 - 🟡 TomTom only under Ayarlar › Gelişmiş › API anahtarları ("isteğe bağlı"); onboarding has no TomTom entry,
   Spotify Client ID collapsed behind "Gelişmiş", "Bu adımı atlayabilirsiniz, her şey anahtarsız çalışır".
 - ❌ İBB traffic index: hosts unreachable from the build container (TLS reset) → not verified, not implemented.
-  ❌ KGM: no official feed (only an undocumented web-app API) → not implemented. See docs/API_RESEARCH.md §9.
+  ❌ KGM: no official feed (only an undocumented web-app API) → not implemented. See docs/API_RESEARCH.md §12.
 - Not tested on a real phone/car.
+## Phase 3 — data layer for new features (merged)
+- ✅ `:data:earthquake` — AFAD event service + Kandilli list, merged/de-duplicated; `EarthquakeAlertPoller` (WorkManager-ready). Post-event info, NOT early warning.
+- ✅ `:data:pharmacy` — on-duty: İzmir (open data, CC BY 4.0) + Ankara (Eczacı Odası); other provinces `Unsupported` → OSM fallback "nöbet durumu bilinmiyor".
+- ✅ `:data:speedlimit` — OSM maxspeed per tile via Overpass, TR implicit defaults from KTY md. 100 ("varsayılan"), OSM speed cameras.
+- ⬜ UI wiring, app dependencies, WorkManager worker, settings fields for the earthquake threshold; decision on speed-camera display (KTY md. 101, see docs/API_RESEARCH.md §11.4).
 
 ## Open follow-ups
 - Orchestrator: ARCHITECTURE.md §3 ("missing key → 'Anahtar gerekli'") and DESIGN.md weather screen ("TomTom

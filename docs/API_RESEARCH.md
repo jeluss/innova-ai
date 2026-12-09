@@ -254,6 +254,10 @@ implemented. Re-checked on 2026-12-09, see §9.3.
 | `:data:fuel` region | Nominatim → province/district, kept per ~1 km cell (no expiry) | — | — |
 | `:data:traffic` | TomTom (optional user key); Ev/İş places in `files/innova-favorites.json` (no network) | 2 min / 5 min | ≤ 15 min |
 | `:data:radio` | Radio Browser (DNS discovery + `/json/servers` daily + bootstrap list, failover) | 6 h / 12 h per category; search 30 min | ≤ 30 days |
+| `:data:earthquake` | AFAD event service (primary) + Kandilli list (secondary), merged | 2 min / 5 min per source | ≤ 6 h |
+| `:data:pharmacy` on duty | İzmir open data (35), Ankara Eczacı Odası (6); province via Nominatim | 30 min / 2 h per province **and day** | same day only (≤ 24 h, key contains the date) |
+| `:data:pharmacy` fallback | Overpass `amenity=pharmacy` (duty status UNKNOWN) | 6 h per ~500 m cell | ≤ 30 days |
+| `:data:speedlimit` | Overpass ways + `out geom`, per 0.01° tile (+55 m margin) | 7 days / 30 days per tile | ≤ 90 days |
 
 Fuel price attachment rules: a station gets prices only if its OSM `brand`/`name`/`operator` maps to a brand
 key and a verified source has a row for the query point's region; stations whose own `addr:province`/`addr:city`
@@ -261,7 +265,7 @@ names a different province get none. The region is resolved from the query centr
 district borders a BRAND_DISTRICT price may belong to the neighbouring district — the label says
 "Marka il/ilçe fiyatı", never a pump price.
 
-## 9. Keyless traffic (research 2026-12-09)
+## 12. Keyless traffic (research 2026-12-09)
 
 Goal: traffic that is useful with **zero** API keys. Checked from the same container on **2026-12-09
 (~18:30 UTC)**, same honest User-Agent. Result: the only verified keyless traffic source is Google Maps itself,
@@ -303,3 +307,173 @@ app). No Turkish public traffic API could be verified, so none is implemented.
   private web-app API → **rejected**.
 - `https://yol.kgm.gov.tr/robots.txt` → 404. No RSS/JSON/GeoJSON road-works feed found.
 
+---
+
+The sections below were checked on **2026-12-09** (Europe/Istanbul evening, UTC+3) from the same container with
+the same User-Agent. Fixtures in `data/{earthquake,pharmacy,speedlimit}/src/test/resources/fixtures/` are trimmed
+copies of those real responses (pharmacy rows are public business listings published by the sources; no personal
+data).
+
+## 9. Earthquakes — post-event information only (NOT early warning)
+
+Both agencies publish an event **after** it happened (AFAD's docs: "new earthquakes and updates appear in the
+service within a few seconds" of their solution; in practice minutes after the origin time). `:data:earthquake`
+polls every 5–15 min. **This is not an early-warning system**; every UI must say so
+(`earthquake_disclaimer`: "Bu bir erken uyarı sistemi değildir …").
+
+### 9.1 AFAD Deprem Dairesi — event web service ✅ (primary)
+
+| | |
+|---|---|
+| URL | `GET https://servisnet.afad.gov.tr/apigateway/deprem/apiv2/event/filter` |
+| Old URL | `https://deprem.afad.gov.tr/apiv2/event/filter?…` → **HTTP 302** to the URL above (the docs page says to update apps to the new address) |
+| Docs | `https://deprem.afad.gov.tr/event-service` (Angular page; text read from its bundle `37-es2015.*.js`) |
+| Auth | none |
+| Terms | "Verileri kullanırken … AFAD Deprem Dairesi Başkanlığı'nı kaynak olarak belirtiniz." → attribution required. Service holds only the latest 1000 events; "querying more often than every 10 seconds does not return newer data". |
+| Verified | ✅ 2026-12-09: HTTP 200 `application/json;charset=utf-8`; `lat=abc` → HTTP 400 `{"status":400,"error":"Parameter Exception","exception":"FormatException",…}`; empty window → `[]` |
+
+Documented parameters: `start`, `end` (UTC, `yyyy-MM-ddTHH:mm:ss`), box (`minlat,maxlat,minlon,maxlon`) **or**
+radial (`lat,lon,maxrad,minrad` in metres), `mindepth/maxdepth`, `minmag/maxmag/magtype`, `limit/offset`,
+`orderby=timedesc|time|magnitudedesc|magnitude`, `format=json|xml|csv|kml|geojson`, `eventid`.
+INNOVA uses only `start,end,orderby=timedesc,limit=500,format=json[,minmag]` — **the user's position is never sent**;
+distances are computed on the device.
+
+```
+GET …/event/filter?start=2026-12-02T00:00:00&end=2026-12-09T23:59:59&minmag=3&orderby=timedesc&limit=100&format=json
+[{"rms":"0.41","eventID":"736719","location":"Göksun (Kahramanmaraş)","latitude":"37.9885","longitude":"36.54767",
+  "depth":"10.51","type":"ML","magnitude":"3.2","country":"Türkiye","province":"Kahramanmaraş","district":"Göksun",
+  "neighborhood":"Aslanbeyçiftliği","date":"2026-12-09T16:38:05","isEventUpdate":false,"lastUpdateDate":null}, …]
+```
+All values are **strings**; `date` is **UTC without offset** (docs: "All times are UTC"; confirmed against Kandilli:
+the same Ovacık event is AFAD 16:50:24 and Kandilli 19:50:23 local). `type` seen: `ML`, `MW`. Events outside Türkiye
+are included (`country` "İran", "Bulgaristan", …). `isEventUpdate=true` marks revised solutions (e.g. the M5.5 İskilip
+event of 2026-12-03).
+
+### 9.2 Kandilli Rasathanesi (KRDAE-BDTİM) — "Son 500 deprem" ✅ (secondary)
+
+| | |
+|---|---|
+| URL | `GET http://www.koeri.boun.edu.tr/scripts/lst0.asp` (HTTP only; **HTTPS: connection reset** from this container) |
+| Format | HTML page, `<pre>` fixed-width table, **windows-1254**, newest first, last 500 events |
+| Auth | none; robots.txt → 404 (none) |
+| Terms (printed on the page) | Copyright Boğaziçi Üniversitesi Rektörlüğü; may be used **with source attribution** ("Boğaziçi Üniversitesi Kandilli Rasathanesi ve Deprem Araştırma Enstitüsü Bölgesel Deprem-Tsunami İzleme ve Değerlendirme Merkezi"); **no commercial use without written permission**. INNOVA is a personal, non-commercial app → used with attribution. If the app is ever distributed commercially, disable it (`EarthquakeSourcesConfig(kandilliEnabled = false)`). Page also states "YAPAY SARSINTI ANALİZİ YAPILMAMIŞTIR" (quarry blasts not filtered) and that values are quick solutions. |
+| Verified | ✅ 2026-12-09 HTTP 200 `text/html` (72 KB) |
+
+```
+Tarih      Saat      Enlem(N)  Boylam(E) Derinlik(km)  MD   ML   Mw    Yer                                             Çözüm Niteliği
+2026.12.09 19:38:04  38.0148   36.5522        2.1      -.-  3.1  3.1   YANTEPE-GOKSUN (KAHRAMANMARAS)                    İlksel
+2026.12.09 14:48:57  37.9588   28.8225        5.5      -.-  3.1  3.1   KIZILDERE-BUHARKENT (AYDIN)                       REVIZE01   (2026.12.09 14:48:57)
+```
+Times are **Türkiye local (UTC+3)**. `-.-` = magnitude not computed; we prefer Mw, then ML, then MD. The app's
+network security config already permits cleartext, which this source needs.
+
+### 9.3 De-duplication
+Same event ⇔ |Δt| ≤ 60 s, epicentres ≤ 50 km, |ΔM| ≤ 1.0. Observed pairs: Göksun AFAD 16:38:05Z 37.9885/36.5477 M3.2
+↔ Kandilli 16:38:04Z 38.0148/36.5522 M3.1 (≈ 3 km); Buharkent/Sarayköy AFAD 11:48:57Z ↔ Kandilli 14:48:57 local.
+AFAD is the headline (official authority); both reports are kept in `Earthquake.reports`.
+
+### 9.4 Rejected
+- AFAD radial search (`lat/lon/maxrad`) works but would send the user's position → not used.
+- No other keyless Turkish source verified. EMSC/USGS were not needed (AFAD+Kandilli cover Türkiye) and were not checked.
+
+## 10. On-duty pharmacies (nöbetçi eczane)
+
+Coverage is **İzmir (35) and Ankara (6) only**. All other provinces return `AppError.Unsupported("pharmacy-duty:<plate>")`
+and the UI shows OSM pharmacies labelled **"Eczane (nöbet durumu bilinmiyor)"** — an OSM pharmacy is never shown as
+on duty. The duty sources are fetched per province, never with the user's position; the province comes from the
+existing Nominatim reverse geocoder (≤ 1 req/s, cached per ~1 km cell). Pharmacy addresses are **not** geocoded:
+both sources ship coordinates, and the existing Nominatim client is reverse-only (bulk forward geocoding would also
+break the OSMF usage policy).
+
+### 10.1 İzmir Büyükşehir Belediyesi open data ✅ (official, documented)
+
+| | |
+|---|---|
+| URL | `GET https://openapi.izmir.bel.tr/api/ibb/nobetcieczaneler` |
+| Catalogue | CKAN `https://acikveri.bizizmir.com/api/3/action/package_search?q=eczane` → dataset `nobetci-eczaneler-ve-eczane-listesi` |
+| Licence | "Izmir Metropolitan Municipality Open Data License" = **CC BY 4.0** (`acikveri.bizizmir.com/tr/license`): commercial and non-commercial use allowed with attribution |
+| Auth | none |
+| Verified | ✅ 2026-12-09 HTTP 200 `application/json; charset=utf-8`, 73 rows, all with coordinates |
+
+```json
+{"Tarih":"2026-12-09T08:00:00","LokasyonY":"27.195370","LokasyonX":"38.422834","BolgeAciklama":"24:00DEN SONRA- ÇAMDİBİ",
+ "Adi":"ECZANE EVREN ECZANESİ","Telefon":"02324691762","Adres":"SERİNTEPE MH. 4321 SK. NO:2/C","BolgeId":4,"Bolge":"ALTINDAĞ",
+ "UzaklikMetre":null,"EczaneId":-1,"IlceId":0}
+```
+`LokasyonX` = **latitude**, `LokasyonY` = longitude. `Tarih` = duty start as given (08:00); no end time is published.
+`BolgeAciklama` (15/73 rows) is a free-text region hint, shown verbatim.
+
+### 10.2 Ankara Eczacı Odası ✅ (official chamber, undocumented endpoint)
+
+| | |
+|---|---|
+| URL | `GET https://www.aeo.org.tr/getPharmacies/{yyyy-MM-dd}` — the call made by the chamber's own public page `https://www.aeo.org.tr/nobetci-eczaneler` |
+| Response | `{"status":"success","html":"<div class=\"petition-list\">…"}` — an HTML fragment, one `div.inline-box` per pharmacy |
+| Auth / access | none: no token, no cookie, no captcha; robots.txt `User-agent: * Allow:/`; no terms of use found (only a KVKK page) |
+| Verified | ✅ 2026-12-09 HTTP 200, 52 rows (Ankara districts + Kırıkkale, Yahşihan, Delice, Keskin, Karakeçili; one "Ilcesi Belirlenmemis") |
+
+Per box: `data-district`, `<h4>NAME ECZANESİ</h4>`, `<p>address <br>directions <span>phone</span></p>`,
+Google Maps link `…query=39.93230224791,32.823012471199`. **No duty hours** are published → `PharmacyDuty.startsAt = null`;
+the app requests the current calendar date, exactly like the chamber's page. Undocumented → any unparseable layout
+is a `Parse` error (cache/OSM fallback), never invented rows. Kırıkkale (71) is **not** declared as covered: the list
+contains only a few Kırıkkale rows and the chamber's coverage of that province was not verified.
+
+### 10.3 Sources rejected / not verified
+| Source | Result |
+|---|---|
+| İstanbul Eczacı Odası `istanbuleczaciodasi.org.tr/nobetci-eczane/` (İstanbul 34, Yalova 77) | ❌ Data only through a private "web gate" (`/api/nobetci-eczane-web/`) that needs a signed per-session token (`X-Web-Token`, issued in the page shell, refreshed via a session call). That is an access-control mechanism for their own site/app → **not used** (would be bypassing an access restriction). |
+| İBB open data `data.ibb.gov.tr` (CKAN) | ❌ Not verifiable: TLS connection reset from this container (3 attempts); WebFetch got HTTP 503. No adapter. |
+| e-Devlet "Nöbetçi Eczane Sorgulama" (`turkiye.gov.tr/saglik-titck-nobetci-eczane-sorgulama`, nationwide) | ❌ HTML form POST with a session `token`; e-Devlet is not an API and automated querying is not offered → not used. |
+| Türk Eczacıları Birliği `teb.org.tr` | ❌ Homepage has no on-duty link or feed (searched for "nobet"); nothing to verify. |
+| Municipal CKAN portals: Konya (`acikveri.konya.bel.tr`), Gaziantep, Bursa (`acikyesil.bursa.bel.tr`) | ⚠ Reachable; Konya has only a static pharmacy list (2021, not on-duty), Gaziantep/Bursa nothing. Ankara, Kocaeli, Antalya, Kayseri, Mersin, Sakarya, Samsun, Balıkesir, Eskişehir, Denizli portals: proxy 502 / connection reset → not verified. |
+| İzmir Eczacı Odası `izmireczaciodasi.org.tr/nobetci-eczaneler` | HTTP 403 to our client → not used; the municipality feed covers İzmir. |
+| Bursa / Antalya / Kocaeli chambers | proxy 502 from this container → not verified. |
+| Third-party aggregators (nobetcieczane.org, eczaneler.org, collectapi, Apify actors) | ❌ Need API keys and/or republish scraped chamber data → not used. |
+
+### 10.4 OSM fallback
+Overpass `nwr["amenity"="pharmacy"](around:R,lat,lon)` via the shared client; only elements tagged
+`amenity=pharmacy` are kept (one recorded response also contained a `shop=tyres` node).
+
+## 11. Speed limits and speed cameras — OSM via Overpass
+
+### 11.1 Query (verified ✅ 2026-12-09 on maps.mail.ru; overpass-api.de still resets TLS from this container)
+```
+[out:json][timeout:25][bbox:41.0195,28.9095,41.0305,28.9205];
+way["highway"~"^(living_street|motorway|motorway_link|primary|primary_link|residential|road|secondary|secondary_link|service|tertiary|tertiary_link|trunk|trunk_link|unclassified)$"];out tags geom qt;
+(node["highway"="speed_camera"];relation["type"="enforcement"]["enforcement"~"^(maxspeed|average_speed)$"];);out tags center qt;
+```
+Tiles are 0.01° × 0.01° (≈ 1.1 × 0.85 km) plus a 0.0005° margin; only the tile box is sent, never the position.
+`out geom` returns the **full, unclipped** way geometry (verified: 240 of 1334 points lay outside the box).
+Recorded tile 41.02–41.03 N / 28.91–28.92 E (İstanbul, O-1/Davutpaşa): 183 elements, 110 KB; trimmed fixture keeps 73.
+mail.ru answered **504 HTML** on 4 of 5 attempts before succeeding → tiles are cached for 7 days and failed tiles
+back off (30 s … 10 min).
+
+```json
+{"type":"way","id":985644285,"geometry":[{"lat":41.02…,"lon":28.91…},…],"tags":{"highway":"primary","lanes":"3","maxspeed":"30","name":"Davutpaşa Caddesi","oneway":"yes"}}
+{"type":"node","id":251296313,"lat":41.0215597,"lon":28.9192564,"tags":{"direction":"230","highway":"speed_camera","maxspeed":"80"}}
+```
+Observed Overpass failure modes handled: HTTP 504 with HTML body, HTTP 200 HTML error pages, and JSON with
+`"remark":"runtime error: …"` (treated as a failure, not as "no roads").
+
+### 11.2 Turkish implicit values — taginfo (2026-12-09)
+`taginfo.openstreetmap.org/api/4/tag/stats`: `maxspeed=TR:*` is **not used** (0); the zone codes live in
+`maxspeed:type` (`TR:urban` 5 848, `TR:rural` 80, `TR:trunk` 24, `TR:motorway` 1) and `source:maxspeed`
+(`TR:urban` 15, `TR:rural` 47, `TR:trunk` 92, `TR:motorway` 23). The parser reads all three keys.
+
+### 11.3 Legal defaults — Karayolları Trafik Yönetmeliği md. 100 ✅
+Source: consolidated text on **mevzuat.gov.tr**, MevzuatNo **8182** (RG 18.07.1997/23053 mük.), fetched 2026-12-09 via
+`https://www.mevzuat.gov.tr/anasayfa/MevzuatFihristDetayIframe?MevzuatTur=7&MevzuatNo=8182&MevzuatTertip=5`.
+Md. 100 (Değişik: RG-1/9/2010-27689) table, row "Otomobil (M1), (M1G)":
+**yerleşim yeri içinde 50 · şehirlerarası çift yönlü karayolu 90 · bölünmüş yol 110 · otoyol 120 km/s.**
+Mapping used: `TR:urban`→50, `TR:rural`→90, `TR:trunk`→110 (OSM "rural dual carriageway"), `TR:motorway`→120,
+labelled **"varsayılan"** (`SpeedLimitKind.LEGAL_DEFAULT` / `OSM_TAGGED_LEGAL_DEFAULT`). The same article lets the
+İçişleri Bakanlığı raise car limits by up to 20 km/s and local commissions by up to 32/20 km/s on certain divided
+roads, so the defaults can differ from the signs. A way without any maxspeed information yields **no value** — the
+highway class (e.g. motorway) is never turned into a limit.
+
+### 11.4 Speed cameras — legal note ⚠
+Md. 101 of the same regulation: *"Hız sınırlarını ölçen cihazların yerini tesbit veya sürücüleri ikaz edici her türlü
+cihazın imal ve ithali ile araçlarda bulundurulması yasaktır."* The data layer returns OSM `highway=speed_camera`
+nodes and `type=enforcement` relations (label "OSM verisi, eksik olabilir"), but whether displaying/announcing them is
+permissible is a decision for the user; the UI should keep camera display/announcements **off by default** (explicit
+opt-in) until the user decides.
