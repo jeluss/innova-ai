@@ -210,6 +210,22 @@ class FakeTvRepository(playlists: List<Playlist> = TestData.playlists, private v
     override suspend fun setFavorite(channelId: String, favorite: Boolean) = Unit
     override suspend fun nowNext(channel: TvChannel): Pair<EpgProgram?, EpgProgram?> = null to null
     override suspend fun refreshEpg(playlistId: Long) = DataResult.Success(240, TestData.provenance)
+
+    // Built-in community list.
+    val defaultEnabledFlow = MutableStateFlow(true)
+    var defaultResult: AppError? = null
+    var ensureCalls = 0
+    val defaultToggles = mutableListOf<Boolean>()
+    override val defaultSourceEnabled: Flow<Boolean> = defaultEnabledFlow
+    override suspend fun ensureDefaultSources(): AppError? {
+        ensureCalls++
+        return defaultResult
+    }
+    override suspend fun setDefaultSourceEnabled(enabled: Boolean): AppError? {
+        defaultToggles += enabled
+        if (defaultResult == null) defaultEnabledFlow.value = enabled
+        return defaultResult
+    }
 }
 
 class FakeLocalMediaRepository(folders: List<LocalFolder> = TestData.folders) : LocalMediaRepository {
@@ -232,7 +248,35 @@ class FakeLocalMediaRepository(folders: List<LocalFolder> = TestData.folders) : 
     override suspend fun lastPosition(uri: String) = 0L
 }
 
-class FakeYouTubeRepository : YouTubeRepository {
+class FakeYouTubeRepository(
+    var hasKey: Boolean = false,
+    subscribed: List<YouTubeChannel> = emptyList(),
+) : YouTubeRepository {
+    val subscriptionFlow = MutableStateFlow(subscribed)
+    override val subscriptions: Flow<List<YouTubeChannel>> = subscriptionFlow
+    var feedResult: DataResult<List<YouTubeVideo>> = DataResult.Success(emptyList(), TestData.provenance)
+    var feedCalls = 0
+    var linkResult: DataResult<YouTubeVideo>? = null
+    var addResult: DataResult<YouTubeChannel>? = null
+    val linkInputs = mutableListOf<String>()
+    override suspend fun hasApiKey() = hasKey
+    override suspend fun subscriptionFeed(forceRefresh: Boolean): DataResult<List<YouTubeVideo>> {
+        feedCalls++
+        return feedResult
+    }
+    override suspend fun videoFromLink(input: String): DataResult<YouTubeVideo> {
+        linkInputs += input
+        return linkResult ?: DataResult.Error(AppError.NoData)
+    }
+    override suspend fun addSubscription(input: String): DataResult<YouTubeChannel> {
+        val r = addResult ?: DataResult.Error(AppError.NoData)
+        if (r is DataResult.Success) subscriptionFlow.value = subscriptionFlow.value + r.data
+        return r
+    }
+    override suspend fun removeSubscription(channelId: String) {
+        subscriptionFlow.value = subscriptionFlow.value.filterNot { it.channelId == channelId }
+    }
+
     override suspend fun searchVideos(query: String, liveOnly: Boolean, pageToken: String?) =
         DataResult.Error<Pair<List<YouTubeVideo>, String?>>(AppError.MissingApiKey(com.innova.drive.core.model.ApiService.YOUTUBE_DATA))
     override suspend fun searchChannels(query: String) = DataResult.Success(emptyList<YouTubeChannel>(), TestData.provenance)

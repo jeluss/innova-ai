@@ -2,6 +2,8 @@ package com.innova.drive.ui.phone.video
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.innova.drive.core.model.AppError
+import com.innova.drive.core.model.BuiltInPlaylists
 import com.innova.drive.core.model.DataResult
 import com.innova.drive.core.model.DisplayTarget
 import com.innova.drive.core.model.EpgProgram
@@ -16,8 +18,11 @@ import com.innova.drive.core.model.SettingsRepository
 import com.innova.drive.core.model.TvChannel
 import com.innova.drive.core.model.TvRepository
 import com.innova.drive.core.model.UiState
+import com.innova.drive.core.model.YouTubeChannel
+import com.innova.drive.core.model.YouTubeLinks
 import com.innova.drive.core.model.YouTubeRepository
 import com.innova.drive.core.model.YouTubeVideo
+import com.innova.drive.ui.phone.common.ActionState
 import com.innova.drive.ui.phone.common.safeCall
 import com.innova.drive.ui.phone.common.safeRun
 import com.innova.drive.ui.phone.common.toUiState
@@ -30,6 +35,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -43,9 +49,20 @@ fun Flow<SafetyState>.toGate(): Flow<VideoGate> = map { VideoGate(it.videoAllowe
 
 // ---------------- TV ----------------
 
+/** Download state of the built-in "Türkiye ücretsiz kanallar" list. */
+sealed interface DefaultSourceState {
+    data object Idle : DefaultSourceState
+    data object Loading : DefaultSourceState
+    data class Failed(val error: AppError) : DefaultSourceState
+}
+
 data class TvUiState(
     val channels: List<TvChannel>? = null,
     val hasPlaylists: Boolean = true,
+    /** Id of the built-in community playlist when present (its channels get the honest source label). */
+    val communityPlaylistId: Long? = null,
+    val defaultEnabled: Boolean = true,
+    val defaultState: DefaultSourceState = DefaultSourceState.Idle,
     val query: String = "",
     val favoritesOnly: Boolean = false,
     val selected: TvChannel? = null,
@@ -70,16 +87,42 @@ class TvViewModel @Inject constructor(
             .catch { emit(emptyList()) }
     }
 
+    private val playlistInfo: Flow<Pair<Boolean, Long?>> = tv.playlists
+        .map { list -> list.isNotEmpty() to list.firstOrNull { it.sourceUri == BuiltInPlaylists.TR_FREE_URI }?.id }
+        .catch { emit(false to null) }
+
     val state: StateFlow<TvUiState> = combine(
-        ui,
+        combine(ui, tv.defaultSourceEnabled.catch { emit(false) }) { u, enabled -> u.copy(defaultEnabled = enabled) },
         channels,
-        tv.playlists.map { it.isNotEmpty() }.catch { emit(false) },
+        playlistInfo,
         safety.state.toGate(),
         settings.settings.map { it.lowDataMode },
-    ) { u, c, hasP, gate, low -> u.copy(channels = c, hasPlaylists = hasP, gate = gate, lowData = low) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TvUiState())
+    ) { u, c, (hasP, communityId), gate, low ->
+        u.copy(channels = c, hasPlaylists = hasP, communityPlaylistId = communityId, gate = gate, lowData = low)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TvUiState())
 
     private var epgJob: Job? = null
+    private var defaultJob: Job? = null
+
+    init {
+        ensureDefaultSource()
+    }
+
+    /** Adds/refreshes the built-in free-to-air list when due (at most daily; offline keeps the cache). */
+    fun ensureDefaultSource() {
+        if (defaultJob?.isActive == true) return
+        defaultJob = viewModelScope.launch {
+            ui.update { it.copy(defaultState = DefaultSourceState.Loading) }
+            val error = try {
+                tv.ensureDefaultSources()
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                AppError.Unknown(t.javaClass.simpleName)
+            }
+            ui.update { it.copy(defaultState = if (error == null) DefaultSourceState.Idle else DefaultSourceState.Failed(error)) }
+        }
+    }
 
     fun setQuery(q: String) {
         ui.update { it.copy(query = q) }
@@ -114,12 +157,26 @@ class TvViewModel @Inject constructor(
 
 data class YouTubeUiState(
     val query: String = "",
+    /** In-app search results (only with the optional API key). */
     val results: UiState<List<YouTubeVideo>>? = null,
     val recents: List<YouTubeVideo> = emptyList(),
     val selected: YouTubeVideo? = null,
     val startSeconds: Float = 0f,
     val gate: VideoGate = VideoGate(true, MotionState.UNKNOWN),
     val lowData: Boolean = false,
+    /** Optional user key stored: in-app search. Without it the search box opens the YouTube app. */
+    val hasKey: Boolean = false,
+    val link: String = "",
+    val linkAction: ActionState = ActionState.Idle,
+    val channelInput: String = "",
+    val channelAction: ActionState = ActionState.Idle,
+    /** Title of the channel just added (shown once). */
+    val channelAdded: String? = null,
+    val subscriptions: List<YouTubeChannel> = emptyList(),
+    /** Verified suggestions not yet followed. */
+    val suggested: List<YouTubeChannel> = emptyList(),
+    /** Latest uploads of the followed channels (public RSS). Null until loaded / no channels. */
+    val feed: UiState<List<YouTubeVideo>>? = null,
 )
 
 @HiltViewModel
@@ -131,18 +188,49 @@ class YouTubeViewModel @Inject constructor(
 
     private val ui = MutableStateFlow(YouTubeUiState())
 
+    private val subscriptions: Flow<List<YouTubeChannel>> = youtube.subscriptions.catch { emit(emptyList()) }
+
     val state: StateFlow<YouTubeUiState> = combine(
         ui,
         youtube.recents.catch { emit(emptyList()) },
         safety.state.toGate(),
         settings.settings.map { it.lowDataMode },
-    ) { u, r, gate, low -> u.copy(recents = r, gate = gate, lowData = low) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), YouTubeUiState())
+        subscriptions,
+    ) { u, r, gate, low, subs ->
+        val followed = subs.mapTo(HashSet()) { it.channelId }
+        u.copy(
+            recents = r,
+            gate = gate,
+            lowData = low,
+            subscriptions = subs,
+            suggested = youtube.suggestedChannels.filter { it.channelId !in followed },
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), YouTubeUiState())
 
     private var searchJob: Job? = null
+    private var feedJob: Job? = null
+
+    init {
+        refreshKey()
+        // Reload the feed whenever the followed channels change.
+        viewModelScope.launch {
+            subscriptions.map { list -> list.map { it.channelId } }.distinctUntilChanged().collect { ids ->
+                if (ids.isEmpty()) ui.update { it.copy(feed = null) } else loadFeed(force = false)
+            }
+        }
+    }
+
+    /** Re-reads whether the optional key exists (call when the screen resumes). */
+    fun refreshKey() {
+        viewModelScope.launch {
+            val has = runCatching { youtube.hasApiKey() }.getOrDefault(false)
+            ui.update { it.copy(hasKey = has) }
+        }
+    }
 
     fun setQuery(q: String) = ui.update { it.copy(query = q) }
 
+    /** In-app search; only meaningful with the optional key (the UI opens the YouTube app otherwise). */
     fun search() {
         val q = ui.value.query.trim()
         if (q.isEmpty()) return
@@ -157,6 +245,65 @@ class YouTubeViewModel @Inject constructor(
             ui.update { it.copy(results = mapped) }
         }
     }
+
+    fun clearResults() = ui.update { it.copy(results = null) }
+
+    // ---- pasted / shared links ----
+
+    fun setLink(text: String) = ui.update { it.copy(link = text, linkAction = ActionState.Idle) }
+
+    /** Resolves [text] (or the current field) to a video and opens the player. */
+    fun playLink(text: String = ui.value.link) {
+        if (text.isBlank() || ui.value.linkAction == ActionState.Running) return
+        if (YouTubeLinks.videoId(text) == null) {
+            ui.update { it.copy(linkAction = ActionState.Failed(AppError.Parse(YouTubeLinks.NOT_A_LINK))) }
+            return
+        }
+        ui.update { it.copy(linkAction = ActionState.Running) }
+        viewModelScope.launch {
+            when (val r = safeCall { youtube.videoFromLink(text) }) {
+                is DataResult.Success -> {
+                    ui.update { it.copy(linkAction = ActionState.Done, link = "") }
+                    select(r.data)
+                }
+                is DataResult.Error -> ui.update { it.copy(linkAction = ActionState.Failed(r.error)) }
+            }
+        }
+    }
+
+    // ---- RSS channels ----
+
+    fun setChannelInput(text: String) = ui.update { it.copy(channelInput = text, channelAction = ActionState.Idle) }
+
+    fun addChannel(input: String = ui.value.channelInput) {
+        if (input.isBlank() || ui.value.channelAction == ActionState.Running) return
+        ui.update { it.copy(channelAction = ActionState.Running, channelAdded = null) }
+        viewModelScope.launch {
+            when (val r = safeCall { youtube.addSubscription(input) }) {
+                is DataResult.Success -> ui.update { it.copy(channelAction = ActionState.Done, channelInput = "", channelAdded = r.data.title) }
+                is DataResult.Error -> ui.update { it.copy(channelAction = ActionState.Failed(r.error)) }
+            }
+        }
+    }
+
+    fun channelMessageShown() = ui.update { it.copy(channelAdded = null) }
+
+    fun removeChannel(channel: YouTubeChannel) {
+        viewModelScope.launch { safeRun { youtube.removeSubscription(channel.channelId) } }
+    }
+
+    fun refreshFeed() = loadFeed(force = true)
+
+    private fun loadFeed(force: Boolean) {
+        feedJob?.cancel()
+        feedJob = viewModelScope.launch {
+            if (ui.value.feed !is UiState.Ready) ui.update { it.copy(feed = UiState.Loading) }
+            val r = safeCall { youtube.subscriptionFeed(force) }
+            ui.update { it.copy(feed = if (r is DataResult.Error && r.error == AppError.NoData && r.cached == null) null else r.toUiState()) }
+        }
+    }
+
+    // ---- player ----
 
     fun select(video: YouTubeVideo?) {
         if (video == null) {

@@ -11,8 +11,10 @@ import com.innova.drive.core.model.DataResult
 import com.innova.drive.core.model.SecretKey
 import com.innova.drive.core.model.SecretStore
 import com.innova.drive.core.model.SettingsRepository
+import com.innova.drive.core.model.YouTubeLinks
 import com.innova.drive.core.model.YouTubeVideo
 import com.innova.drive.core.network.NetworkModule
+import com.innova.drive.data.youtube.publicfeed.YouTubePublicClient
 import com.innova.drive.data.youtube.api.YouTubeApi
 import com.innova.drive.data.youtube.db.YouTubeDatabase
 import java.time.Instant
@@ -91,7 +93,118 @@ class YouTubeRepositoryImplTest {
             .create(YouTubeApi::class.java)
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, YouTubeDatabase::class.java).allowMainThreadQueries().build()
-        repo = YouTubeRepositoryImpl(api, db, secrets, settings, Dispatchers.IO, TimeSource { now })
+        publicClient = YouTubePublicClient(client).apply { baseUrl = server.url("/").toString() }
+        repo = YouTubeRepositoryImpl(api, db, secrets, settings, Dispatchers.IO, TimeSource { now }, publicClient)
+    }
+
+    private lateinit var publicClient: YouTubePublicClient
+
+    private fun rss() = { MockResponse().setBody(fixture("rss_trthaber_20261209.xml")).setHeader("Content-Type", "text/xml; charset=UTF-8") }
+
+    private val trtHaber = "UCBgTP2LOFVPmq15W-RH-WXA"
+
+    @Test
+    fun `subscribe by channel url without key verifies via rss and lists uploads`() = runTest {
+        secrets.key = null
+        routes["/feeds/videos.xml"] = rss()
+        val r = repo.addSubscription("https://www.youtube.com/channel/$trtHaber") as DataResult.Success
+        assertEquals("TRT Haber", r.data.title)
+        assertEquals(trtHaber, r.data.channelId)
+        assertEquals(listOf("TRT Haber"), repo.subscriptions.first().map { it.title })
+        val req = takeAll().single()
+        assertEquals(trtHaber, req.requestUrl!!.queryParameter("channel_id"))
+        assertNull(req.requestUrl!!.queryParameter("key"))
+
+        // served from the cache written while subscribing: no new request
+        val feed = repo.subscriptionFeed() as DataResult.Success
+        assertEquals(15, feed.data.size)
+        val first = feed.data.first()
+        assertEquals("DiTABxPbMow", first.videoId)
+        assertEquals("TRT Haber", first.channelTitle)
+        assertEquals(35L, first.viewCount)
+        assertNull(first.durationSeconds)
+        assertEquals(Instant.parse("2026-12-09T17:54:45Z"), first.publishedAt)
+        assertEquals("https://i1.ytimg.com/vi/DiTABxPbMow/hqdefault.jpg", first.thumbnailUrl)
+        assertEquals(0, server.requestCount - 1)
+        // sorted newest first
+        assertEquals(feed.data.sortedByDescending { it.publishedAt }, feed.data)
+    }
+
+    @Test
+    fun `channel videos without key use the rss feed`() = runTest {
+        secrets.key = null
+        routes["/feeds/videos.xml"] = rss()
+        val r = repo.channelVideos(trtHaber) as DataResult.Success
+        assertEquals(15, r.data.size)
+        assertTrue(takeAll().all { it.path!!.startsWith("/feeds/videos.xml") })
+    }
+
+    @Test
+    fun `handle needs the optional key and bad input is rejected without network`() = runTest {
+        secrets.key = null
+        assertEquals(AppError.Unsupported(YouTubeLinks.HANDLE_NEEDS_KEY), (repo.addSubscription("@trthaber") as DataResult.Error).error)
+        assertEquals(AppError.Parse(YouTubeLinks.NOT_A_LINK), (repo.addSubscription("trt haber") as DataResult.Error).error)
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `handle resolves with the optional key`() = runTest {
+        routes["channels"] = { MockResponse().setBody("""{"items":[{"id":"$trtHaber"}]}""") }
+        routes["/feeds/videos.xml"] = rss()
+        val r = repo.addSubscription("https://www.youtube.com/@trthaber") as DataResult.Success
+        assertEquals(trtHaber, r.data.channelId)
+        val handleReq = takeAll().first()
+        assertEquals("@trthaber", handleReq.requestUrl!!.queryParameter("forHandle"))
+    }
+
+    @Test
+    fun `unknown channel id is not stored`() = runTest {
+        routes["/feeds/videos.xml"] = { MockResponse().setResponseCode(404) }
+        val r = repo.addSubscription("UC" + "x".repeat(22)) as DataResult.Error
+        assertEquals(AppError.NoData, r.error)
+        assertTrue(repo.subscriptions.first().isEmpty())
+    }
+
+    @Test
+    fun `feed offline serves stale cache`() = runTest {
+        secrets.key = null
+        routes["/feeds/videos.xml"] = rss()
+        repo.addSubscription(trtHaber)
+        now += 3L * 60 * 60 * 1000
+        routes["/feeds/videos.xml"] = { MockResponse().setResponseCode(503) }
+        val r = repo.subscriptionFeed() as DataResult.Error
+        assertEquals(15, r.cached!!.size)
+        assertTrue(r.cachedProvenance!!.fromCache)
+        repo.removeSubscription(trtHaber)
+        assertTrue(repo.subscriptions.first().isEmpty())
+        assertEquals(AppError.NoData, (repo.subscriptionFeed() as DataResult.Error).error)
+    }
+
+    @Test
+    fun `shared link resolves title through oembed without key`() = runTest {
+        secrets.key = null
+        routes["/oembed"] = {
+            MockResponse().setBody("""{"title":"Haber bülteni","author_name":"TRT Haber","thumbnail_url":"https://i.ytimg.com/vi/DiTABxPbMow/hqdefault.jpg"}""")
+        }
+        val r = repo.videoFromLink("Şuna bak https://youtu.be/DiTABxPbMow?si=abc") as DataResult.Success
+        assertEquals("DiTABxPbMow", r.data.videoId)
+        assertEquals("Haber bülteni", r.data.title)
+        assertEquals("TRT Haber", r.data.channelTitle)
+        val req = takeAll().single()
+        assertEquals("https://www.youtube.com/watch?v=DiTABxPbMow", req.requestUrl!!.queryParameter("url"))
+
+        routes["/oembed"] = { MockResponse().setResponseCode(401) }
+        assertEquals(AppError.Unsupported(YouTubePublicClient.NOT_EMBEDDABLE), (repo.videoFromLink("https://www.youtube.com/shorts/DiTABxPbMow") as DataResult.Error).error)
+        assertEquals(AppError.Parse(YouTubeLinks.NOT_A_LINK), (repo.videoFromLink("https://example.com/watch?v=DiTABxPbMow") as DataResult.Error).error)
+    }
+
+    @Test
+    fun `suggested channels are the verified list and has key reflects the store`() = runTest {
+        assertEquals(7, repo.suggestedChannels.size)
+        assertTrue(repo.suggestedChannels.all { YouTubeLinks.isChannelId(it.channelId) })
+        assertTrue(repo.hasApiKey())
+        secrets.key = " "
+        assertFalse(repo.hasApiKey())
     }
 
     @After

@@ -1,6 +1,21 @@
 package com.innova.drive.ui.phone.video
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.innova.drive.core.design.components.AlertTone
+import com.innova.drive.core.design.components.GhostButton
+import com.innova.drive.core.design.components.InlineLoading
+import com.innova.drive.core.design.components.MessageView
+import com.innova.drive.core.design.components.appErrorMessage
+import com.innova.drive.core.model.AppError
+import com.innova.drive.core.model.YouTubeLinks
+import com.innova.drive.ui.phone.common.ActionState
+import com.innova.drive.ui.phone.components.GroupDivider
+import com.innova.drive.ui.phone.components.PhoneIcons
+import com.innova.drive.ui.phone.components.SettingsGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -104,9 +119,25 @@ fun TvRoute(playback: CarPlayback, onBack: () -> Unit, onOpenSources: () -> Unit
                     VideoLockedPanel(Modifier.videoBox())
                 }
                 ChannelInfo(ch, state.nowNext, onToggleFavorite = { viewModel.toggleFavorite(ch) })
+                if (ch.playlistId == state.communityPlaylistId) CommunityLabel()
             }
         },
     ) {
+        val defaultFailed = state.defaultState as? DefaultSourceState.Failed
+        if (state.communityPlaylistId != null) {
+            item(key = "community") {
+                Column {
+                    CommunityLabel()
+                    if (defaultFailed != null) {
+                        Text(
+                            stringResource(R.string.phone_tv_free_failed_cached),
+                            style = InnovaTheme.typography.caption,
+                            color = InnovaTheme.colors.warning,
+                        )
+                    }
+                }
+            }
+        }
         item(key = "search") {
             InnovaTextField(
                 state.query,
@@ -125,10 +156,26 @@ fun TvRoute(playback: CarPlayback, onBack: () -> Unit, onOpenSources: () -> Unit
         }
         val channels = state.channels
         when {
+            !state.hasPlaylists && state.defaultEnabled && state.defaultState == DefaultSourceState.Loading -> item(key = "free_loading") {
+                Column {
+                    InlineLoading(text = stringResource(R.string.phone_tv_free_loading))
+                    LoadingSkeleton(rows = 5)
+                }
+            }
+            !state.hasPlaylists && state.defaultEnabled && defaultFailed != null -> item(key = "free_failed") {
+                MessageView(
+                    InnovaIcons.Warning,
+                    stringResource(R.string.phone_tv_free_failed),
+                    body = appErrorMessage(defaultFailed.error),
+                    tone = AlertTone.WARNING,
+                    modifier = Modifier.height(260.dp),
+                    action = { SecondaryButton(stringResource(com.innova.drive.core.design.R.string.innova_retry), viewModel::ensureDefaultSource, icon = InnovaIcons.Refresh) },
+                )
+            }
             !state.hasPlaylists -> item(key = "no_pl") {
                 EmptyView(
                     stringResource(R.string.phone_tv_no_playlists),
-                    body = stringResource(R.string.phone_tv_no_playlists_body),
+                    body = stringResource(if (state.defaultEnabled) R.string.phone_tv_no_playlists_body else R.string.phone_tv_free_hidden_body),
                     icon = InnovaIcons.LiveTv,
                     modifier = Modifier.height(260.dp),
                     action = { PrimaryButton(stringResource(R.string.phone_sources_title), onOpenSources, icon = InnovaIcons.Settings) },
@@ -155,6 +202,21 @@ fun TvRoute(playback: CarPlayback, onBack: () -> Unit, onOpenSources: () -> Unit
                 )
             }
         }
+    }
+}
+
+/** Honest source label for channels of the built-in community list. */
+@Composable
+private fun CommunityLabel() {
+    Row(Modifier.fillMaxWidth().padding(top = InnovaTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        RowIcon(InnovaIcons.Info, tint = InnovaTheme.colors.textTertiary)
+        Spacer(Modifier.width(InnovaTheme.spacing.s))
+        Text(
+            stringResource(R.string.phone_tv_community_label),
+            style = InnovaTheme.typography.caption,
+            color = InnovaTheme.colors.textSecondary,
+            modifier = Modifier.weight(1f).testTag("tv_community_label"),
+        )
     }
 }
 
@@ -200,10 +262,38 @@ private fun ChannelInfo(ch: TvChannel, nowNext: Pair<EpgProgram?, EpgProgram?>?,
 // ---------------- YouTube ----------------
 
 @Composable
+private fun linkErrorText(error: AppError): String = when {
+    error is AppError.Parse && error.detail == YouTubeLinks.NOT_A_LINK -> stringResource(R.string.phone_yt_link_invalid)
+    error is AppError.Unsupported && error.reason == NOT_EMBEDDABLE -> stringResource(R.string.phone_yt_not_embeddable)
+    else -> appErrorMessage(error)
+}
+
+@Composable
+private fun channelErrorText(error: AppError): String = when {
+    error is AppError.Unsupported && error.reason == YouTubeLinks.HANDLE_NEEDS_KEY -> stringResource(R.string.phone_yt_handle_needs_key)
+    error is AppError.Parse && error.detail == YouTubeLinks.NOT_A_LINK -> stringResource(R.string.phone_yt_channel_invalid)
+    error == AppError.NoData -> stringResource(R.string.phone_yt_channel_not_found)
+    else -> appErrorMessage(error)
+}
+
+/** Same reason string as `YouTubePublicClient.NOT_EMBEDDABLE` in `:data:youtube` (UI does not depend on data modules). */
+private const val NOT_EMBEDDABLE = "not_embeddable"
+
+/**
+ * YouTube without any key: pasted/shared links, channels via the public RSS feed, search handed to the official
+ * YouTube app. With the optional user key the search box searches in-app (YouTube Data API).
+ */
+@Composable
 fun YouTubeRoute(playback: CarPlayback, onBack: () -> Unit, onOpenKeys: () -> Unit, viewModel: YouTubeViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     BackHandler(enabled = state.selected != null) { viewModel.select(null) }
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refreshKey()
+        onPauseOrDispose { }
+    }
+    val context = LocalContext.current
     var playerError by remember { mutableStateOf(false) }
+    var searchFailed by remember { mutableStateOf(false) }
     val selected = state.selected
     VideoFrame(
         title = stringResource(R.string.phone_video_youtube),
@@ -233,53 +323,190 @@ fun YouTubeRoute(playback: CarPlayback, onBack: () -> Unit, onOpenKeys: () -> Un
             }
         },
     ) {
+        // ---- paste a link ----
+        item(key = "link") {
+            val linkError = (state.linkAction as? ActionState.Failed)?.error
+            Column {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    InnovaTextField(
+                        state.link,
+                        viewModel::setLink,
+                        label = stringResource(R.string.phone_yt_link_label),
+                        placeholder = stringResource(R.string.phone_yt_link_hint),
+                        leadingIcon = PhoneIcons.Link,
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Go,
+                        modifier = Modifier.weight(1f),
+                        testTag = "yt_link",
+                    )
+                    Spacer(Modifier.width(InnovaTheme.spacing.s))
+                    PrimaryButton(
+                        stringResource(R.string.phone_yt_link_play),
+                        { viewModel.playLink() },
+                        icon = InnovaIcons.Play,
+                        enabled = state.link.isNotBlank(),
+                        loading = state.linkAction == ActionState.Running,
+                    )
+                }
+                if (linkError != null) {
+                    Text(linkErrorText(linkError), style = InnovaTheme.typography.caption, color = InnovaTheme.colors.warning, modifier = Modifier.padding(top = InnovaTheme.spacing.xs))
+                } else {
+                    Text(stringResource(R.string.phone_yt_share_tip), style = InnovaTheme.typography.caption, color = InnovaTheme.colors.textTertiary, modifier = Modifier.padding(top = InnovaTheme.spacing.xs))
+                }
+            }
+        }
+
+        // ---- search: YouTube app without key, in-app with the optional key ----
         item(key = "search") {
-            Row(verticalAlignment = Alignment.Bottom) {
-                InnovaTextField(
-                    state.query,
-                    viewModel::setQuery,
-                    label = stringResource(R.string.phone_yt_search),
-                    placeholder = stringResource(R.string.phone_yt_search_hint),
-                    leadingIcon = InnovaIcons.Search,
-                    imeAction = ImeAction.Search,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(InnovaTheme.spacing.s))
-                PrimaryButton(stringResource(R.string.phone_search), viewModel::search, enabled = state.query.isNotBlank(), loading = state.results == UiState.Loading)
+            Column(Modifier.padding(top = InnovaTheme.spacing.s)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    InnovaTextField(
+                        state.query,
+                        viewModel::setQuery,
+                        label = stringResource(R.string.phone_yt_search),
+                        placeholder = stringResource(R.string.phone_yt_search_hint),
+                        leadingIcon = InnovaIcons.Search,
+                        imeAction = ImeAction.Search,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(InnovaTheme.spacing.s))
+                    if (state.hasKey) {
+                        PrimaryButton(stringResource(R.string.phone_search), viewModel::search, enabled = state.query.isNotBlank(), loading = state.results == UiState.Loading)
+                    } else {
+                        SecondaryButton(
+                            stringResource(R.string.phone_search),
+                            { searchFailed = !MediaIntents.youTubeSearch(context, state.query) },
+                            icon = InnovaIcons.OpenExternal,
+                            enabled = state.query.isNotBlank(),
+                        )
+                    }
+                }
+                if (!state.hasKey) {
+                    Text(
+                        stringResource(if (searchFailed) R.string.phone_yt_search_external_failed else R.string.phone_yt_search_external_body),
+                        style = InnovaTheme.typography.caption,
+                        color = if (searchFailed) InnovaTheme.colors.warning else InnovaTheme.colors.textTertiary,
+                        modifier = Modifier.padding(top = InnovaTheme.spacing.xs),
+                    )
+                    GhostButton(stringResource(R.string.phone_yt_optional_key), onOpenKeys, modifier = Modifier.testTag("yt_optional_key"))
+                }
             }
         }
         when (val r = state.results) {
-            null -> {
-                if (state.recents.isNotEmpty()) {
-                    item(key = "recent_h") {
-                        Text(stringResource(R.string.phone_yt_recents), style = InnovaTheme.typography.label, color = InnovaTheme.colors.textSecondary, modifier = Modifier.padding(top = InnovaTheme.spacing.s))
-                    }
-                    items(state.recents, key = { "r_" + it.videoId }) { v -> VideoRow(v, state.lowData) { viewModel.select(v) } }
-                } else {
-                    item(key = "hint") {
-                        EmptyView(stringResource(R.string.phone_yt_empty), body = stringResource(R.string.phone_yt_empty_body), icon = InnovaIcons.YouTube, modifier = Modifier.height(220.dp))
-                    }
-                }
-            }
+            null -> Unit
             UiState.Loading -> item(key = "loading") { LoadingSkeleton(rows = 5) }
             is UiState.Failed -> item(key = "error") {
-                Box(Modifier.fillMaxWidth().height(260.dp)) {
-                    ErrorView(r.error, onRetry = viewModel::search)
-                }
-                if (r.error is com.innova.drive.core.model.AppError.MissingApiKey || r.error is com.innova.drive.core.model.AppError.InvalidApiKey) {
-                    SecondaryButton(stringResource(R.string.phone_open_api_keys), onOpenKeys, icon = InnovaIcons.Key, modifier = Modifier.fillMaxWidth())
-                }
+                Box(Modifier.fillMaxWidth().height(220.dp)) { ErrorView(r.error, onRetry = viewModel::search) }
             }
             is UiState.Ready -> {
                 val prov = r.provenance
-                if (r.staleError != null && prov != null) {
-                    item(key = "stale") { StaleDataCaption(prov.fetchedAt) }
-                }
-                if (r.data.isEmpty()) {
-                    item(key = "none") { EmptyView(stringResource(R.string.phone_yt_no_results), modifier = Modifier.height(200.dp)) }
-                }
-                items(r.data, key = { it.videoId }) { v -> VideoRow(v, state.lowData) { viewModel.select(v) } }
+                if (r.staleError != null && prov != null) item(key = "stale") { StaleDataCaption(prov.fetchedAt) }
+                if (r.data.isEmpty()) item(key = "none") { EmptyView(stringResource(R.string.phone_yt_no_results), modifier = Modifier.height(160.dp)) }
+                items(r.data, key = { "s_" + it.videoId }) { v -> VideoRow(v, state.lowData) { viewModel.select(v) } }
             }
+        }
+
+        // ---- channels (public RSS) ----
+        item(key = "channels") {
+            SettingsGroup(stringResource(R.string.phone_yt_channels_title), footer = stringResource(R.string.phone_yt_channels_footer)) {
+                if (state.subscriptions.isEmpty()) {
+                    Text(
+                        stringResource(R.string.phone_yt_channels_empty),
+                        style = InnovaTheme.typography.bodySmall,
+                        color = InnovaTheme.colors.textSecondary,
+                        modifier = Modifier.padding(InnovaTheme.spacing.m),
+                    )
+                }
+                state.subscriptions.forEachIndexed { i, c ->
+                    if (i > 0) GroupDivider()
+                    ListRow(
+                        title = c.title,
+                        leading = { Monogram(c.title) },
+                        trailingContent = {
+                            InnovaIconButton(PhoneIcons.Delete, stringResource(R.string.phone_yt_remove_channel_cd, c.title), { viewModel.removeChannel(c) })
+                        },
+                    )
+                }
+                GroupDivider()
+                val channelError = (state.channelAction as? ActionState.Failed)?.error
+                Column(Modifier.padding(InnovaTheme.spacing.m)) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        InnovaTextField(
+                            state.channelInput,
+                            viewModel::setChannelInput,
+                            label = stringResource(R.string.phone_yt_add_channel_label),
+                            placeholder = stringResource(R.string.phone_yt_add_channel_hint),
+                            keyboardType = KeyboardType.Uri,
+                            modifier = Modifier.weight(1f),
+                            testTag = "yt_channel_input",
+                        )
+                        Spacer(Modifier.width(InnovaTheme.spacing.s))
+                        SecondaryButton(
+                            stringResource(R.string.phone_yt_add),
+                            { viewModel.addChannel() },
+                            icon = PhoneIcons.Add,
+                            enabled = state.channelInput.isNotBlank(),
+                            loading = state.channelAction == ActionState.Running,
+                        )
+                    }
+                    Text(
+                        when {
+                            channelError != null -> channelErrorText(channelError)
+                            state.channelAdded != null -> stringResource(R.string.phone_yt_channel_added, state.channelAdded!!)
+                            else -> stringResource(R.string.phone_yt_add_channel_help)
+                        },
+                        style = InnovaTheme.typography.caption,
+                        color = when {
+                            channelError != null -> InnovaTheme.colors.warning
+                            state.channelAdded != null -> InnovaTheme.colors.success
+                            else -> InnovaTheme.colors.textTertiary
+                        },
+                        modifier = Modifier.padding(top = InnovaTheme.spacing.xs),
+                    )
+                }
+            }
+        }
+        if (state.suggested.isNotEmpty()) {
+            item(key = "suggested") {
+                SettingsGroup(stringResource(R.string.phone_yt_suggested), footer = stringResource(R.string.phone_yt_suggested_footer)) {
+                    state.suggested.forEachIndexed { i, c ->
+                        if (i > 0) GroupDivider()
+                        ListRow(
+                            title = c.title,
+                            leading = { Monogram(c.title) },
+                            trailingContent = { RowIcon(PhoneIcons.Add) },
+                            enabled = state.channelAction != ActionState.Running,
+                            onClick = { viewModel.addChannel(c.channelId) },
+                        )
+                    }
+                }
+            }
+        }
+
+        // ---- latest uploads of followed channels ----
+        when (val f = state.feed) {
+            null -> Unit
+            UiState.Loading -> item(key = "feed_loading") { LoadingSkeleton(rows = 4) }
+            is UiState.Failed -> item(key = "feed_error") {
+                Box(Modifier.fillMaxWidth().height(200.dp)) { ErrorView(f.error, onRetry = viewModel::refreshFeed) }
+            }
+            is UiState.Ready -> {
+                item(key = "feed_h") {
+                    Text(stringResource(R.string.phone_yt_feed_title), style = InnovaTheme.typography.label, color = InnovaTheme.colors.textSecondary, modifier = Modifier.padding(top = InnovaTheme.spacing.s))
+                }
+                val prov = f.provenance
+                if (f.staleError != null && prov != null) item(key = "feed_stale") { StaleDataCaption(prov.fetchedAt) }
+                if (f.data.isEmpty()) item(key = "feed_none") { EmptyView(stringResource(R.string.phone_yt_feed_empty), modifier = Modifier.height(140.dp)) }
+                items(f.data, key = { "f_" + it.videoId }) { v -> VideoRow(v, state.lowData) { viewModel.select(v) } }
+            }
+        }
+
+        // ---- recents ----
+        if (state.recents.isNotEmpty()) {
+            item(key = "recent_h") {
+                Text(stringResource(R.string.phone_yt_recents_keyless), style = InnovaTheme.typography.label, color = InnovaTheme.colors.textSecondary, modifier = Modifier.padding(top = InnovaTheme.spacing.s))
+            }
+            items(state.recents, key = { "r_" + it.videoId }) { v -> VideoRow(v, state.lowData) { viewModel.select(v) } }
         }
     }
 }

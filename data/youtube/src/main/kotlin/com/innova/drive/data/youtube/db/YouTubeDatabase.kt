@@ -1,5 +1,6 @@
 package com.innova.drive.data.youtube.db
 
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -40,6 +41,10 @@ data class FavoriteVideoEntity(
     val addedAt: Long,
 )
 
+/** Channels followed through the public RSS feed (keyless subscriptions). */
+@Entity(tableName = "subscribed_channels", indices = [Index("addedAt")])
+data class SubscribedChannelEntity(@PrimaryKey val channelId: String, val title: String, val addedAt: Long)
+
 /** Search/channel responses cached to save quota (search.list costs 100 of the 10 000 daily units). */
 @Entity(tableName = "response_cache")
 data class ResponseCacheEntity(@PrimaryKey val cacheKey: String, val payload: String, val fetchedAt: Long)
@@ -75,9 +80,26 @@ interface YouTubeDao {
 
     @Query("DELETE FROM response_cache WHERE fetchedAt < :cutoff")
     suspend fun pruneCache(cutoff: Long)
+
+    @Query("SELECT * FROM subscribed_channels ORDER BY addedAt")
+    fun observeSubscriptions(): Flow<List<SubscribedChannelEntity>>
+
+    @Query("SELECT * FROM subscribed_channels ORDER BY addedAt")
+    suspend fun subscriptions(): List<SubscribedChannelEntity>
+
+    @Upsert
+    suspend fun upsertSubscription(e: SubscribedChannelEntity)
+
+    @Query("DELETE FROM subscribed_channels WHERE channelId = :channelId")
+    suspend fun deleteSubscription(channelId: String)
 }
 
-@Database(entities = [RecentVideoEntity::class, FavoriteVideoEntity::class, ResponseCacheEntity::class], version = 1, exportSchema = true)
+@Database(
+    entities = [RecentVideoEntity::class, FavoriteVideoEntity::class, ResponseCacheEntity::class, SubscribedChannelEntity::class],
+    version = 2,
+    exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class YouTubeDatabase : RoomDatabase() {
     abstract fun dao(): YouTubeDao
 

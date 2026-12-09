@@ -40,6 +40,14 @@ interface YouTubeApi {
         @Query("part") part: String = "contentDetails",
     ): ChannelListResponse
 
+    /** Resolves an @handle to a channel id (1 unit). Used only when the user stored the optional key. */
+    @GET("channels")
+    suspend fun channelsByHandle(
+        @Query("key") key: String,
+        @Query("forHandle") handle: String,
+        @Query("part") part: String = "id,snippet",
+    ): ChannelListResponse
+
     @GET("playlistItems")
     suspend fun playlistItems(
         @Query("key") key: String,
@@ -120,7 +128,7 @@ data class LiveStreamingDetails(
 data class ChannelListResponse(val items: List<ChannelResource> = emptyList())
 
 @Serializable
-data class ChannelResource(val id: String, val contentDetails: ChannelContentDetails? = null)
+data class ChannelResource(val id: String, val contentDetails: ChannelContentDetails? = null, val snippet: Snippet? = null)
 
 @Serializable
 data class ChannelContentDetails(val relatedPlaylists: RelatedPlaylists? = null)

@@ -22,18 +22,24 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.innova.drive.core.design.components.AlertTone
 import com.innova.drive.core.design.components.Artwork
 import com.innova.drive.core.design.components.EmptyView
 import com.innova.drive.core.design.components.InnovaChip
+import com.innova.drive.core.design.components.InlineLoading
 import com.innova.drive.core.design.components.InnovaIconButton
 import com.innova.drive.core.design.components.ListRow
 import com.innova.drive.core.design.components.LiveBadge
 import com.innova.drive.core.design.components.LoadingSkeleton
+import com.innova.drive.core.design.components.MessageView
 import com.innova.drive.core.design.components.Monogram
 import com.innova.drive.core.design.components.Panel
+import com.innova.drive.core.design.components.SecondaryButton
+import com.innova.drive.core.design.components.appErrorMessage
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.ChannelGroup
@@ -66,10 +72,26 @@ internal fun TvScreen(state: TvScreenState, safety: SafetyController, playback: 
     val filter by state.filter.collectAsState()
     val selected by state.selected.collectAsState()
     val nowNext by state.nowNext.collectAsState()
+    val communityId by state.communityPlaylistId.collectAsState()
+    val defaultLoading by state.defaultLoading.collectAsState()
+    val defaultError by state.defaultError.collectAsState()
     val lowData = LocalLowDataMode.current
 
     if (playlists?.isEmpty() == true) {
-        EmptyView(stringResource(R.string.car_tv_no_playlist), body = stringResource(R.string.car_tv_no_playlist_body), icon = InnovaIcons.LiveTv)
+        val err = defaultError
+        when {
+            defaultLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                InlineLoading(text = stringResource(R.string.car_tv_free_loading))
+            }
+            err != null -> MessageView(
+                InnovaIcons.Offline,
+                stringResource(R.string.car_tv_free_failed),
+                body = appErrorMessage(err),
+                tone = AlertTone.WARNING,
+                action = { SecondaryButton(stringResource(com.innova.drive.core.design.R.string.innova_retry), state::ensureDefaultSource, icon = InnovaIcons.Refresh) },
+            )
+            else -> EmptyView(stringResource(R.string.car_tv_no_playlist), body = stringResource(R.string.car_tv_no_playlist_body), icon = InnovaIcons.LiveTv)
+        }
         return
     }
     // 800 px screens need a wider list so channel names stay readable; 1280 px keeps the 35/65 board split.
@@ -128,7 +150,7 @@ internal fun TvScreen(state: TvScreenState, safety: SafetyController, playback: 
                     }
                 }
             }
-            if (ch != null) EpgPanel(ch, nowNext)
+            if (ch != null) EpgPanel(ch, nowNext, community = ch.playlistId == communityId)
         }
     }
 }
@@ -143,7 +165,7 @@ private fun ChannelLogo(ch: TvChannel, lowData: Boolean) {
 }
 
 @Composable
-private fun EpgPanel(channel: TvChannel, nowNext: Pair<EpgProgram?, EpgProgram?>?) {
+private fun EpgPanel(channel: TvChannel, nowNext: Pair<EpgProgram?, EpgProgram?>?, community: Boolean) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     val zone = LocalCarZone.current
@@ -160,6 +182,16 @@ private fun EpgPanel(channel: TvChannel, nowNext: Pair<EpgProgram?, EpgProgram?>
         } else {
             now?.let { EpgLine(stringResource(R.string.car_tv_now), stringResource(R.string.car_time_range, formatClock(it.start, zone), formatClock(it.end, zone)), it.title, highlight = true) }
             next?.let { EpgLine(stringResource(R.string.car_tv_next), formatClock(it.start, zone), it.title, highlight = false) }
+        }
+        if (community) {
+            Text(
+                stringResource(R.string.car_tv_community_label),
+                style = type.caption,
+                color = colors.textTertiary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("tv_community_label"),
+            )
         }
     }
 }

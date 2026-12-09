@@ -32,7 +32,7 @@ class CarStateHolders(private val scope: CoroutineScope, val deps: CarUiDeps) {
     val tv by lazy { TvScreenState(scope, deps.tv) }
     val youtube by lazy { YouTubeScreenState(scope, deps.youtube) }
     val local by lazy { LocalMediaScreenState(scope, deps.localMedia) }
-    val spotify by lazy { SpotifyScreenState(scope, deps.spotify) }
+    val spotify by lazy { SpotifyScreenState(scope, deps.spotify, deps.externalMedia) }
 }
 
 enum class CarSection { HOME, MEDIA, FUEL, TRIP, WEATHER, PLACES, SETTINGS }

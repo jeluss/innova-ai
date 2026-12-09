@@ -11,6 +11,8 @@
         <package android:name="com.google.android.projection.gearhead" />
         <package android:name="com.google.android.apps.maps" />
         <package android:name="com.spotify.music" />
+        <!-- Keyless YouTube search hands the query to the official YouTube app (ACTION_SEARCH). -->
+        <package android:name="com.google.android.youtube" />
         <intent>
             <action android:name="android.intent.action.SEND" />
             <data android:mimeType="text/plain" />
@@ -25,5 +27,19 @@
             android:label="@string/phone_car_preview_title"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
+        <!-- "Paylaş → INNOVA Drive": YouTube links shared as text play in the parked-only IFrame player. -->
+        <activity
+            android:name="com.innova.drive.ui.phone.video.YouTubeShareActivity"
+            android:exported="true"
+            android:label="@string/phone_share_label"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

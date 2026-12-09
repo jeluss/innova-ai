@@ -61,6 +61,8 @@ data class MediaSourcesUiState(
     /** Keys of running actions: "import", "rescan", "playlist:<id>", "epg:<id>", "folder:add", "folder:<uri>". */
     val busy: Set<String> = emptySet(),
     val message: SourceMessage? = null,
+    /** Built-in "Türkiye ücretsiz kanallar" shown (null until known). */
+    val defaultSourceEnabled: Boolean? = null,
 )
 
 @HiltViewModel
@@ -77,8 +79,25 @@ class MediaSourcesViewModel @Inject constructor(
         tv.playlists.catch { emit(emptyList()) },
         local.folders.catch { emit(emptyList()) },
         radio.favorites.catch { emit(emptyList()) },
-    ) { u, p, f, r -> u.copy(playlists = p, folders = f, favorites = r) }
+        tv.defaultSourceEnabled.catch { emit(false) },
+    ) { u, p, f, r, d -> u.copy(playlists = p, folders = f, favorites = r, defaultSourceEnabled = d) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MediaSourcesUiState())
+
+    /** Shows (downloads) or hides (removes) the built-in free-to-air list. */
+    fun setDefaultSource(enabled: Boolean) {
+        busy(KEY_DEFAULT, true)
+        viewModelScope.launch {
+            val error = try {
+                tv.setDefaultSourceEnabled(enabled)
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                AppError.Unknown(t.javaClass.simpleName)
+            }
+            if (error != null) message(SourceMessage.Failed(error))
+            busy(KEY_DEFAULT, false)
+        }
+    }
 
     private fun busy(key: String, on: Boolean) = ui.update { it.copy(busy = if (on) it.busy + key else it.busy - key) }
     private fun message(m: SourceMessage) = ui.update { it.copy(message = m) }
@@ -187,5 +206,6 @@ class MediaSourcesViewModel @Inject constructor(
         const val KEY_IMPORT = "import"
         const val KEY_RESCAN = "rescan"
         const val KEY_FOLDER_ADD = "folder:add"
+        const val KEY_DEFAULT = "default"
     }
 }

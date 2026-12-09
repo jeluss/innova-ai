@@ -12,6 +12,8 @@ import com.innova.drive.core.model.Playlist
 import com.innova.drive.core.model.TvChannel
 import com.innova.drive.core.model.TvRepository
 import com.innova.drive.core.network.toAppError
+import com.innova.drive.data.tv.community.TurkishFreeChannels
+import com.innova.drive.data.tv.community.TvSourceSettings
 import com.innova.drive.data.tv.db.ChannelEntity
 import com.innova.drive.data.tv.db.ChannelWithFavorite
 import com.innova.drive.data.tv.db.EpgProgramEntity
@@ -52,6 +54,7 @@ class TvRepositoryImpl @Inject constructor(
     private val fetcher: SourceFetcher,
     @IoDispatcher private val io: CoroutineDispatcher,
     private val time: TimeSource,
+    private val sourceSettings: TvSourceSettings,
 ) : TvRepository {
 
     private val dao = db.dao()
@@ -59,12 +62,57 @@ class TvRepositoryImpl @Inject constructor(
     private val json = Json { ignoreUnknownKeys = true }
     private val headersSerializer = MapSerializer(String.serializer(), String.serializer())
     private val writeMutex = Mutex()
+    private val defaultsMutex = Mutex()
 
     @Volatile private var lastPruneAt = 0L
+    @Volatile private var lastDefaultAttemptAt = 0L
+    @Volatile private var lastDefaultError: AppError? = null
+
+    override val defaultSourceEnabled: Flow<Boolean> get() = sourceSettings.communityEnabled
+
+    override suspend fun ensureDefaultSources(): AppError? = withContext(io) {
+        defaultsMutex.withLock { ensureCommunityLocked(force = false) }
+    }
+
+    override suspend fun setDefaultSourceEnabled(enabled: Boolean): AppError? = withContext(io) {
+        defaultsMutex.withLock {
+            sourceSettings.setCommunityEnabled(enabled)
+            if (enabled) {
+                ensureCommunityLocked(force = true)
+            } else {
+                dao.playlistsByUri(BuiltInSources.TR_FREE_URI).forEach { deletePlaylistRows(it.id) }
+                lastDefaultError = null
+                null
+            }
+        }
+    }
+
+    /**
+     * Adds the community list when missing and refreshes it once it is older than [DEFAULT_REFRESH_MS]. Failed
+     * downloads are retried at most every [DEFAULT_RETRY_MS] (unless [force]); cached channels stay meanwhile.
+     */
+    private suspend fun ensureCommunityLocked(force: Boolean): AppError? {
+        if (!sourceSettings.communityEnabled.value) return null
+        val now = time.nowMillis()
+        val existing = dao.playlistsByUri(BuiltInSources.TR_FREE_URI).firstOrNull()
+        if (existing != null && now - existing.updatedAt in 0 until DEFAULT_REFRESH_MS) return null
+        if (!force && lastDefaultAttemptAt != 0L && now - lastDefaultAttemptAt in 0 until DEFAULT_RETRY_MS) return lastDefaultError
+        lastDefaultAttemptAt = now
+        val result = if (existing == null) {
+            importPlaylist(sourceSettings.communityName(), BuiltInSources.TR_FREE_URI)
+        } else {
+            refreshPlaylist(existing.id)
+        }
+        lastDefaultError = (result as? DataResult.Error)?.error
+        return lastDefaultError
+    }
 
     /** Size limits; only lowered by tests. */
     internal var maxPlaylistBytes: Long = MAX_PLAYLIST_BYTES
     internal var maxEpgBytes: Long = MAX_EPG_BYTES
+
+    /** Source of the built-in community list; only replaced by tests (MockWebServer). */
+    internal var communitySourceUrl: String = TurkishFreeChannels.SOURCE_URL
 
     override val playlists: Flow<List<Playlist>> = dao.observePlaylists().map { list -> list.map { it.toModel() } }
 
@@ -111,6 +159,12 @@ class TvRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deletePlaylist(id: Long) = withContext(io) {
+        // Deleting the built-in community list hides it (it is not re-added automatically).
+        if (dao.playlist(id)?.sourceUri == BuiltInSources.TR_FREE_URI) sourceSettings.setCommunityEnabled(false)
+        deletePlaylistRows(id)
+    }
+
+    private suspend fun deletePlaylistRows(id: Long) {
         writeMutex.withLock {
             db.withTransaction {
                 dao.deletePlaylist(id) // cascades to channels + EPG
@@ -145,7 +199,9 @@ class TvRepositoryImpl @Inject constructor(
         var header: M3uHeader? = null
         var sortIndex = 0
         try {
-            if (BuiltInSources.isBuiltIn(uri)) {
+            if (uri == BuiltInSources.TR_FREE_URI) {
+                sortIndex = importCommunity(id, generation)
+            } else if (BuiltInSources.isBuiltIn(uri)) {
                 val text = BuiltInSources.m3uFor(uri) ?: return DataResult.Error(AppError.NoData)
                 sortIndex = importEntries(id, text.reader(), null, generation) { header = it }
             } else {
@@ -198,8 +254,29 @@ class TvRepositoryImpl @Inject constructor(
         return index
     }
 
-    private fun entryToEntity(playlistId: Long, e: M3uEntry, sortIndex: Int, generation: Long): ChannelEntity {
-        val group = ChannelGroupMapper.map(e.groupTitle)
+    /**
+     * Downloads the public iptv-org Turkey list and stores only allowlisted free-to-air channels
+     * ([TurkishFreeChannels]). The list's EPG header is ignored (no verified keyless Turkish XMLTV).
+     */
+    private suspend fun importCommunity(id: Long, generation: Long): Int =
+        fetcher.open(communitySourceUrl, maxPlaylistBytes).use { src ->
+            val reader = InputStreamReader(src.stream, Charsets.UTF_8)
+            val accepted = TurkishFreeChannels.filter(parser.entries(reader, src.baseUrl))
+            coroutineContext.ensureActive()
+            val rows = accepted.mapIndexed { i, a ->
+                entryToEntity(
+                    id,
+                    M3uEntry(a.name, a.url, a.tvgId, null, a.logo, a.groupTitle, emptyMap(), emptyMap()),
+                    i,
+                    generation,
+                    group = a.category.group,
+                )
+            }
+            if (rows.isNotEmpty()) dao.upsertChannels(rows)
+            rows.size
+        }
+
+    private fun entryToEntity(playlistId: Long, e: M3uEntry, sortIndex: Int, generation: Long, group: ChannelGroup = ChannelGroupMapper.map(e.groupTitle)): ChannelEntity {
         return ChannelEntity(
             id = channelId(playlistId, e.url, e.name),
             playlistId = playlistId,
@@ -362,7 +439,14 @@ class TvRepositoryImpl @Inject constructor(
             return "$playlistId:" + digest.take(10).joinToString("") { "%02x".format(it) }
         }
 
+        /** The built-in community list is refreshed at most daily. */
+        const val DEFAULT_REFRESH_MS = 24L * 60 * 60 * 1000
+
+        /** Minimum gap between automatic retries of a failed community download. */
+        const val DEFAULT_RETRY_MS = 15L * 60 * 1000
+
         internal fun sourceName(uri: String): String = when {
+            uri == BuiltInSources.TR_FREE_URI -> TurkishFreeChannels.SOURCE_NAME
             BuiltInSources.isBuiltIn(uri) -> "TRT"
             uri.startsWith("http", true) -> runCatching { URI(uri).host }.getOrNull() ?: "M3U"
             else -> "M3U"

@@ -11,9 +11,16 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.AppError
 import com.innova.drive.core.model.DataResult
+import com.innova.drive.core.model.ExternalPlayback
+import com.innova.drive.core.model.MediaSessionAccess
 import com.innova.drive.core.model.SpotifyConnectionState
 import com.innova.drive.ui.car.fakes.FakeFavorites
+import com.innova.drive.core.model.YouTubeChannel
+import com.innova.drive.core.model.YouTubeVideo
+import com.innova.drive.ui.car.fakes.FakeExternalMedia
 import com.innova.drive.ui.car.fakes.FakeFuelRepository
+import com.innova.drive.ui.car.fakes.FakeTvRepository
+import com.innova.drive.ui.car.fakes.FakeYouTubeRepository
 import com.innova.drive.ui.car.fakes.FakePlayback
 import com.innova.drive.ui.car.fakes.FakeRadioRepository
 import com.innova.drive.ui.car.fakes.FakeSafetyController
@@ -245,6 +252,75 @@ class CarScreensTest {
         rule.waitForIdle()
         assertTrue(exists("Bağlan"))
         assertTrue(exists("Spotify uygulamasını aç"))
+    }
+
+    // ---------------- Keyless media ----------------
+
+    @Test
+    fun youtube_withoutKey_hidesSearchAndShowsKeylessHint() {
+        val yt = FakeYouTubeRepository(hasKey = false)
+        rule.setContent { TestCarApp(fakeDeps(youtube = yt), CarNavState(CarSection.MEDIA, MediaTab.YOUTUBE)) }
+        rule.waitForIdle()
+        assertTrue(exists("Paylaş › INNOVA Drive", substring = true))
+        assertTrue(exists("Henüz kanal ya da izlenen video yok"))
+        assertFalse(exists("Arama yalnızca park halindeyken"))
+    }
+
+    @Test
+    fun youtube_withoutKey_showsFollowedChannelsFeed() {
+        val video = YouTubeVideo("dQw4w9WgXcQ", "Örnek Kanal Videosu", "Örnek Kanal", "UC0000000000000000000000", null, null, null, null, false)
+        val yt = FakeYouTubeRepository(
+            hasKey = false,
+            subscribed = listOf(YouTubeChannel("UC0000000000000000000000", "Örnek Kanal", null)),
+            feedResult = DataResult.Success(listOf(video), TestData.provenance),
+        )
+        rule.setContent { TestCarApp(fakeDeps(youtube = yt), CarNavState(CarSection.MEDIA, MediaTab.YOUTUBE)) }
+        rule.waitForIdle()
+        assertTrue(exists("Kanallarım"))
+        assertTrue(exists("Örnek Kanal Videosu"))
+    }
+
+    @Test
+    fun spotify_withoutClientId_asksForNotificationAccess_noKeyNag() {
+        val spotify = FakeSpotifyController(SpotifyConnectionState.NOT_CONFIGURED)
+        rule.setContent { TestCarApp(fakeDeps(spotify = spotify), CarNavState(CarSection.MEDIA, MediaTab.SPOTIFY)) }
+        rule.waitForIdle()
+        assertTrue(exists("Telefonda bildirim erişimini açın"))
+    }
+
+    @Test
+    fun spotify_withoutClientId_showsSessionNowPlayingAndControls() {
+        val spotify = FakeSpotifyController(SpotifyConnectionState.NOT_CONFIGURED)
+        val external = FakeExternalMedia(
+            MediaSessionAccess.GRANTED,
+            ExternalPlayback(
+                packageName = "com.spotify.music", appName = "Spotify", title = "Örnek Şarkı", artist = "Örnek Sanatçı", album = null,
+                durationMs = 200_000, positionMs = 10_000, isPlaying = false, canPlayPause = true, canSkipNext = true,
+                canSkipPrevious = true, artworkKey = null,
+            ),
+        )
+        rule.setContent { TestCarApp(fakeDeps(spotify = spotify, external = external), CarNavState(CarSection.MEDIA, MediaTab.SPOTIFY)) }
+        rule.waitForIdle()
+        assertTrue(exists("Örnek Şarkı"))
+        assertTrue(exists("Örnek Sanatçı"))
+    }
+
+    @Test
+    fun spotify_withoutClientId_idleSession_showsIdleState() {
+        val spotify = FakeSpotifyController(SpotifyConnectionState.NOT_CONFIGURED)
+        val external = FakeExternalMedia(MediaSessionAccess.GRANTED, null)
+        rule.setContent { TestCarApp(fakeDeps(spotify = spotify, external = external), CarNavState(CarSection.MEDIA, MediaTab.SPOTIFY)) }
+        rule.waitForIdle()
+        assertTrue(exists("Şu an çalan müzik yok"))
+    }
+
+    @Test
+    fun tv_builtInListDownloadFailed_withoutPlaylists_showsRetry() {
+        val tv = FakeTvRepository(playlists = emptyList(), channelList = emptyList(), defaultResult = AppError.NoNetwork)
+        rule.setContent { TestCarApp(fakeDeps(tv = tv), CarNavState(CarSection.MEDIA, MediaTab.TV)) }
+        rule.waitForIdle()
+        assertTrue(exists("Ücretsiz kanal listesi indirilemedi"))
+        assertTrue(exists("Tekrar dene"))
     }
 
     private fun renderAllSections() {

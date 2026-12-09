@@ -38,6 +38,14 @@ Local: 453 unit tests, 0 failures; debug + release APK build.
 - ✅ `:data:pharmacy` — on-duty: İzmir (open data, CC BY 4.0) + Ankara (Eczacı Odası); other provinces `Unsupported` → OSM fallback "nöbet durumu bilinmiyor".
 - ✅ `:data:speedlimit` — OSM maxspeed per tile via Overpass, TR implicit defaults from KTY md. 100 ("varsayılan"), OSM speed cameras.
 - ⬜ UI wiring, app dependencies, WorkManager worker, settings fields for the earthquake threshold; decision on speed-camera display (KTY md. 101, see docs/API_RESEARCH.md §11.4).
+## Keyless media (multimedia agent, branch worktree-agent-a218020ca80c71007, not yet merged)
+- ✅ TV: built-in "Türkiye ücretsiz kanallar" (iptv-org tr.m3u, FTA allowlist, daily refresh, offline cache, hideable)
+- ✅ YouTube without key: RSS channel follows, share target + paste link (oEmbed), search hands off to YouTube app
+- ✅ Spotify without client id: system media sessions via notification-listener access (now playing + controls)
+- ✅ Turkish stream errors (403/404/TLS/network/format); spot check in docs/API_RESEARCH-tv.md (2026-12-09)
+- ⬜ Not tested on a phone or in the car; geo-blocked (403) channels need a check from Turkey
+
+Local: 507 unit tests, 0 failures; debug APK build.
 
 ## Open follow-ups
 - Orchestrator: ARCHITECTURE.md §3 ("missing key → 'Anahtar gerekli'") and DESIGN.md weather screen ("TomTom
@@ -57,6 +65,7 @@ Local: 453 unit tests, 0 failures; debug + release APK build.
 - ⬜ POI car app visible (AA developer settings → Unknown sources)
 - ⬜ Experimental surface screen; does Maps keep guiding?
 - ⬜ Car speed signal availability (decides car-screen video)
+- ⬜ Keyless media: notification access + "Kısıtlanmış ayarlara izin ver" on the S21 (sideloaded), Paylaş → INNOVA Drive from the YouTube app, free TV channels from Turkey
 
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work

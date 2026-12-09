@@ -4,6 +4,7 @@ import com.innova.drive.core.common.NetworkStatus
 import com.innova.drive.core.model.FavoriteKind
 import com.innova.drive.core.model.FavoriteLocation
 import com.innova.drive.core.model.FavoriteLocationRepository
+import com.innova.drive.core.model.ExternalMediaController
 import com.innova.drive.core.model.FuelRepository
 import com.innova.drive.core.model.GeoPoint
 import com.innova.drive.core.model.LocalMediaRepository
@@ -39,6 +40,8 @@ class CarUiDeps(
     val network: StateFlow<NetworkStatus>,
     /** Ev / İş places for the keyless traffic shortcuts (Google Maps navigation). */
     val favorites: FavoriteLocationRepository = NoFavoriteLocations,
+    /** Keyless now-playing/controls of other apps' media sessions (Spotify without a client id). */
+    val externalMedia: ExternalMediaController? = null,
 ) {
     companion object {
         fun from(entryPoint: CarUiEntryPoint): CarUiDeps = CarUiDeps(
@@ -57,6 +60,7 @@ class CarUiDeps(
             location = entryPoint.carUiLocationSource(),
             network = entryPoint.connectivityMonitor().status,
             favorites = entryPoint.favoriteLocationRepository(),
+            externalMedia = entryPoint.externalMediaController(),
         )
     }
 }
