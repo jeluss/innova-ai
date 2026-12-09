@@ -21,4 +21,6 @@ dependencies {
     implementation(libs.media3.ui)
     implementation(libs.youtube.player)
     implementation(libs.androidx.documentfile)
+
+    testImplementation(libs.compose.ui.test.manifest)
 }
