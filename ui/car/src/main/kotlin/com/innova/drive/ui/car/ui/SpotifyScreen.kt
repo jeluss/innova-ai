@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,6 +49,8 @@ import com.innova.drive.core.design.components.UiStateView
 import com.innova.drive.core.design.components.appErrorMessage
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
+import com.innova.drive.core.model.ExternalPlayback
+import com.innova.drive.core.model.MediaSessionAccess
 import com.innova.drive.core.model.SpotifyConnectionState
 import com.innova.drive.core.model.SpotifyContentItem
 import com.innova.drive.core.model.SpotifyPlayerState
@@ -55,7 +58,10 @@ import com.innova.drive.ui.car.R
 import com.innova.drive.ui.car.state.SpotifyScreenState
 import kotlinx.coroutines.delay
 
-/** Spotify via App Remote: one screen per connection state, real player only when connected. Never fake data. */
+/**
+ * Spotify via App Remote (optional client id): one screen per connection state, real player only when connected.
+ * Without a client id the keyless system media-session view is shown. Never fake data.
+ */
 @Composable
 internal fun SpotifyScreen(state: SpotifyScreenState) {
     val connection by state.connection.collectAsState()
@@ -71,10 +77,8 @@ internal fun SpotifyScreen(state: SpotifyScreenState) {
         null, SpotifyConnectionState.CONNECTING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             InlineLoading(text = stringResource(R.string.car_spotify_connecting))
         }
-        SpotifyConnectionState.NOT_CONFIGURED -> MessageView(
-            InnovaIcons.Key, stringResource(R.string.car_spotify_not_configured),
-            body = stringResource(R.string.car_spotify_not_configured_body), tone = AlertTone.WARNING,
-        )
+        // No client id (the default): keyless control of the phone's active media session instead of a key nag.
+        SpotifyConnectionState.NOT_CONFIGURED -> ExternalMusic(state, openApp)
         SpotifyConnectionState.SPOTIFY_NOT_INSTALLED -> MessageView(
             InnovaIcons.Phone, stringResource(R.string.car_spotify_not_installed),
             body = stringResource(R.string.car_spotify_not_installed_body),
@@ -121,6 +125,75 @@ private fun openSpotify(context: Context, state: SpotifyScreenState): Boolean {
     val pkg = state.spotifyPackage
     val intent = context.packageManager.getLaunchIntentForPackage(pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return false
     return runCatching { context.startActivity(intent) }.isSuccess
+}
+
+/**
+ * Keyless now playing from the system media session (Spotify or any other player). Every field comes from the
+ * session; missing fields stay empty. Needs notification access, granted on the phone only.
+ */
+@Composable
+private fun ExternalMusic(state: SpotifyScreenState, openApp: () -> Unit) {
+    val access by state.externalAccess.collectAsState()
+    val playback by state.externalPlayback.collectAsState()
+    LaunchedEffect(Unit) { state.refreshExternalAccess() }
+    val p = playback
+    when {
+        access == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { InlineLoading() }
+        access == MediaSessionAccess.NOT_GRANTED -> MessageView(
+            InnovaIcons.Phone, stringResource(R.string.car_ext_access_title),
+            body = stringResource(R.string.car_ext_access_body), tone = AlertTone.INFO,
+            modifier = Modifier.testTag("ext_access"),
+        )
+        p == null -> MessageView(
+            InnovaIcons.Media, stringResource(R.string.car_ext_idle),
+            body = stringResource(R.string.car_ext_idle_body),
+            action = { SecondaryButton(stringResource(R.string.car_spotify_open_app), onClick = openApp, icon = InnovaIcons.OpenExternal) },
+        )
+        else -> Panel(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) { ExternalPlayer(state, p) }
+    }
+}
+
+@Composable
+private fun ExternalPlayer(state: SpotifyScreenState, p: ExternalPlayback) {
+    val colors = InnovaTheme.colors
+    val type = InnovaTheme.typography
+    val lowData = LocalLowDataMode.current
+    val image by produceState<ByteArray?>(null, p.artworkKey, lowData) {
+        value = if (lowData || p.artworkKey == null) null else state.externalArtwork()
+    }
+    // Sessions report position snapshots; advance locally between updates while playing.
+    val duration = p.durationMs
+    var position by remember(p) { mutableLongStateOf(p.positionMs ?: 0L) }
+    LaunchedEffect(p) {
+        while (p.isPlaying && p.positionMs != null && (duration == null || position < duration)) {
+            delay(1_000)
+            position = if (duration != null) (position + 1_000).coerceAtMost(duration) else position + 1_000
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Artwork(image, null, InnovaIcons.Media, Modifier.size(112.dp))
+        Spacer(Modifier.width(InnovaTheme.spacing.l))
+        Column(Modifier.weight(1f)) {
+            Text(p.title ?: stringResource(R.string.car_ext_untitled), style = type.title, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            p.artist?.let { Text(it, style = type.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            val meta = listOfNotNull(p.album, p.appName).joinToString(" · ")
+            if (meta.isNotEmpty()) Text(meta, style = type.caption, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    Spacer(Modifier.height(InnovaTheme.spacing.m))
+    if (duration != null && duration > 0 && p.positionMs != null) {
+        Seekbar(position, duration, onSeek = {}, enabled = false, modifier = Modifier.fillMaxWidth())
+    }
+    TransportControls(
+        isPlaying = p.isPlaying,
+        onPlayPause = state::externalPlayPause,
+        onPrevious = state::externalPrevious,
+        onNext = state::externalNext,
+        canPrevious = p.canSkipPrevious,
+        canNext = p.canSkipNext,
+        compact = LocalCarLayout.current.compact,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable

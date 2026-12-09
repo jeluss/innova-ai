@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ===== TV: built-in "Türkiye ücretsiz kanallar" ===== -->
+    <string name="phone_video_tv_sub_keyless">Türkiye ücretsiz kanallar ve eklediğiniz listeler</string>
+    <string name="phone_tv_free_title">Türkiye ücretsiz kanallar</string>
+    <string name="phone_tv_community_label">Topluluk listesi: iptv-org · yayınlar kanalların kendi sunucularından · bazıları çalışmayabilir</string>
+    <string name="phone_tv_free_loading">Ücretsiz kanal listesi indiriliyor…</string>
+    <string name="phone_tv_free_failed">Ücretsiz kanal listesi indirilemedi</string>
+    <string name="phone_tv_free_failed_cached">Liste güncellenemedi; son indirilen kanallar gösteriliyor.</string>
+    <string name="phone_tv_free_hidden_body">\"Türkiye ücretsiz kanallar\" gizli. Medya kaynaklarından yeniden açabilir ya da kendi M3U listenizi ekleyebilirsiniz.</string>
+    <string name="phone_src_tv_free_switch">Türkiye ücretsiz kanalları göster</string>
+    <string name="phone_src_tv_footer_keyless">Ücretsiz kanallar, açık kaynak iptv-org listesinden yalnızca Türkiye\'de şifresiz yayın yapan kanallar seçilerek alınır ve günde en fazla bir kez güncellenir; ücretli platform kanalları alınmaz. Kendi listelerinizi yalnızca yasal erişim hakkınız varsa ekleyin.</string>
+
+    <!-- ===== YouTube without key ===== -->
+    <string name="phone_video_youtube_sub_keyless">Kanallarınız, paylaşılan bağlantılar ve resmî oynatıcı</string>
+    <string name="phone_yt_link_label">Bağlantı yapıştır</string>
+    <string name="phone_yt_link_hint">youtu.be/… ya da youtube.com/watch?v=…</string>
+    <string name="phone_yt_link_play">Oynat</string>
+    <string name="phone_yt_link_paste">Panodan yapıştır</string>
+    <string name="phone_yt_link_invalid">Bu bir YouTube video bağlantısı değil.</string>
+    <string name="phone_yt_not_embeddable">Bu video başka uygulamalarda oynatılamıyor (gizli ya da sahibi gömülü oynatmayı kapatmış).</string>
+    <string name="phone_yt_share_tip">İpucu: YouTube uygulamasında bir videoda Paylaş › INNOVA Drive\'a dokunun; video burada açılır.</string>
+    <string name="phone_yt_search_external">YouTube\'da ara</string>
+    <string name="phone_yt_search_external_body">Arama YouTube uygulamasında açılır. Beğendiğiniz videoyu Paylaş › INNOVA Drive ile buraya gönderin.</string>
+    <string name="phone_yt_search_external_failed">YouTube açılamadı.</string>
+    <string name="phone_yt_optional_key">İsteğe bağlı: kendi API anahtarınızla uygulama içi arama</string>
+    <string name="phone_yt_channels_title">Kanallarım</string>
+    <string name="phone_yt_channels_footer">Kanallar YouTube\'un herkese açık RSS akışından okunur; anahtar gerekmez. Her kanalın son 15 videosu görünür.</string>
+    <string name="phone_yt_channels_empty">Henüz kanal eklemediniz.</string>
+    <string name="phone_yt_add_channel_label">Kanal ekle</string>
+    <string name="phone_yt_add_channel_hint">youtube.com/channel/UC… ya da UC… kimliği</string>
+    <string name="phone_yt_add_channel_help">Kanal kimliğini almak için: Chrome\'da youtube.com\'u masaüstü sitesi olarak açın › kanal sayfasında açıklamaya (\"…daha fazla\") dokunun › Kanalı paylaş › Kanal kimliğini kopyala. YouTube uygulamasının paylaştığı @kullanıcıadı bağlantısı yalnızca isteğe bağlı API anahtarıyla çözümlenebilir.</string>
+    <string name="phone_yt_add">Ekle</string>
+    <string name="phone_yt_handle_needs_key">@kullanıcıadı biçimi yalnızca isteğe bağlı API anahtarıyla çözümlenebilir. Kanal kimliğini (UC… ile başlar) ya da /channel/ bağlantısını yapıştırın.</string>
+    <string name="phone_yt_channel_invalid">Bu bir YouTube kanal bağlantısı ya da kanal kimliği değil.</string>
+    <string name="phone_yt_channel_not_found">Bu kimlikle bir kanal bulunamadı.</string>
+    <string name="phone_yt_channel_added">%1$s eklendi.</string>
+    <string name="phone_yt_remove_channel_cd">%1$s kanalını kaldır</string>
+    <string name="phone_yt_suggested">Önerilen haber kanalları</string>
+    <string name="phone_yt_suggested_footer">Kanal kimlikleri 09.12.2026\'da YouTube RSS akışıyla doğrulandı. Dokunarak ekleyin.</string>
+    <string name="phone_yt_feed_title">Kanallarımdan son videolar</string>
+    <string name="phone_yt_feed_empty">Kanallarınızda video bulunamadı.</string>
+    <string name="phone_yt_recents_keyless">Son izlenenler</string>
+
+    <!-- ===== Share target ===== -->
+    <string name="phone_share_label">INNOVA Drive\'da oynat</string>
+    <string name="phone_share_title">YouTube videosu</string>
+    <string name="phone_share_resolving">Video bilgisi alınıyor…</string>
+    <string name="phone_share_no_link">Paylaşılan metinde YouTube video bağlantısı yok.</string>
+    <string name="phone_share_close">Kapat</string>
+
+    <!-- ===== Music without client id (system media sessions) ===== -->
+    <string name="phone_ext_title">Çalan müzik</string>
+    <string name="phone_ext_access_title">Spotify\'ı anahtarsız kontrol edin</string>
+    <string name="phone_ext_access_body">Android, başka bir uygulamada çalan şarkının bilgisini yalnızca \"Bildirim erişimi\" verilen uygulamalarla paylaşır. INNOVA Drive bildirimlerinizi okumaz ve saklamaz; yalnızca çalan şarkının adını, sanatçısını ve kapağını gösterir, oynat/duraklat/ileri/geri komutu gönderir. İzni istediğiniz zaman aynı ekrandan kapatabilirsiniz.</string>
+    <string name="phone_ext_open_settings">Bildirim erişimini aç</string>
+    <string name="phone_ext_restricted">Anahtar gri ve dokunulamıyorsa: Ayarlar › Uygulamalar › INNOVA Drive › sağ üstteki ⋮ › \"Kısıtlanmış ayarlara izin ver\". Sonra tekrar açın.</string>
+    <string name="phone_ext_settings_failed">Ayarlar açılamadı. Ayarlar › Bildirimler › Bildirim erişimi yolunu kullanın.</string>
+    <string name="phone_ext_idle">Şu an çalan müzik yok</string>
+    <string name="phone_ext_idle_body">Spotify\'da ya da başka bir müzik uygulamasında çalmaya başlayın; burada görünür.</string>
+    <string name="phone_ext_open_spotify">Spotify\'ı aç</string>
+    <string name="phone_ext_from">%1$s</string>
+    <string name="phone_ext_untitled">Başlık bildirilmedi</string>
+    <string name="phone_ext_granted">İzin verildi</string>
+    <string name="phone_ext_not_granted">İzin yok</string>
+    <string name="phone_spotify_advanced">İsteğe bağlı (gelişmiş): Spotify Client ID ile Spotify içinde gezinme</string>
+</resources>

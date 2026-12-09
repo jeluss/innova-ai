@@ -23,6 +23,15 @@ Legend: ✅ done & verified by build/tests · 🟡 implemented, not verified on 
 
 Local: 453 unit tests, 0 failures; debug + release APK build.
 
+## Keyless media (multimedia agent, branch worktree-agent-a218020ca80c71007, not yet merged)
+- ✅ TV: built-in "Türkiye ücretsiz kanallar" (iptv-org tr.m3u, FTA allowlist, daily refresh, offline cache, hideable)
+- ✅ YouTube without key: RSS channel follows, share target + paste link (oEmbed), search hands off to YouTube app
+- ✅ Spotify without client id: system media sessions via notification-listener access (now playing + controls)
+- ✅ Turkish stream errors (403/404/TLS/network/format); spot check in docs/API_RESEARCH-tv.md (2026-12-09)
+- ⬜ Not tested on a phone or in the car; geo-blocked (403) channels need a check from Turkey
+
+Local: 507 unit tests, 0 failures; debug APK build.
+
 ## Open follow-ups
 - SpotifyController.canPlayOnDemand; subtitles for LocalMediaItem.subtitleUri in :media
 - Turkish text for AppError reasons; attribution strings (OSM, Open-Meteo, TomTom, Radio Browser) in UI
@@ -37,6 +46,7 @@ Local: 453 unit tests, 0 failures; debug + release APK build.
 - ⬜ POI car app visible (AA developer settings → Unknown sources)
 - ⬜ Experimental surface screen; does Maps keep guiding?
 - ⬜ Car speed signal availability (decides car-screen video)
+- ⬜ Keyless media: notification access + "Kısıtlanmış ayarlara izin ver" on the S21 (sideloaded), Paylaş → INNOVA Drive from the YouTube app, free TV channels from Turkey
 
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work

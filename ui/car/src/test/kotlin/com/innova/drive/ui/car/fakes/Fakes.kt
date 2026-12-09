@@ -7,6 +7,8 @@ import com.innova.drive.core.model.AppSettings
 import com.innova.drive.core.model.ChannelGroup
 import com.innova.drive.core.model.DataResult
 import com.innova.drive.core.model.EpgProgram
+import com.innova.drive.core.model.ExternalMediaController
+import com.innova.drive.core.model.ExternalPlayback
 import com.innova.drive.core.model.FuelQuery
 import com.innova.drive.core.model.FuelRepository
 import com.innova.drive.core.model.FuelStation
@@ -15,6 +17,7 @@ import com.innova.drive.core.model.LocalFolder
 import com.innova.drive.core.model.LocalMediaItem
 import com.innova.drive.core.model.LocalMediaKind
 import com.innova.drive.core.model.LocalMediaRepository
+import com.innova.drive.core.model.MediaSessionAccess
 import com.innova.drive.core.model.MotionState
 import com.innova.drive.core.model.ParkedLocation
 import com.innova.drive.core.model.Place
@@ -148,8 +151,16 @@ class FakeRadioRepository(
 class FakeTvRepository(
     playlists: List<Playlist> = listOf(TestData.playlist),
     private val channelList: List<TvChannel> = TestData.channels,
+    /** Result of the built-in community list download; null = success. */
+    var defaultResult: AppError? = null,
 ) : TvRepository {
     override val playlists: Flow<List<Playlist>> = MutableStateFlow(playlists)
+    var ensureCalls = 0
+    override suspend fun ensureDefaultSources(): AppError? {
+        ensureCalls++
+        return defaultResult
+    }
+    override val defaultSourceEnabled: Flow<Boolean> = MutableStateFlow(true)
     private val all = MutableStateFlow(channelList)
     override fun channels(group: ChannelGroup?, query: String?): Flow<List<TvChannel>> =
         all.map { list -> list.filter { group == null || it.group == group } }
@@ -164,7 +175,13 @@ class FakeTvRepository(
     override suspend fun refreshEpg(playlistId: Long) = DataResult.Success(0, TestData.provenance)
 }
 
-class FakeYouTubeRepository(var searchResult: DataResult<Pair<List<YouTubeVideo>, String?>> = DataResult.Error(AppError.MissingApiKey(com.innova.drive.core.model.ApiService.YOUTUBE_DATA))) : YouTubeRepository {
+class FakeYouTubeRepository(
+    var searchResult: DataResult<Pair<List<YouTubeVideo>, String?>> = DataResult.Error(AppError.MissingApiKey(com.innova.drive.core.model.ApiService.YOUTUBE_DATA)),
+    /** Optional API key set (in-app search). Existing tests assume the keyed UI. */
+    var hasKey: Boolean = true,
+    subscribed: List<YouTubeChannel> = emptyList(),
+    var feedResult: DataResult<List<YouTubeVideo>> = DataResult.Success(emptyList(), TestData.provenance),
+) : YouTubeRepository {
     override suspend fun searchVideos(query: String, liveOnly: Boolean, pageToken: String?) = searchResult
     override suspend fun searchChannels(query: String) = DataResult.Success(emptyList<YouTubeChannel>(), TestData.provenance)
     override suspend fun channelVideos(channelId: String) = DataResult.Success(emptyList<YouTubeVideo>(), TestData.provenance)
@@ -173,6 +190,13 @@ class FakeYouTubeRepository(var searchResult: DataResult<Pair<List<YouTubeVideo>
     override suspend fun markWatched(video: YouTubeVideo, positionSeconds: Float) = Unit
     override suspend fun setFavorite(video: YouTubeVideo, favorite: Boolean) = Unit
     override suspend fun lastPosition(videoId: String) = 0f
+    override suspend fun hasApiKey() = hasKey
+    override val subscriptions: Flow<List<YouTubeChannel>> = MutableStateFlow(subscribed)
+    var feedCalls = 0
+    override suspend fun subscriptionFeed(forceRefresh: Boolean): DataResult<List<YouTubeVideo>> {
+        feedCalls++
+        return feedResult
+    }
 }
 
 class FakeLocalMediaRepository(folders: List<LocalFolder> = emptyList()) : LocalMediaRepository {
@@ -246,11 +270,27 @@ fun fakeDeps(
     local: FakeLocalMediaRepository = FakeLocalMediaRepository(),
     location: FakeLocation = FakeLocation(),
     network: NetworkStatus = NetworkStatus(online = true, metered = true),
+    external: FakeExternalMedia = FakeExternalMedia(),
 ) = CarUiDeps(
     settings = settings, safety = safety, fuel = fuel, weather = weather, traffic = traffic, places = places,
     trip = trip, radio = radio, tv = tv, youtube = youtube, spotify = spotify, localMedia = local,
-    location = location, network = MutableStateFlow(network),
+    location = location, network = MutableStateFlow(network), externalMedia = external,
 )
+
+class FakeExternalMedia(
+    access: MediaSessionAccess = MediaSessionAccess.NOT_GRANTED,
+    playback: ExternalPlayback? = null,
+) : ExternalMediaController {
+    override val access = MutableStateFlow(access)
+    override val nowPlaying = MutableStateFlow(playback)
+    override val listenerComponent: String? = null
+    val commands = mutableListOf<String>()
+    override fun refreshAccess() { commands += "refresh" }
+    override suspend fun artwork(): ByteArray? = null
+    override suspend fun playPause() { commands += "playPause" }
+    override suspend fun skipNext() { commands += "next" }
+    override suspend fun skipPrevious() { commands += "previous" }
+}
 
 /** Playing-state sample for screenshots. */
 fun samplePlaying(): PlaybackUiState = PlaybackUiState(

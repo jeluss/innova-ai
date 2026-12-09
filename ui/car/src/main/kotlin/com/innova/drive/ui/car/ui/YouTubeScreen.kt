@@ -26,12 +26,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.components.Artwork
 import com.innova.drive.core.design.components.EmptyView
 import com.innova.drive.core.design.components.InfoPill
+import com.innova.drive.core.design.components.InnovaChip
 import com.innova.drive.core.design.components.InnovaIconButton
 import com.innova.drive.core.design.components.LiveBadge
 import com.innova.drive.core.design.components.Panel
@@ -49,8 +51,8 @@ import com.innova.drive.ui.car.state.YouTubeScreenState
 import com.innova.drive.ui.car.state.videoLockReason
 
 /**
- * YouTube: on-screen search (only while video is allowed — Android Auto restricts typing while driving),
- * results grid, and the IFrame player behind the safety gate.
+ * YouTube: followed channels (keyless RSS), favourites and recents; on-screen search only with the optional API key
+ * and only while video is allowed (Android Auto restricts typing while driving); the IFrame player behind the safety gate.
  */
 @Composable
 internal fun YouTubeScreen(state: YouTubeScreenState, safety: SafetyController, playback: CarPlayback) {
@@ -62,24 +64,40 @@ internal fun YouTubeScreen(state: YouTubeScreenState, safety: SafetyController, 
     }
     val safetyState by safety.state.collectAsState()
     val searchAllowed = videoLockReason(safetyState, LocalDisplayTarget.current) == null
+    val hasKey by state.hasKey.collectAsState()
     val query by state.query.collectAsState()
     val results by state.results.collectAsState()
     val recents by state.recents.collectAsState()
     val favorites by state.favorites.collectAsState()
+    val feed by state.feed.collectAsState()
     var typing by remember { mutableStateOf(false) }
+    var section by remember { mutableStateOf<YtSection?>(null) }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
-        CarSearchField(
-            value = query,
-            hint = stringResource(R.string.car_yt_search_hint),
-            onClick = { typing = true },
-            enabled = searchAllowed,
-            active = typing && searchAllowed,
-            disabledHint = stringResource(R.string.car_search_locked),
-            onClear = { state.setQuery("") },
-        )
+        if (hasKey == true) {
+            CarSearchField(
+                value = query,
+                hint = stringResource(R.string.car_yt_search_hint),
+                onClick = { typing = true },
+                enabled = searchAllowed,
+                active = typing && searchAllowed,
+                disabledHint = stringResource(R.string.car_search_locked),
+                onClear = { state.setQuery("") },
+            )
+        } else if (hasKey == false) {
+            // Keyless: no in-app search. Videos arrive from the phone (share/link) and followed channels (RSS).
+            Text(
+                stringResource(R.string.car_yt_keyless_hint),
+                style = InnovaTheme.typography.bodySmall,
+                color = InnovaTheme.colors.textSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("yt_keyless_hint"),
+            )
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (typing && searchAllowed) {
+            val r = results
+            if (typing && searchAllowed && hasKey == true) {
                 CarKeyboard(
                     onText = { state.setQuery(query + it) },
                     onBackspace = { state.setQuery(query.dropLast(1)) },
@@ -90,25 +108,55 @@ internal fun YouTubeScreen(state: YouTubeScreenState, safety: SafetyController, 
                     onHide = { typing = false },
                     submitLabel = stringResource(R.string.car_yt_search),
                 )
+            } else if (r != null && hasKey == true) {
+                UiStateView(r, onRetry = { state.search() }) { list, _ ->
+                    if (list.isEmpty()) EmptyView(stringResource(R.string.car_yt_no_results), icon = InnovaIcons.YouTube) else VideoGrid(list, state::select)
+                }
             } else {
-                val r = results
-                if (r != null) {
-                    UiStateView(r, onRetry = { state.search() }) { list, _ ->
-                        if (list.isEmpty()) EmptyView(stringResource(R.string.car_yt_no_results), icon = InnovaIcons.YouTube) else VideoGrid(list, state::select)
-                    }
+                val available = buildList {
+                    if (feed != null) add(YtSection.CHANNELS)
+                    if (!favorites.isNullOrEmpty()) add(YtSection.FAVORITES)
+                    if (!recents.isNullOrEmpty()) add(YtSection.RECENTS)
+                }
+                val current = section?.takeIf { it in available } ?: available.firstOrNull()
+                if (current == null) {
+                    EmptyView(
+                        stringResource(if (hasKey == false) R.string.car_yt_keyless_empty else R.string.car_yt_empty),
+                        icon = if (hasKey == false) InnovaIcons.YouTube else InnovaIcons.Search,
+                    )
                 } else {
-                    val fav = favorites.orEmpty()
-                    val rec = recents.orEmpty()
-                    when {
-                        fav.isNotEmpty() -> Column { SectionHeader(stringResource(R.string.car_yt_favorites)); VideoGrid(fav, state::select) }
-                        rec.isNotEmpty() -> Column { SectionHeader(stringResource(R.string.car_yt_recents)); VideoGrid(rec, state::select) }
-                        else -> EmptyView(stringResource(R.string.car_yt_empty), icon = InnovaIcons.Search)
+                    Column(verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xs)) {
+                            available.forEach { sec ->
+                                InnovaChip(sectionLabel(sec), sec == current, { section = sec })
+                            }
+                        }
+                        when (current) {
+                            YtSection.CHANNELS -> feed?.let { f ->
+                                UiStateView(f, onRetry = state::refreshFeed) { list, _ ->
+                                    if (list.isEmpty()) EmptyView(stringResource(R.string.car_yt_keyless_empty), icon = InnovaIcons.YouTube) else VideoGrid(list, state::select)
+                                }
+                            }
+                            YtSection.FAVORITES -> VideoGrid(favorites.orEmpty(), state::select)
+                            YtSection.RECENTS -> VideoGrid(recents.orEmpty(), state::select)
+                        }
                     }
                 }
             }
         }
     }
 }
+
+private enum class YtSection { CHANNELS, FAVORITES, RECENTS }
+
+@Composable
+private fun sectionLabel(section: YtSection): String = stringResource(
+    when (section) {
+        YtSection.CHANNELS -> R.string.car_yt_channels
+        YtSection.FAVORITES -> R.string.car_yt_favorites
+        YtSection.RECENTS -> R.string.car_yt_recents
+    },
+)
 
 @Composable
 private fun VideoGrid(videos: List<YouTubeVideo>, onSelect: (YouTubeVideo) -> Unit) {

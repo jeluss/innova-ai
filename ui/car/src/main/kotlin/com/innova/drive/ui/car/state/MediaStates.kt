@@ -1,12 +1,16 @@
 package com.innova.drive.ui.car.state
 
 import com.innova.drive.core.model.AppError
+import com.innova.drive.core.model.BuiltInPlaylists
 import com.innova.drive.core.model.ChannelGroup
 import com.innova.drive.core.model.DataResult
 import com.innova.drive.core.model.EpgProgram
+import com.innova.drive.core.model.ExternalMediaController
+import com.innova.drive.core.model.ExternalPlayback
 import com.innova.drive.core.model.LocalFolder
 import com.innova.drive.core.model.LocalMediaItem
 import com.innova.drive.core.model.LocalMediaRepository
+import com.innova.drive.core.model.MediaSessionAccess
 import com.innova.drive.core.model.Playlist
 import com.innova.drive.core.model.RadioCategory
 import com.innova.drive.core.model.RadioRepository
@@ -18,6 +22,7 @@ import com.innova.drive.core.model.SpotifyPlayerState
 import com.innova.drive.core.model.TvChannel
 import com.innova.drive.core.model.TvRepository
 import com.innova.drive.core.model.UiState
+import com.innova.drive.core.model.YouTubeChannel
 import com.innova.drive.core.model.YouTubeRepository
 import com.innova.drive.core.model.YouTubeVideo
 import com.innova.drive.core.model.map as mapResult
@@ -27,7 +32,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -110,6 +117,22 @@ class TvScreenState(
 ) {
     val playlists: StateFlow<List<Playlist>?> = repository.playlists.stateIn(scope, SharingStarted.Eagerly, null)
 
+    /** Id of the built-in "Türkiye ücretsiz kanallar" playlist (community list), if present. */
+    val communityPlaylistId: StateFlow<Long?> = repository.playlists
+        .map { list -> list.firstOrNull { it.sourceUri == BuiltInPlaylists.TR_FREE_URI }?.id }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** Whether the built-in community list is enabled (user can hide it on the phone). */
+    val defaultEnabled: StateFlow<Boolean> = repository.defaultSourceEnabled.stateIn(scope, SharingStarted.Eagerly, false)
+
+    private val _defaultLoading = MutableStateFlow(false)
+    /** True while the built-in list is being downloaded/refreshed. */
+    val defaultLoading: StateFlow<Boolean> = _defaultLoading.asStateFlow()
+
+    private val _defaultError = MutableStateFlow<AppError?>(null)
+    /** Last failure of the built-in list download (the cached copy, if any, stays usable). */
+    val defaultError: StateFlow<AppError?> = _defaultError.asStateFlow()
+
     private val _filter = MutableStateFlow<TvFilter>(TvFilter.All)
     val filter: StateFlow<TvFilter> = _filter.asStateFlow()
 
@@ -129,6 +152,28 @@ class TvScreenState(
     val nowNext: StateFlow<Pair<EpgProgram?, EpgProgram?>?> = _nowNext.asStateFlow()
 
     private var epgJob: Job? = null
+    private var defaultJob: Job? = null
+
+    init {
+        ensureDefaultSource()
+    }
+
+    /** Adds/refreshes the built-in list (at most daily; throttled by the repository). Offline keeps the cache. */
+    fun ensureDefaultSource() {
+        if (defaultJob?.isActive == true) return
+        defaultJob = scope.launch {
+            _defaultLoading.value = true
+            val error = try {
+                repository.ensureDefaultSources()
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                AppError.Unknown(t.javaClass.simpleName)
+            }
+            _defaultError.value = error
+            _defaultLoading.value = false
+        }
+    }
 
     fun setFilter(filter: TvFilter) {
         _filter.value = filter
@@ -168,15 +213,62 @@ class YouTubeScreenState(
     private val _selected = MutableStateFlow<YouTubeVideo?>(null)
     val selected: StateFlow<YouTubeVideo?> = _selected.asStateFlow()
 
+    private val _hasKey = MutableStateFlow<Boolean?>(null)
+    /** Whether the optional YouTube Data API key is set (in-app search). Null until checked. */
+    val hasKey: StateFlow<Boolean?> = _hasKey.asStateFlow()
+
+    /** Channels followed via the public RSS feed (added on the phone). Null while loading. */
+    val subscriptions: StateFlow<List<YouTubeChannel>?> = repository.subscriptions.stateIn(scope, SharingStarted.Eagerly, null)
+
+    private val _feed = MutableStateFlow<UiState<List<YouTubeVideo>>?>(null)
+    /** Newest uploads of [subscriptions] (keyless RSS). Null when there are no subscriptions. */
+    val feed: StateFlow<UiState<List<YouTubeVideo>>?> = _feed.asStateFlow()
+
     private var job: Job? = null
+    private var feedJob: Job? = null
+
+    init {
+        refreshKey()
+        scope.launch {
+            repository.subscriptions.map { list -> list.map { it.channelId } }.distinctUntilChanged().collect { ids ->
+                if (ids.isEmpty()) {
+                    feedJob?.cancel()
+                    _feed.value = null
+                } else {
+                    loadFeed(force = false)
+                }
+            }
+        }
+    }
+
+    fun refreshKey() {
+        scope.launch { _hasKey.value = runCatching { repository.hasApiKey() }.getOrDefault(false) }
+    }
+
+    fun refreshFeed() = loadFeed(force = true)
+
+    private fun loadFeed(force: Boolean) {
+        feedJob?.cancel()
+        feedJob = scope.launch {
+            if (_feed.value !is UiState.Ready) _feed.value = UiState.Loading
+            _feed.value = try {
+                repository.subscriptionFeed(forceRefresh = force).toUiState()
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                UiState.Failed(AppError.Unknown(t.javaClass.simpleName))
+            }
+        }
+    }
 
     fun setQuery(q: String) {
         _query.value = q
     }
 
+    /** In-app search needs the optional API key; without it the car UI shows the keyless hint instead. */
     fun search(q: String = _query.value) {
         val trimmed = q.trim()
-        if (trimmed.isEmpty()) return
+        if (trimmed.isEmpty() || _hasKey.value == false) return
         _query.value = trimmed
         job?.cancel()
         job = scope.launch {
@@ -271,7 +363,23 @@ class LocalMediaScreenState(
 class SpotifyScreenState(
     private val scope: CoroutineScope,
     private val controller: SpotifyController,
+    private val external: ExternalMediaController? = null,
 ) {
+    /**
+     * Keyless path (no Spotify client id): the phone's active media session of Spotify or another player, read via the
+     * system MediaSessionManager once the user grants notification access. Null when no controller is wired.
+     */
+    val externalAccess: StateFlow<MediaSessionAccess?> =
+        (external?.access ?: flowOf(null)).stateIn(scope, SharingStarted.Eagerly, null)
+    val externalPlayback: StateFlow<ExternalPlayback?> =
+        (external?.nowPlaying ?: flowOf(null)).stateIn(scope, SharingStarted.Eagerly, null)
+
+    fun refreshExternalAccess() { external?.refreshAccess() }
+    fun externalPlayPause() { scope.launch { runCatching { external?.playPause() } } }
+    fun externalNext() { scope.launch { runCatching { external?.skipNext() } } }
+    fun externalPrevious() { scope.launch { runCatching { external?.skipPrevious() } } }
+    suspend fun externalArtwork(): ByteArray? = runCatching { external?.artwork() }.getOrNull()
+
     /** Null until the controller reports its first state. */
     val connection: StateFlow<SpotifyConnectionState?> = controller.connectionState.stateIn(scope, SharingStarted.Eagerly, null)
     val player: StateFlow<SpotifyPlayerState?> = controller.playerState.stateIn(scope, SharingStarted.Eagerly, null)

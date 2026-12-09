@@ -41,6 +41,7 @@ import com.innova.drive.core.design.components.PrimaryButton
 import com.innova.drive.core.design.components.RowIcon
 import com.innova.drive.core.design.components.RowThumb
 import com.innova.drive.core.design.components.SecondaryButton
+import com.innova.drive.core.design.components.SwitchRow
 import com.innova.drive.core.design.components.appErrorMessage
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
@@ -90,6 +91,7 @@ fun MediaSourcesRoute(onBack: () -> Unit, viewModel: MediaSourcesViewModel = hil
             rescan = viewModel::rescan,
             removeFavorite = viewModel::removeFavorite,
             messageShown = viewModel::messageShown,
+            setDefaultSource = viewModel::setDefaultSource,
         ),
         onBack = onBack,
     )
@@ -106,6 +108,8 @@ class MediaSourcesActions(
     val rescan: () -> Unit,
     val removeFavorite: (RadioStation) -> Unit,
     val messageShown: () -> Unit,
+    /** Shows/hides the built-in "Türkiye ücretsiz kanallar" list. */
+    val setDefaultSource: (Boolean) -> Unit = {},
 )
 
 @Composable
@@ -137,7 +141,20 @@ fun MediaSourcesScreen(state: MediaSourcesUiState, actions: MediaSourcesActions,
 
         // ---- IPTV ----
         item(key = "tv") {
-            SettingsGroup(stringResource(R.string.phone_src_tv_title), footer = stringResource(R.string.phone_src_tv_footer)) {
+            SettingsGroup(stringResource(R.string.phone_src_tv_title), footer = stringResource(R.string.phone_src_tv_footer_keyless)) {
+                val defaultEnabled = state.defaultSourceEnabled
+                if (defaultEnabled != null) {
+                    SwitchRow(
+                        title = stringResource(R.string.phone_src_tv_free_switch),
+                        subtitle = stringResource(R.string.phone_tv_community_label),
+                        checked = defaultEnabled,
+                        onCheckedChange = actions.setDefaultSource,
+                        icon = InnovaIcons.LiveTv,
+                        enabled = MediaSourcesViewModel.KEY_DEFAULT !in state.busy,
+                        modifier = Modifier.testTag("tv_free_switch"),
+                    )
+                    GroupDivider()
+                }
                 val playlists = state.playlists
                 when {
                     playlists == null -> LoadingSkeleton(Modifier.padding(InnovaTheme.spacing.s), rows = 2)

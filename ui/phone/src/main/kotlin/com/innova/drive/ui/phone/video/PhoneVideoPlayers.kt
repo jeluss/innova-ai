@@ -43,14 +43,15 @@ import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import com.innova.drive.core.common.Backoff
 import com.innova.drive.core.design.components.AlertTone
-import com.innova.drive.core.design.components.ErrorView
 import com.innova.drive.core.design.components.InlineLoading
 import com.innova.drive.core.design.components.LiveBadge
 import com.innova.drive.core.design.components.PlayPauseButton
 import com.innova.drive.core.design.components.TintedIconCircle
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
-import com.innova.drive.core.model.AppError
+import com.innova.drive.ui.car.ui.StreamError
+import com.innova.drive.ui.car.ui.StreamErrorPanel
+import com.innova.drive.ui.car.ui.StreamErrors
 import com.innova.drive.ui.phone.R
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
@@ -98,10 +99,16 @@ fun PhoneStreamPlayer(
     var failed by remember(url) { mutableStateOf(false) }
     var buffering by remember(url) { mutableStateOf(true) }
     var playing by remember(url) { mutableStateOf(false) }
+    var lastError by remember(url) { mutableStateOf<StreamError?>(null) }
 
     DisposableEffect(player, url) {
         val listener = object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) { errored = true }
+            override fun onPlayerError(error: PlaybackException) {
+                val e = StreamErrors.from(error)
+                lastError = e
+                // 403/404/TLS/format: retrying cannot help, explain at once.
+                if (e.permanent) failed = true else errored = true
+            }
             override fun onPlaybackStateChanged(playbackState: Int) { buffering = playbackState == Player.STATE_BUFFERING }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
@@ -143,10 +150,12 @@ fun PhoneStreamPlayer(
     }
     Box(modifier.clip(RoundedCornerShape(InnovaTheme.shapes.medium)).background(colors.background), contentAlignment = Alignment.Center) {
         if (failed) {
-            ErrorView(AppError.Unknown(null), onRetry = {
+            StreamErrorPanel(lastError, onRetry = {
                 failed = false
                 attempt = 0
                 errored = false
+                lastError = null
+                if (live) player.seekToDefaultPosition()
                 player.prepare()
             })
         } else {

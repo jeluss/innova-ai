@@ -3,14 +3,21 @@ package com.innova.drive.ui.car.state
 import app.cash.turbine.test
 import com.innova.drive.core.model.AppError
 import com.innova.drive.core.model.AppSettings
+import com.innova.drive.core.model.BuiltInPlaylists
 import com.innova.drive.core.model.DataResult
 import com.innova.drive.core.model.DisplayTarget
 import com.innova.drive.core.model.FuelSort
 import com.innova.drive.core.model.FuelType
+import com.innova.drive.core.model.MediaSessionAccess
+import com.innova.drive.core.model.Playlist
 import com.innova.drive.core.model.SpotifyConnectionState
 import com.innova.drive.core.model.SpotifyContentItem
 import com.innova.drive.core.model.ThemeMode
 import com.innova.drive.core.model.UiState
+import com.innova.drive.core.model.YouTubeChannel
+import com.innova.drive.ui.car.fakes.FakeExternalMedia
+import com.innova.drive.ui.car.fakes.FakeTvRepository
+import com.innova.drive.ui.car.fakes.FakeYouTubeRepository
 import com.innova.drive.ui.car.fakes.FakeFuelRepository
 import com.innova.drive.ui.car.fakes.FakeLocation
 import com.innova.drive.ui.car.fakes.FakeRadioRepository
@@ -24,6 +31,7 @@ import com.innova.drive.ui.car.playback.MediaIds
 import java.time.Duration
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -242,5 +250,74 @@ class StateHoldersTest {
         assertNull(MediaIds.radioStationId("local:item:x"))
         assertEquals("content://x/1", MediaIds.localUri(MediaIds.local("content://x/1")))
         assertTrue(MediaIds.isRadio("radio:station:1"))
+    }
+
+    // ---------------- Keyless media ----------------
+
+    @Test
+    fun tv_ensuresBuiltInListAndFindsCommunityPlaylist() = runTest {
+        val community = Playlist(7, "Türkiye ücretsiz kanallar", BuiltInPlaylists.TR_FREE_URI, 3, TestData.playlist.updatedAt, null)
+        val repo = FakeTvRepository(playlists = listOf(TestData.playlist, community))
+        val state = TvScreenState(backgroundScope, repo)
+        testScheduler.runCurrent()
+        assertEquals(1, repo.ensureCalls)
+        assertEquals(7L, state.communityPlaylistId.value)
+        assertNull(state.defaultError.value)
+        assertFalse(state.defaultLoading.value)
+    }
+
+    @Test
+    fun tv_builtInListFailure_isExposedAndRetried() = runTest {
+        val repo = FakeTvRepository(playlists = emptyList(), defaultResult = AppError.NoNetwork)
+        val state = TvScreenState(backgroundScope, repo)
+        testScheduler.runCurrent()
+        assertEquals(AppError.NoNetwork, state.defaultError.value)
+        assertNull(state.communityPlaylistId.value)
+        repo.defaultResult = null
+        state.ensureDefaultSource()
+        testScheduler.runCurrent()
+        assertEquals(2, repo.ensureCalls)
+        assertNull(state.defaultError.value)
+    }
+
+    @Test
+    fun youtube_withoutKey_searchIsNoOp_andFeedLoadsForSubscriptions() = runTest {
+        val repo = FakeYouTubeRepository(
+            hasKey = false,
+            subscribed = listOf(YouTubeChannel("UC0000000000000000000000", "Örnek Kanal", null)),
+        )
+        val state = YouTubeScreenState(backgroundScope, repo)
+        testScheduler.runCurrent()
+        assertEquals(false, state.hasKey.value)
+        assertEquals(1, repo.feedCalls)
+        assertTrue(state.feed.value is UiState.Ready)
+        state.search("haber")
+        testScheduler.runCurrent()
+        assertNull(state.results.value)
+    }
+
+    @Test
+    fun youtube_withoutSubscriptions_hasNoFeed() = runTest {
+        val repo = FakeYouTubeRepository(hasKey = true)
+        val state = YouTubeScreenState(backgroundScope, repo)
+        testScheduler.runCurrent()
+        assertEquals(true, state.hasKey.value)
+        assertEquals(0, repo.feedCalls)
+        assertNull(state.feed.value)
+    }
+
+    @Test
+    fun spotify_externalControls_goToSystemSession() = runTest {
+        val external = FakeExternalMedia(MediaSessionAccess.GRANTED)
+        val state = SpotifyScreenState(backgroundScope, FakeSpotifyController(SpotifyConnectionState.NOT_CONFIGURED), external)
+        testScheduler.runCurrent()
+        assertEquals(MediaSessionAccess.GRANTED, state.externalAccess.value)
+        assertNull(state.externalPlayback.value)
+        state.externalPlayPause()
+        state.externalNext()
+        state.externalPrevious()
+        state.refreshExternalAccess()
+        testScheduler.runCurrent()
+        assertTrue(external.commands.containsAll(listOf("playPause", "next", "previous", "refresh")))
     }
 }

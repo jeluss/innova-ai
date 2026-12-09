@@ -1,6 +1,7 @@
 package com.innova.drive.ui.car
 
 import com.innova.drive.core.common.NetworkStatus
+import com.innova.drive.core.model.ExternalMediaController
 import com.innova.drive.core.model.FuelRepository
 import com.innova.drive.core.model.LocalMediaRepository
 import com.innova.drive.core.model.PlacesRepository
@@ -31,6 +32,8 @@ class CarUiDeps(
     val localMedia: LocalMediaRepository,
     val location: CarUiLocationSource,
     val network: StateFlow<NetworkStatus>,
+    /** Keyless now-playing/controls of other apps' media sessions (Spotify without a client id). */
+    val externalMedia: ExternalMediaController? = null,
 ) {
     companion object {
         fun from(entryPoint: CarUiEntryPoint): CarUiDeps = CarUiDeps(
@@ -48,6 +51,7 @@ class CarUiDeps(
             localMedia = entryPoint.localMediaRepository(),
             location = entryPoint.carUiLocationSource(),
             network = entryPoint.connectivityMonitor().status,
+            externalMedia = entryPoint.externalMediaController(),
         )
     }
 }
