@@ -1,5 +1,6 @@
 # --- Spotify App Remote: uses Gson mapper (Jackson mapper is optional and not bundled) ---
 -dontwarn com.fasterxml.jackson.databind.**
+-dontwarn com.spotify.base.annotations.**
 -keep class com.spotify.protocol.types.** { *; }
 -keep class com.spotify.protocol.mappers.gson.** { *; }
 -keepattributes Signature, *Annotation*, InnerClasses, EnclosingMethod

@@ -22,3 +22,4 @@
     @com.google.gson.annotations.SerializedName <fields>;
 }
 -dontwarn sun.misc.**
+-dontwarn com.spotify.base.annotations.**
