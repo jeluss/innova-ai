@@ -7,7 +7,7 @@ Son güncelleme: 2026-12-09 · Dal: `ccr-8edd0bca-hu7qgn`
 - Gerçek telefon/araç bağlantısı yok. Bu rapordaki hiçbir madde gerçek araç testi değildir.
 
 ## Otomatik testler (yerel, 2026-12-09)
-`./gradlew testDebugUnitTest` → **297 test, 0 hata** (Robolectric + MockWebServer + Turbine + car-app-testing).
+`./gradlew testDebugUnitTest` → **448 test, 0 hata** (Robolectric + MockWebServer + Turbine + car-app-testing).
 
 | Modül | Test | Kapsam |
 |---|---|---|
@@ -24,11 +24,17 @@ Son güncelleme: 2026-12-09 · Dal: `ccr-8edd0bca-hu7qgn`
 | data:trip | 16 | Mesafe/hız birikimi, gürültü filtresi, depo |
 | data:radio | 18 | Sunucu keşfi/yedek, kategori, favori/son dinlenen |
 | ui:car | 44 | 800×480 ve 1280×720 ekran testleri, video kilidi, fiyat etiketleri, durum ekranları |
-Diğer modüllerin testleri henüz yok veya ikinci dalgada geliyor (multimedya, telefon arayüzü).
+| data:tv | 41 | M3U/XMLTV ayrıştırma, içe aktarma, EPG eşleme, doğrulanmış TRT yayınları |
+| data:youtube | 18 | YouTube Data API arama/eşleme, anahtar yok/kota hataları |
+| data:spotify | 20 | App Remote bağlantı durumu, yeniden bağlanma, Spotify yüklü değil |
+| data:localmedia | 14 | SAF klasör tarama, altyazı eşleme, kalıcı izin |
+| ui:phone | 58 | Kurulum sihirbazı, izinler, API anahtar maskeleme, ayarlar, silme onayları, ekran görüntüleri |
 
 ## Derleme
 - `:app:assembleDebug` ✅ · `:app:assembleRelease` (R8 küçültme) ✅ — yerel.
-- GitHub Actions: bkz. Actions sekmesi; her push'ta test + APK.
+- GitHub Actions: her push'ta debug + release APK artifact'ı ve birim testleri.
+- Bilinen sorun: `OverpassClientTest.timeoutIsReported` ve `WeatherRepositoryImplTest.timeoutIsTyped` yalnızca
+  GitHub Actions'ta `Timeout` yerine `NoNetwork` üretiyor (yerelde geçiyor). Teşhis ediliyor; APK'yı etkilemez.
 
 ## Uç nokta doğrulamaları
 Bkz. `docs/API_RESEARCH.md` (2026-12-08 tarihli gerçek istekler). TomTom yalnızca erişilebilirlik (401) — gerçek anahtarla test edilmedi.
@@ -47,3 +53,10 @@ Bkz. `docs/API_RESEARCH.md` (2026-12-08 tarihli gerçek istekler). TomTom yalnı
 | 9 | Gelişmiş araç ekranı açılınca Google Maps rotası devam ediyor mu? | ⬜ |
 | 10 | Gelişmiş araç ekranında dokunma doğru noktaya gidiyor | ⬜ |
 | 11 | USB çıkar-tak sonrası oynatma geri geliyor (ayar açıkken, otomatik başlatmadan) | ⬜ |
+| 12 | Telefonda kurulum sihirbazı (9 adım) tamamlanıyor; izinler bir kez soruluyor | ⬜ |
+| 13 | Kurulumdaki "araç bağlantısı testi" AA bağlanınca yeşile dönüyor | ⬜ |
+| 14 | TRT yayınları telefonda oynuyor; araç ekranında yalnızca park hâlinde | ⬜ |
+| 15 | M3U içe aktarma (URL veya dosya) ve XMLTV rehberi | ⬜ |
+| 16 | Spotify: yetkilendirme, şu an çalan bilgisi, oynat/duraklat (Spotify uygulaması gerekli) | ⬜ |
+| 17 | Yerel klasör seçimi; video/ses oynatma; altyazı | ⬜ |
+| 18 | YouTube arama (kendi API anahtarınızla), park hâlinde oynatma | ⬜ |
