@@ -125,7 +125,17 @@ class OverpassClientTest {
             client(readTimeoutMs = 200).query(ql)
             fail()
         } catch (e: Exception) {
-            assertEquals(AppError.Timeout, e.toAppError())
+            // Message carries the full exception chain so CI-only differences are diagnosable.
+            assertEquals(e.chainDescription(), AppError.Timeout, e.toAppError())
+        }
+    }
+
+    private fun Throwable.chainDescription(): String = buildString {
+        var t: Throwable? = this@chainDescription
+        while (t != null) {
+            append(t.javaClass.name).append(": ").append(t.message).append(" | suppressed=")
+            append(t.suppressed.joinToString { it.javaClass.name + ": " + it.message }).append(" <- ")
+            t = t.cause
         }
     }
 }
