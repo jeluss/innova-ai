@@ -1,6 +1,8 @@
 package com.innova.drive.data.spotify.di
 
+import com.innova.drive.core.model.ExternalMediaController
 import com.innova.drive.core.model.SpotifyController
+import com.innova.drive.data.spotify.session.SystemMediaSessions
 import com.innova.drive.data.spotify.SdkSpotifyRemote
 import com.innova.drive.data.spotify.SpotifyControllerImpl
 import com.innova.drive.data.spotify.SpotifyRemote
@@ -18,4 +20,8 @@ abstract class SpotifyModule {
 
     @Binds
     abstract fun bindSpotifyRemote(impl: SdkSpotifyRemote): SpotifyRemote
+
+    /** Keyless control of any music app's media session (no client id). */
+    @Binds @Singleton
+    abstract fun bindExternalMediaController(impl: SystemMediaSessions): ExternalMediaController
 }

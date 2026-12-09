@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Package visibility (Android 11+): lets the keyless "Çalan müzik" card show the name of the music app
+         that owns a media session (apps exposing a MediaBrowserService, e.g. Spotify, YouTube Music). -->
+    <queries>
+        <package android:name="com.spotify.music" />
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent>
+    </queries>
+
+    <application>
+        <!-- Keyless media control: Android only shares other apps' media sessions with an enabled notification
+             listener. The service reads no notifications; the user enables it under "Bildirim erişimi". -->
+        <service
+            android:name="com.innova.drive.data.spotify.session.MediaSessionListenerService"
+            android:exported="true"
+            android:label="@string/spotify_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
