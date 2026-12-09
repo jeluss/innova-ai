@@ -1,0 +1,12 @@
+{"incidents":[
+{"type":"Feature","geometry":{"type":"LineString","coordinates":[[29.0500,41.0000],[29.0400,40.9950],[29.0320,40.9915]]},
+ "properties":{"id":"jam-1","iconCategory":6,"magnitudeOfDelay":2,"events":[{"description":"Duran trafik","code":101,"iconCategory":6}],
+ "startTime":"2026-12-08T18:10:00Z","endTime":null,"from":"Kadıköy","to":"Göztepe","length":1200.5,"delay":240,"roadNumbers":["D100"]}},
+{"type":"Feature","geometry":{"type":"Point","coordinates":[29.0600,40.9800]},
+ "properties":{"id":"acc-2","iconCategory":1,"magnitudeOfDelay":3,"events":[{"description":"Kaza","code":201,"iconCategory":1},{"description":"Şerit kapalı","code":500,"iconCategory":7}],
+ "startTime":"2026-12-08T17:55:00Z","endTime":"2026-12-08T20:00:00Z","from":"Bağdat Caddesi","to":"Suadiye","length":300.0,"delay":null,"roadNumbers":[]}},
+{"type":"Feature","geometry":{"type":"LineString","coordinates":[[29.1000,41.0500],[29.1100,41.0550]]},
+ "properties":{"id":"works-3","iconCategory":9,"magnitudeOfDelay":0,"events":[{"description":"Yol çalışması","code":701,"iconCategory":9}],
+ "startTime":"2026-11-01T06:00:00Z","endTime":"2027-01-31T21:00:00Z","from":null,"to":null,"length":800.0,"delay":0,"roadNumbers":["O-1"]}},
+{"type":"Feature","geometry":null,"properties":{"id":"nogeo-4","iconCategory":8,"events":[]}}
+]}

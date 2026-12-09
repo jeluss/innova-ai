@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Road risk is estimated from forecast data, never measured. -->
+    <string name="weather_risk_estimated_label">Tahmini yol riski</string>
+    <string name="weather_source_attribution">Hava durumu verisi: Open-Meteo.com</string>
+
+    <string name="weather_risk_level_none">Risk yok</string>
+    <string name="weather_risk_level_low">Düşük</string>
+    <string name="weather_risk_level_moderate">Orta</string>
+    <string name="weather_risk_level_high">Yüksek</string>
+
+    <string name="weather_risk_ICING_FREEZING_RAIN">Dondurucu yağmur: yollarda buzlanma çok olası</string>
+    <string name="weather_risk_ICING_WET_NEAR_FREEZING">Sıcaklık 1 °C veya altında ve yağış var: buzlanma olası</string>
+    <string name="weather_risk_ICING_SNOW">Kar yağışı ve dondurucu sıcaklık: kaygan yol</string>
+    <string name="weather_risk_ICING_HUMID_COLD_NIGHT">Gece, yüksek nem ve 3 °C altı: gizli buzlanma (kara buz) olabilir</string>
+    <string name="weather_risk_ICING_FORECAST_WET_FREEZE">Islak yol ve önümüzdeki saatlerde donma bekleniyor</string>
+    <string name="weather_risk_ICING_NEAR_FREEZING">Sıcaklık donma noktasına yakın</string>
+    <string name="weather_risk_FOG_DENSE">Yoğun sis: görüş 200 m altında</string>
+    <string name="weather_risk_FOG">Sis: görüş 500 m altında</string>
+    <string name="weather_risk_FOG_REDUCED_VISIBILITY">Görüş mesafesi 1 km altında</string>
+    <string name="weather_risk_FOG_REPORTED">Sis bildiriliyor</string>
+    <string name="weather_risk_WIND_STORM_GUSTS">Fırtına şiddetinde rüzgâr hamleleri (90 km/sa üzeri)</string>
+    <string name="weather_risk_WIND_STRONG_GUSTS">Kuvvetli rüzgâr hamleleri (70 km/sa üzeri)</string>
+    <string name="weather_risk_WIND_GUSTS">Rüzgâr hamleleri (50 km/sa üzeri)</string>
+    <string name="weather_risk_PRECIP_THUNDERSTORM">Gök gürültülü sağanak</string>
+    <string name="weather_risk_PRECIP_HEAVY_RAIN">Kuvvetli yağmur</string>
+    <string name="weather_risk_PRECIP_HEAVY_SNOW">Yoğun kar yağışı</string>
+    <string name="weather_risk_PRECIP_MODERATE">Orta şiddette yağış</string>
+    <string name="weather_risk_PRECIP_HEAVY_FORECAST">Önümüzdeki 3 saatte kuvvetli yağış bekleniyor</string>
+</resources>

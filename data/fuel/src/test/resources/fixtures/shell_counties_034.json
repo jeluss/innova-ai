@@ -1,0 +1,174 @@
+[
+ {
+  "countyCode": "034002",
+  "countyName": "ADALAR"
+ },
+ {
+  "countyCode": "034038",
+  "countyName": "ARNAVUTKOY"
+ },
+ {
+  "countyCode": "034037",
+  "countyName": "ATASEHIR"
+ },
+ {
+  "countyCode": "034008",
+  "countyName": "AVCILAR"
+ },
+ {
+  "countyCode": "034009",
+  "countyName": "BAGCILAR"
+ },
+ {
+  "countyCode": "034010",
+  "countyName": "BAHCELIEVLER"
+ },
+ {
+  "countyCode": "034011",
+  "countyName": "BAKIRKOY"
+ },
+ {
+  "countyCode": "034040",
+  "countyName": "BASAKSEHIR"
+ },
+ {
+  "countyCode": "034012",
+  "countyName": "BAYRAMPASA"
+ },
+ {
+  "countyCode": "034013",
+  "countyName": "BESIKTAS"
+ },
+ {
+  "countyCode": "034014",
+  "countyName": "BEYKOZ"
+ },
+ {
+  "countyCode": "034444",
+  "countyName": "BEYLIKDUZU"
+ },
+ {
+  "countyCode": "034015",
+  "countyName": "BEYOGLU"
+ },
+ {
+  "countyCode": "034000",
+  "countyName": "BOGAZKOY"
+ },
+ {
+  "countyCode": "034033",
+  "countyName": "BUYUKCEKMECE"
+ },
+ {
+  "countyCode": "034003",
+  "countyName": "CATALCA"
+ },
+ {
+  "countyCode": "034039",
+  "countyName": "CEKMEKOY"
+ },
+ {
+  "countyCode": "034016",
+  "countyName": "EMINONU"
+ },
+ {
+  "countyCode": "034017",
+  "countyName": "ESENLER"
+ },
+ {
+  "countyCode": "034035",
+  "countyName": "ESENYURT"
+ },
+ {
+  "countyCode": "034018",
+  "countyName": "EYUP"
+ },
+ {
+  "countyCode": "034019",
+  "countyName": "FATIH"
+ },
+ {
+  "countyCode": "034020",
+  "countyName": "GAZIOSMANPASA"
+ },
+ {
+  "countyCode": "034021",
+  "countyName": "GUNGOREN"
+ },
+ {
+  "countyCode": "034001",
+  "countyName": "ISTANBUL_ANA"
+ },
+ {
+  "countyCode": "034006",
+  "countyName": "ISTANBUL_AVR"
+ },
+ {
+  "countyCode": "034022",
+  "countyName": "KADIKOY"
+ },
+ {
+  "countyCode": "034023",
+  "countyName": "KAGITHANE"
+ },
+ {
+  "countyCode": "034024",
+  "countyName": "KARTAL"
+ },
+ {
+  "countyCode": "034025",
+  "countyName": "KUCUKCEKMECE"
+ },
+ {
+  "countyCode": "034026",
+  "countyName": "MALTEPE"
+ },
+ {
+  "countyCode": "034027",
+  "countyName": "PENDIK"
+ },
+ {
+  "countyCode": "034036",
+  "countyName": "SANCAKTEPE"
+ },
+ {
+  "countyCode": "034028",
+  "countyName": "SARIYER"
+ },
+ {
+  "countyCode": "034004",
+  "countyName": "SILE"
+ },
+ {
+  "countyCode": "034005",
+  "countyName": "SILIVRI"
+ },
+ {
+  "countyCode": "034029",
+  "countyName": "SISLI"
+ },
+ {
+  "countyCode": "034034",
+  "countyName": "SULTANBEYLI"
+ },
+ {
+  "countyCode": "034445",
+  "countyName": "SULTANGAZI"
+ },
+ {
+  "countyCode": "034007",
+  "countyName": "TUZLA"
+ },
+ {
+  "countyCode": "034030",
+  "countyName": "UMRANIYE"
+ },
+ {
+  "countyCode": "034031",
+  "countyName": "USKUDAR"
+ },
+ {
+  "countyCode": "034032",
+  "countyName": "ZEYTINBURNU"
+ }
+]

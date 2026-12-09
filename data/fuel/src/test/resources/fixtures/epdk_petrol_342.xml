@@ -1,0 +1,102 @@
+<?xml version='1.0' encoding='UTF-8'?><S:Envelope xmlns:S="http://schemas.xmlsoap.org/soap/envelope/"><S:Body><ns2:genelSorguResponse xmlns:ns2="http://genel.service.ws.epvys.g222.tubitak.gov.tr/">
+   <return>&lt;PetrolPiyasasiIllereGoreAkaryakitFiyatlariResult>
+         &lt;PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+            &lt;Tarih>2026-12-07 00:00:00.0&lt;/Tarih>
+            &lt;YakitTipi>Kurşunsuz Benzin 95 Oktan&lt;/YakitTipi>
+            &lt;Il>İSTANBUL (AVRUPA)&lt;/Il>
+            &lt;FirmaMarkasi>AYTEMİZ&lt;/FirmaMarkasi>
+            &lt;Fiyat>72.68&lt;/Fiyat>
+         &lt;/PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+&lt;PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+            &lt;Tarih>2026-12-07 00:00:00.0&lt;/Tarih>
+            &lt;YakitTipi>Motorin&lt;/YakitTipi>
+            &lt;Il>İSTANBUL (AVRUPA)&lt;/Il>
+            &lt;FirmaMarkasi>AYTEMİZ&lt;/FirmaMarkasi>
+            &lt;Fiyat>85.79&lt;/Fiyat>
+         &lt;/PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+&lt;PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+            &lt;Tarih>2026-12-07 00:00:00.0&lt;/Tarih>
+            &lt;YakitTipi>Kurşunsuz Benzin 95 Oktan&lt;/YakitTipi>
+            &lt;Il>İSTANBUL (AVRUPA)&lt;/Il>
+            &lt;FirmaMarkasi>OPET&lt;/FirmaMarkasi>
+            &lt;Fiyat>72.74&lt;/Fiyat>
+         &lt;/PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+&lt;PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+            &lt;Tarih>2026-12-07 00:00:00.0&lt;/Tarih>
+            &lt;YakitTipi>Motorin&lt;/YakitTipi>
+            &lt;Il>İSTANBUL (AVRUPA)&lt;/Il>
+            &lt;FirmaMarkasi>OPET&lt;/FirmaMarkasi>
+            &lt;Fiyat>85.85&lt;/Fiyat>
+         &lt;/PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+&lt;PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+            &lt;Tarih>2026-12-07 00:00:00.0&lt;/Tarih>
+            &lt;YakitTipi>Kurşunsuz Benzin 95 Oktan&lt;/YakitTipi>
+            &lt;Il>İSTANBUL (AVRUPA)&lt;/Il>
+            &lt;FirmaMarkasi>PO&lt;/FirmaMarkasi>
+            &lt;Fiyat>72.8&lt;/Fiyat>
+         &lt;/PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+&lt;PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+            &lt;Tarih>2026-12-07 00:00:00.0&lt;/Tarih>
+            &lt;YakitTipi>Motorin&lt;/YakitTipi>
+            &lt;Il>İSTANBUL (AVRUPA)&lt;/Il>
+            &lt;FirmaMarkasi>PO&lt;/FirmaMarkasi>
+            &lt;Fiyat>85.9&lt;/Fiyat>
+         &lt;/PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+&lt;PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+            &lt;Tarih>2026-12-07 00:00:00.0&lt;/Tarih>
+            &lt;YakitTipi>Kurşunsuz Benzin 95 Oktan&lt;/YakitTipi>
+            &lt;Il>İSTANBUL (AVRUPA)&lt;/Il>
+            &lt;FirmaMarkasi>SHELL&lt;/FirmaMarkasi>
+            &lt;Fiyat>72.7&lt;/Fiyat>
+         &lt;/PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+&lt;PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+            &lt;Tarih>2026-12-07 00:00:00.0&lt;/Tarih>
+            &lt;YakitTipi>Motorin&lt;/YakitTipi>
+            &lt;Il>İSTANBUL (AVRUPA)&lt;/Il>
+            &lt;FirmaMarkasi>SHELL&lt;/FirmaMarkasi>
+            &lt;Fiyat>85.8&lt;/Fiyat>
+         &lt;/PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+&lt;PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+            &lt;Tarih>2026-12-07 00:00:00.0&lt;/Tarih>
+            &lt;YakitTipi>Kurşunsuz Benzin 95 Oktan&lt;/YakitTipi>
+            &lt;Il>İSTANBUL (AVRUPA)&lt;/Il>
+            &lt;FirmaMarkasi>T&lt;/FirmaMarkasi>
+            &lt;Fiyat>72.57&lt;/Fiyat>
+         &lt;/PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+&lt;PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+            &lt;Tarih>2026-12-07 00:00:00.0&lt;/Tarih>
+            &lt;YakitTipi>Motorin&lt;/YakitTipi>
+            &lt;Il>İSTANBUL (AVRUPA)&lt;/Il>
+            &lt;FirmaMarkasi>T&lt;/FirmaMarkasi>
+            &lt;Fiyat>85.64&lt;/Fiyat>
+         &lt;/PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+&lt;PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+            &lt;Tarih>2026-12-07 00:00:00.0&lt;/Tarih>
+            &lt;YakitTipi>Kurşunsuz Benzin 95 Oktan&lt;/YakitTipi>
+            &lt;Il>İSTANBUL (AVRUPA)&lt;/Il>
+            &lt;FirmaMarkasi>TOTALENERGİES&lt;/FirmaMarkasi>
+            &lt;Fiyat>72.7&lt;/Fiyat>
+         &lt;/PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+&lt;PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+            &lt;Tarih>2026-12-07 00:00:00.0&lt;/Tarih>
+            &lt;YakitTipi>Motorin&lt;/YakitTipi>
+            &lt;Il>İSTANBUL (AVRUPA)&lt;/Il>
+            &lt;FirmaMarkasi>TOTALENERGİES&lt;/FirmaMarkasi>
+            &lt;Fiyat>85.7&lt;/Fiyat>
+         &lt;/PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+&lt;PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+            &lt;Tarih>2016-06-10 00:00:00.0&lt;/Tarih>
+            &lt;YakitTipi>Kurşunsuz Benzin 95 Oktan&lt;/YakitTipi>
+            &lt;Il>İSTANBUL (AVRUPA)&lt;/Il>
+            &lt;FirmaMarkasi>ALFOİL&lt;/FirmaMarkasi>
+            &lt;Fiyat>4.377273&lt;/Fiyat>
+         &lt;/PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+&lt;PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+            &lt;Tarih>2016-06-10 00:00:00.0&lt;/Tarih>
+            &lt;YakitTipi>Kurşunsuz Benzin 95 Oktan&lt;/YakitTipi>
+            &lt;Il>İSTANBUL (AVRUPA)&lt;/Il>
+            &lt;FirmaMarkasi>ALFOİL&lt;/FirmaMarkasi>
+            &lt;Fiyat>4.377273&lt;/Fiyat>
+         &lt;/PetrolPiyasasiIllereGoreAkaryakitFiyatlari>
+      &lt;/PetrolPiyasasiIllereGoreAkaryakitFiyatlariResult></return>
+</ns2:genelSorguResponse></S:Body></S:Envelope>

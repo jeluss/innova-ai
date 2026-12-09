@@ -1,0 +1,58 @@
+package com.innova.drive.core.location
+
+import com.innova.drive.core.model.DataResult
+import com.innova.drive.core.model.GeoPoint
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+/** One position fix. Optional fields are null when the source did not provide them. */
+data class LocationFix(
+    val point: GeoPoint,
+    /** Horizontal accuracy radius (68 %), meters. */
+    val accuracyMeters: Float?,
+    val speedMetersPerSecond: Float?,
+    val bearingDegrees: Float?,
+    val altitudeMeters: Double?,
+    /** Wall-clock time of the fix (epoch millis). */
+    val timeMillis: Long,
+    /** Monotonic timestamp of the fix (SystemClock.elapsedRealtimeNanos base) for age checks. */
+    val elapsedRealtimeNanos: Long,
+    /** "fused", "gps", "network", ... */
+    val provider: String?,
+) {
+    val speedKmh: Float? get() = speedMetersPerSecond?.let { it * 3.6f }
+}
+
+enum class LocationPermission {
+    /** ACCESS_FINE_LOCATION granted. */
+    PRECISE,
+    /** Only ACCESS_COARSE_LOCATION granted (≈ 2 km accuracy; trip recording should not run). */
+    APPROXIMATE,
+    DENIED,
+}
+
+/**
+ * Location access for the whole app. Never throws for missing permission or disabled location services:
+ * failures come back as [DataResult.Error] with [com.innova.drive.core.model.AppError.PermissionDenied] or
+ * [com.innova.drive.core.model.AppError.LocationUnavailable].
+ */
+interface LocationProvider {
+    /** Current runtime-permission state; refreshed whenever the app returns to foreground or [refreshPermission] is called. */
+    val permission: StateFlow<LocationPermission>
+
+    /** Re-reads permission state (call after the permission dialog closes). */
+    fun refreshPermission()
+
+    /**
+     * A single fix: a cached fix not older than [maxAgeMs] if available, otherwise a fresh one within
+     * [timeoutMs]. When only an older fix exists it is returned as [DataResult.Error.cached].
+     */
+    suspend fun currentLocation(maxAgeMs: Long = 60_000, timeoutMs: Long = 10_000): DataResult<LocationFix>
+
+    /**
+     * Continuous updates, active only while collected (unregistered on cancellation). Balanced power by
+     * default; [highAccuracy] uses GPS (trip recording). Emits one [DataResult.Error] and completes when
+     * permission is missing.
+     */
+    fun locationUpdates(intervalMs: Long = 5_000, highAccuracy: Boolean = false): Flow<DataResult<LocationFix>>
+}
