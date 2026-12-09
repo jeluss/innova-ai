@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": 403,
+    "message": "The playlist identified with the request's <code>playlistId</code> parameter does not support the request or the request is not properly authorized.",
+    "errors": [ { "message": "...", "domain": "youtube.playlistItem", "reason": "playlistItemsNotAccessible", "location": "playlistId", "locationType": "parameter" } ]
+  }
+}

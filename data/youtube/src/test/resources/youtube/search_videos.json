@@ -1,0 +1,58 @@
+{
+  "kind": "youtube#searchListResponse",
+  "etag": "q1Xr6m0-search",
+  "nextPageToken": "CBkQAA",
+  "regionCode": "TR",
+  "pageInfo": { "totalResults": 1000000, "resultsPerPage": 3 },
+  "items": [
+    {
+      "kind": "youtube#searchResult",
+      "etag": "e1",
+      "id": { "kind": "youtube#video", "videoId": "vidAAAAAAA1" },
+      "snippet": {
+        "publishedAt": "2026-11-30T18:00:00Z",
+        "channelId": "UCchannel00000000000001",
+        "title": "Elantra CN7 uzun yol testi",
+        "description": "Açıklama",
+        "thumbnails": {
+          "default": { "url": "https://i.ytimg.com/vi/vidAAAAAAA1/default.jpg", "width": 120, "height": 90 },
+          "medium": { "url": "https://i.ytimg.com/vi/vidAAAAAAA1/mqdefault.jpg", "width": 320, "height": 180 },
+          "high": { "url": "https://i.ytimg.com/vi/vidAAAAAAA1/hqdefault.jpg", "width": 480, "height": 360 }
+        },
+        "channelTitle": "Oto Kanal",
+        "liveBroadcastContent": "none",
+        "publishTime": "2026-11-30T18:00:00Z"
+      }
+    },
+    {
+      "kind": "youtube#searchResult",
+      "etag": "e2",
+      "id": { "kind": "youtube#video", "videoId": "vidLIVE0002" },
+      "snippet": {
+        "publishedAt": "2026-12-09T06:00:00Z",
+        "channelId": "UCchannel00000000000002",
+        "title": "Canlı yayın: trafik durumu",
+        "description": "",
+        "thumbnails": { "default": { "url": "https://i.ytimg.com/vi/vidLIVE0002/default_live.jpg", "width": 120, "height": 90 } },
+        "channelTitle": "Haber Kanalı",
+        "liveBroadcastContent": "live",
+        "publishTime": "2026-12-09T06:00:00Z"
+      }
+    },
+    {
+      "kind": "youtube#searchResult",
+      "etag": "e3",
+      "id": { "kind": "youtube#video", "videoId": "vidGONE0003" },
+      "snippet": {
+        "publishedAt": "2026-10-01T10:00:00Z",
+        "channelId": "UCchannel00000000000003",
+        "title": "Detayı dönmeyen video",
+        "description": "",
+        "thumbnails": { "high": { "url": "https://i.ytimg.com/vi/vidGONE0003/hqdefault.jpg" } },
+        "channelTitle": "Başka Kanal",
+        "liveBroadcastContent": "none",
+        "publishTime": "2026-10-01T10:00:00Z"
+      }
+    }
+  ]
+}

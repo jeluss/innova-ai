@@ -1,0 +1,39 @@
+{
+  "kind": "youtube#playlistItemListResponse",
+  "etag": "pl-etag",
+  "nextPageToken": "EAAaBlBUOkNBVQ",
+  "pageInfo": { "totalResults": 120, "resultsPerPage": 3 },
+  "items": [
+    {
+      "kind": "youtube#playlistItem",
+      "id": "pli1",
+      "snippet": {
+        "publishedAt": "2026-11-30T18:05:00Z",
+        "channelId": "UCchannel00000000000001",
+        "title": "Elantra CN7 uzun yol testi",
+        "thumbnails": { "medium": { "url": "https://i.ytimg.com/vi/vidAAAAAAA1/mqdefault.jpg" } },
+        "channelTitle": "Oto Kanal",
+        "playlistId": "UUchannel00000000000001",
+        "position": 0,
+        "resourceId": { "kind": "youtube#video", "videoId": "vidAAAAAAA1" },
+        "videoOwnerChannelTitle": "Oto Kanal",
+        "videoOwnerChannelId": "UCchannel00000000000001"
+      },
+      "contentDetails": { "videoId": "vidAAAAAAA1", "videoPublishedAt": "2026-11-30T18:00:00Z" }
+    },
+    {
+      "kind": "youtube#playlistItem",
+      "id": "pli2",
+      "snippet": {
+        "publishedAt": "2026-11-20T10:00:00Z",
+        "title": "Private video",
+        "description": "This video is private.",
+        "thumbnails": {},
+        "playlistId": "UUchannel00000000000001",
+        "position": 1,
+        "resourceId": { "kind": "youtube#video", "videoId": "vidPRIV0002" }
+      },
+      "contentDetails": { "videoId": "vidPRIV0002" }
+    }
+  ]
+}

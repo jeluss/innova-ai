@@ -1,0 +1,13 @@
+{
+  "kind": "youtube#channelListResponse",
+  "etag": "ch-etag",
+  "pageInfo": { "totalResults": 1, "resultsPerPage": 5 },
+  "items": [
+    {
+      "kind": "youtube#channel",
+      "etag": "ch1",
+      "id": "UCchannel00000000000001",
+      "contentDetails": { "relatedPlaylists": { "likes": "", "uploads": "UUchannel00000000000001" } }
+    }
+  ]
+}

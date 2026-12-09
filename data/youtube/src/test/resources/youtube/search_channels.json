@@ -1,0 +1,32 @@
+{
+  "kind": "youtube#searchListResponse",
+  "etag": "c-etag",
+  "regionCode": "TR",
+  "pageInfo": { "totalResults": 2, "resultsPerPage": 2 },
+  "items": [
+    {
+      "kind": "youtube#searchResult",
+      "id": { "kind": "youtube#channel", "channelId": "UCchannel00000000000001" },
+      "snippet": {
+        "publishedAt": "2012-01-01T00:00:00Z",
+        "channelId": "UCchannel00000000000001",
+        "title": "Oto Kanal",
+        "description": "Otomobil incelemeleri",
+        "thumbnails": { "default": { "url": "https://yt3.ggpht.com/oto=s88" }, "medium": { "url": "https://yt3.ggpht.com/oto=s240" } },
+        "channelTitle": "Oto Kanal",
+        "liveBroadcastContent": "none"
+      }
+    },
+    {
+      "kind": "youtube#searchResult",
+      "id": { "kind": "youtube#channel", "channelId": "UCchannel00000000000002" },
+      "snippet": {
+        "channelId": "UCchannel00000000000002",
+        "title": "Haber Kanalı",
+        "thumbnails": { "default": { "url": "https://yt3.ggpht.com/haber=s88" } },
+        "channelTitle": "Haber Kanalı",
+        "liveBroadcastContent": "upcoming"
+      }
+    }
+  ]
+}

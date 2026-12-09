@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE tv SYSTEM "xmltv.dtd">
+<tv generator-info-name="fixture">
+  <channel id="TRT1.tr">
+    <display-name lang="tr">TRT 1</display-name>
+    <icon src="https://logo.example.org/trt1.png"/>
+  </channel>
+  <channel id="xmltv.haber">
+    <display-name>Haber, Kanal</display-name>
+    <display-name>HABER</display-name>
+  </channel>
+  <channel id="muzik.xmltv">
+    <display-name>MÜZİK KANALI HD</display-name>
+  </channel>
+  <channel id="unrelated.channel">
+    <display-name>Unrelated</display-name>
+  </channel>
+  <programme start="20261209100000 +0300" stop="20261209120000 +0300" channel="TRT1.tr">
+    <title lang="en">Morning (EN)</title>
+    <title lang="tr">Sabah Haberleri</title>
+    <desc lang="tr">Günün haberleri &amp; hava durumu</desc>
+    <category>News</category>
+  </programme>
+  <programme start="20261209120000 +0300" stop="20261209133000 +0300" channel="TRT1.tr">
+    <title>Öğle Programı</title>
+  </programme>
+  <programme start="20261209103000 +0000" stop="20261209113000 +0000" channel="TRT1.tr">
+    <title>Akşam Dizisi</title>
+  </programme>
+  <programme start="20261209090000" stop="20261209100000" channel="xmltv.haber">
+    <title>Ana Haber (UTC)</title>
+  </programme>
+  <programme start="20261209090000 -0500" channel="muzik.xmltv">
+    <title>Open Ended 1</title>
+  </programme>
+  <programme start="20261209110000 -0500" channel="muzik.xmltv">
+    <title>Open Ended 2 (dropped)</title>
+  </programme>
+  <programme start="20261209100000 +0000" stop="20261209110000 +0000" channel="unrelated.channel">
+    <title>Unrelated show</title>
+  </programme>
+  <programme start="garbage" stop="20261209110000 +0000" channel="TRT1.tr">
+    <title>Invalid start</title>
+  </programme>
+  <programme start="20261209110000 +0000" stop="20261209100000 +0000" channel="TRT1.tr">
+    <title>Stop before start</title>
+  </programme>
+  <programme start="20261201000000 +0000" stop="20261201010000 +0000" channel="TRT1.tr">
+    <title>Old programme</title>
+  </programme>
+</tv>
