@@ -17,6 +17,8 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     testImplementation(libs.room.testing)
+    implementation(project(":core:location"))
+    implementation(project(":data:fuel"))
 }
 
 room { schemaDirectory("$projectDir/schemas") }

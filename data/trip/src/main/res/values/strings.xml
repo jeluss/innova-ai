@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trip_distance">Mesafe</string>
+    <string name="trip_moving_time">Hareket süresi</string>
+    <string name="trip_total_time">Toplam süre</string>
+    <string name="trip_average_speed">Ortalama hız</string>
+    <string name="trip_max_speed">En yüksek hız</string>
+    <string name="trip_altitude">Rakım</string>
+    <string name="trip_heading">Yön</string>
+    <string name="trip_fuel_cost">Tahmini yakıt maliyeti</string>
+    <string name="trip_fuel_cost_unknown">Yakıt fiyatı bilinmiyor</string>
+    <string name="trip_fuel_cost_note">Ayarlardaki tüketim ve son bilinen yakıt fiyatıyla hesaplanır.</string>
+    <string name="trip_gps_note">Tüm değerler telefonun GPS\'inden hesaplanır.</string>
+    <string name="trip_recording_disabled">Sürüş kaydı ayarlardan kapatılmış.</string>
+    <string name="trip_parked_saved">Park yeri kaydedildi</string>
+    <string name="trip_history_deleted">Sürüş geçmişi silindi</string>
+    <string name="trip_history_local_only">Sürüş geçmişi yalnızca bu cihazda saklanır.</string>
+</resources>

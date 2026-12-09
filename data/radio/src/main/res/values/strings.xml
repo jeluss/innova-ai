@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="radio_category_POPULAR_TR">Türkiye\'de popüler</string>
+    <string name="radio_category_POP">Pop</string>
+    <string name="radio_category_ROCK">Rock</string>
+    <string name="radio_category_NEWS">Haber</string>
+    <string name="radio_category_TURKISH">Türkçe</string>
+    <string name="radio_category_FOREIGN">Yabancı</string>
+    <string name="radio_category_CLASSICAL">Klasik</string>
+    <string name="radio_category_JAZZ">Caz</string>
+    <string name="radio_favorites">Favoriler</string>
+    <string name="radio_recents">Son dinlenenler</string>
+    <string name="radio_search_hint">İstasyon ara</string>
+    <string name="radio_no_results">İstasyon bulunamadı</string>
+    <string name="radio_attribution">İstasyon listesi: Radio Browser (radio-browser.info)</string>
+</resources>

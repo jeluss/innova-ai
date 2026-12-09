@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fuel_no_price">Fiyat bilgisi yok</string>
+    <string name="fuel_price_kind_STATION">İstasyon fiyatı</string>
+    <string name="fuel_price_kind_BRAND_DISTRICT">Marka il/ilçe fiyatı</string>
+    <string name="fuel_price_kind_REGIONAL_AVERAGE">İl fiyatı (EPDK)</string>
+    <string name="fuel_price_kind_note">Marka ve il fiyatları istasyondaki pompa fiyatından farklı olabilir.</string>
+    <string name="fuel_price_updated">Güncelleme: %1$s</string>
+    <string name="fuel_price_source">Kaynak: %1$s</string>
+    <string name="fuel_type_GASOLINE">Benzin</string>
+    <string name="fuel_type_DIESEL">Motorin</string>
+    <string name="fuel_type_LPG">LPG</string>
+    <string name="fuel_sort_NEAREST">En yakın</string>
+    <string name="fuel_sort_CHEAPEST">En ucuz</string>
+    <string name="fuel_sort_PREFERRED_BRAND">Tercih ettiğim marka</string>
+    <string name="fuel_sort_BALANCED">Fiyat/mesafe dengesi</string>
+    <string name="fuel_attribution">İstasyonlar © OpenStreetMap katkıcıları</string>
+</resources>

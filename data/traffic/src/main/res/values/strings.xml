@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="traffic_congestion_FREE">Akıcı</string>
+    <string name="traffic_congestion_LIGHT">Hafif yoğun</string>
+    <string name="traffic_congestion_MODERATE">Yoğun</string>
+    <string name="traffic_congestion_HEAVY">Çok yoğun</string>
+    <string name="traffic_congestion_STANDSTILL">Duran trafik</string>
+    <string name="traffic_congestion_UNKNOWN">Bilinmiyor</string>
+    <string name="traffic_incident_ACCIDENT">Kaza</string>
+    <string name="traffic_incident_ROADWORKS">Yol çalışması</string>
+    <string name="traffic_incident_ROAD_CLOSED">Yol kapalı</string>
+    <string name="traffic_incident_LANE_CLOSED">Şerit kapalı</string>
+    <string name="traffic_incident_JAM">Trafik sıkışıklığı</string>
+    <string name="traffic_incident_WEATHER">Hava koşulları</string>
+    <string name="traffic_incident_OTHER">Diğer olay</string>
+    <string name="traffic_speed">%1$d km/s (serbest akış %2$d km/s)</string>
+    <string name="traffic_delay_minutes">+%1$d dk gecikme</string>
+    <string name="traffic_missing_key">Trafik bilgisi için Ayarlar &gt; API anahtarları bölümünden TomTom anahtarı girin.</string>
+    <string name="traffic_invalid_key">TomTom anahtarı geçersiz. Ayarlar &gt; API anahtarları bölümünden kontrol edin.</string>
+    <string name="traffic_no_segment">Yakında trafik ölçümü olan yol bulunamadı.</string>
+    <string name="traffic_attribution">Trafik verisi © TomTom</string>
+</resources>

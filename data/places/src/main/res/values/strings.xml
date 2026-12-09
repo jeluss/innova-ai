@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="places_category_FUEL">Akaryakıt</string>
+    <string name="places_category_RESTAURANT">Restoran</string>
+    <string name="places_category_CAFE">Kafe</string>
+    <string name="places_category_REST_AREA">Dinlenme tesisi</string>
+    <string name="places_category_PARKING">Otopark</string>
+    <string name="places_category_SUPERMARKET">Market</string>
+    <string name="places_category_PHARMACY">Eczane</string>
+    <string name="places_category_HOSPITAL">Hastane</string>
+    <string name="places_category_TIRE_SHOP">Lastikçi</string>
+    <string name="places_category_CAR_REPAIR">Oto tamir</string>
+    <string name="places_category_EV_CHARGING">Şarj istasyonu</string>
+
+    <string name="places_open_now">Şu an açık</string>
+    <string name="places_closed_now">Şu an kapalı</string>
+    <string name="places_hours_unknown">Çalışma saati bilinmiyor</string>
+    <string name="places_attribution">Harita verisi © OpenStreetMap katkıcıları</string>
+</resources>

@@ -1,0 +1,300 @@
+{
+ "version": 0.6,
+ "generator": "Overpass API 0.7.62.4 2390de5a",
+ "osm3s": {
+  "timestamp_osm_base": "2026-12-08T21:39:37Z",
+  "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+ },
+ "elements": [
+  {
+   "type": "node",
+   "id": 772439779,
+   "lat": 41.0050371,
+   "lon": 29.0307907,
+   "tags": {
+    "addr:city": "İstanbul",
+    "addr:country": "TR",
+    "amenity": "fuel",
+    "brand": "Shell",
+    "brand:wikidata": "Q110716465",
+    "brand:wikipedia": "en:Royal Dutch Shell",
+    "name": "Shell",
+    "operator": "Shell Türkiye",
+    "website": "https://www.shell.com.tr/"
+   }
+  },
+  {
+   "type": "node",
+   "id": 4699018244,
+   "lat": 41.00829,
+   "lon": 29.02304,
+   "tags": {
+    "addr:city": "İstanbul",
+    "addr:country": "TR",
+    "addr:district": "Üsküdar",
+    "addr:housenumber": "10",
+    "addr:neighbourhood": "Selimiye Mahallesi",
+    "addr:postcode": "34668",
+    "addr:street": "Tıbbiye Caddesi Atölyeler Sokak",
+    "amenity": "fuel",
+    "brand": "Petrol Ofisi",
+    "brand:wikidata": "Q1278087",
+    "brand:wikipedia": "en:Petrol Ofisi",
+    "compressed_air": "yes",
+    "contact:phone": "+90 2163107452",
+    "fuel:diesel": "yes",
+    "fuel:euro_diesel": "yes",
+    "fuel:lpg": "yes",
+    "name": "Petrol Ofisi",
+    "operator": "Opet Petrolcülük A.Ş.",
+    "source": "Yellow Pages Türkiye",
+    "website": "https://www.opet.com.tr/"
+   }
+  },
+  {
+   "type": "node",
+   "id": 4699023930,
+   "lat": 41.009864,
+   "lon": 29.012243,
+   "tags": {
+    "addr:city": "İstanbul",
+    "addr:country": "TR",
+    "addr:district": "Üsküdar",
+    "addr:housenumber": "121/2",
+    "addr:neighbourhood": "Selimiye Mahallesi",
+    "addr:postcode": "34668",
+    "addr:street": "Harem Sahil Yolu",
+    "amenity": "fuel",
+    "brand": "Opet",
+    "brand:wikidata": "Q7072824",
+    "brand:wikipedia": "en:Opet",
+    "contact:fax": "+90 2164950721",
+    "contact:phone": "+90 5531090575",
+    "fuel:diesel": "yes",
+    "fuel:lpg": "yes",
+    "name": "Opet",
+    "operator": "Opet Petrolcülük A.Ş.",
+    "source": "Yellow Pages Türkiye",
+    "website": "https://www.opet.com.tr/"
+   }
+  },
+  {
+   "type": "node",
+   "id": 5107277905,
+   "lat": 41.0165067,
+   "lon": 29.0302075,
+   "tags": {
+    "amenity": "fuel",
+    "brand": "Petrol Ofisi",
+    "brand:wikidata": "Q1278087",
+    "compressed_air": "yes",
+    "name": "Petrol Ofisi"
+   }
+  },
+  {
+   "type": "node",
+   "id": 5107315776,
+   "lat": 41.0047684,
+   "lon": 29.0353401,
+   "tags": {
+    "amenity": "fuel",
+    "brand": "Aytemiz",
+    "brand:wikidata": "Q62274352",
+    "name": "Aytemiz"
+   }
+  },
+  {
+   "type": "node",
+   "id": 6512531400,
+   "lat": 40.9894463,
+   "lon": 29.0421754,
+   "tags": {
+    "amenity": "fuel",
+    "brand": "Petrol Ofisi",
+    "brand:wikidata": "Q1278087",
+    "brand:wikipedia": "en:BP",
+    "name": "Petrol Ofisi",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "type": "node",
+   "id": 9283216811,
+   "lat": 41.0029931,
+   "lon": 29.0362236,
+   "tags": {
+    "amenity": "fuel",
+    "brand": "TotalEnergies",
+    "brand:wikidata": "Q154037",
+    "brand:wikipedia": "fr:TotalEnergies",
+    "name": "Total"
+   }
+  },
+  {
+   "type": "node",
+   "id": 9283216812,
+   "lat": 41.0031836,
+   "lon": 29.0341387,
+   "tags": {
+    "amenity": "fuel",
+    "branch": "Acıbadem",
+    "brand": "Shell",
+    "brand:wikidata": "Q110716465",
+    "brand:wikipedia": "en:Royal Dutch Shell",
+    "name": "Shell"
+   }
+  },
+  {
+   "type": "node",
+   "id": 9283216813,
+   "lat": 41.0068267,
+   "lon": 29.0251505,
+   "tags": {
+    "amenity": "fuel",
+    "brand": "Shell",
+    "brand:wikidata": "Q110716465",
+    "brand:wikipedia": "en:Royal Dutch Shell",
+    "compressed_air": "yes",
+    "name": "Shell"
+   }
+  },
+  {
+   "type": "node",
+   "id": 9308547296,
+   "lat": 40.9806612,
+   "lon": 29.0418373,
+   "tags": {
+    "amenity": "fuel",
+    "brand": "Petrol Ofisi",
+    "brand:wikidata": "Q1278087",
+    "fuel:diesel": "yes",
+    "fuel:octane_95": "yes",
+    "name": "Petrol Ofisi",
+    "opening_hours": "24/7"
+   }
+  },
+  {
+   "type": "node",
+   "id": 9308547309,
+   "lat": 40.9839354,
+   "lon": 29.0400899,
+   "tags": {
+    "addr:city": "İstanbul",
+    "addr:country": "TR",
+    "addr:district": "Kadıköy",
+    "addr:housenumber": "37",
+    "addr:neighbourhood": "Zühtüpaşa Mahallesi",
+    "addr:postcode": "34724",
+    "addr:street": "Bağdat Caddesi",
+    "amenity": "fuel",
+    "brand": "Opet",
+    "brand:wikidata": "Q7072824",
+    "brand:wikipedia": "en:Opet",
+    "compressed_air": "yes",
+    "contact:fax": "+90 2163473608",
+    "contact:phone": "+90 2163362665",
+    "fuel:diesel": "yes",
+    "fuel:lpg": "yes",
+    "fuel:octane_90": "yes",
+    "name": "Opet",
+    "operator": "Opet Petrolcülük A.Ş.",
+    "source": "Yellow Pages Türkiye",
+    "website": "https://www.opet.com.tr/"
+   }
+  },
+  {
+   "type": "node",
+   "id": 11578580141,
+   "lat": 40.9841631,
+   "lon": 29.0569144,
+   "tags": {
+    "addr:city": "İstanbul",
+    "addr:country": "TR",
+    "addr:district": "Kadıköy",
+    "addr:housenumber": "140",
+    "addr:neighbourhood": "Feneryolu Mahallesi",
+    "addr:postcode": "34724",
+    "addr:street": "Fahrettin Kerim Gökay Caddesi",
+    "amenity": "fuel",
+    "brand": "Opet",
+    "brand:wikidata": "Q7072824",
+    "brand:wikipedia": "en:Opet",
+    "contact:fax": "+90 2165664468",
+    "contact:phone": "+90 2165664467",
+    "fuel:diesel": "yes",
+    "fuel:lpg": "yes",
+    "name": "Opet",
+    "operator": "Opet Petrolcülük A.Ş.",
+    "source": "Yellow Pages Türkiye",
+    "website": "https://www.opet.com.tr/"
+   }
+  },
+  {
+   "type": "node",
+   "id": 12198501225,
+   "lat": 41.0044928,
+   "lon": 29.030382,
+   "tags": {
+    "amenity": "fuel",
+    "branch": "Haydarpaşa E5",
+    "brand": "Shell",
+    "brand:wikidata": "Q110716465",
+    "name": "Shell"
+   }
+  },
+  {
+   "type": "node",
+   "id": 14144037889,
+   "lat": 40.9757576,
+   "lon": 29.0504819,
+   "tags": {
+    "amenity": "fuel",
+    "brand": "Opet",
+    "brand:wikidata": "Q7072824",
+    "fuel:adblue:canister": "yes",
+    "fuel:diesel": "yes",
+    "fuel:lpg": "yes",
+    "fuel:octane_90": "yes",
+    "name": "Opet",
+    "payment:cash": "yes",
+    "payment:credit_cards": "yes",
+    "payment:nfc_mobile_payments": "yes",
+    "payment:qr_code": "yes",
+    "toilets": "yes"
+   }
+  },
+  {
+   "type": "way",
+   "id": 499316078,
+   "center": {
+    "lat": 40.9752336,
+    "lon": 29.0522882
+   },
+   "tags": {
+    "amenity": "fuel",
+    "branch": "Bağdat Caddesi",
+    "brand": "Shell",
+    "brand:wikidata": "Q110716465",
+    "brand:wikipedia": "en:Royal Dutch Shell",
+    "building": "roof",
+    "compressed_air": "yes",
+    "layer": "1",
+    "name": "Shell"
+   }
+  },
+  {
+   "type": "way",
+   "id": 1449602366,
+   "center": {
+    "lat": 41.0106348,
+    "lon": 29.0202249
+   },
+   "tags": {
+    "addr:neighbourhood": "Selimiye",
+    "amenity": "fuel",
+    "building": "yes",
+    "name": "Parkoil"
+   }
+  }
+ ]
+}
