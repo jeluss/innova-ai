@@ -26,4 +26,4 @@ include(":data:radio", ":data:fuel", ":data:weather", ":data:traffic", ":data:pl
 include(":data:tv", ":data:youtube", ":data:spotify", ":data:localmedia")
 include(":media")
 include(":car")
-include(":ui:car")
+include(":ui:car", ":ui:phone")

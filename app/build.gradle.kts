@@ -74,6 +74,7 @@ dependencies {
     implementation(project(":media"))
     implementation(project(":car"))
     implementation(project(":ui:car"))
+    implementation(project(":ui:phone"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
