@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Must be visible on every earthquake list and alert. -->
+    <string name="earthquake_disclaimer">Bu bir erken uyarı sistemi değildir. Gösterilen depremler, olduktan sonra AFAD ve Kandilli Rasathanesi tarafından yayımlanan bilgilerdir.</string>
+    <string name="earthquake_disclaimer_short">Erken uyarı değildir · deprem sonrası bilgi</string>
+    <string name="earthquake_title">Son depremler</string>
+    <string name="earthquake_alert_title">Yakınınızda deprem bildirildi</string>
+    <!-- %1$s magnitude, %2$s place, %3$s distance km, %4$s minutes ago -->
+    <string name="earthquake_alert_body">M%1$s · %2$s · %3$s km uzakta · %4$s dk önce (erken uyarı değildir)</string>
+    <string name="earthquake_magnitude">Büyüklük</string>
+    <string name="earthquake_depth">Derinlik</string>
+    <string name="earthquake_distance">Uzaklık</string>
+    <string name="earthquake_time">Zaman</string>
+    <string name="earthquake_preliminary">İlksel çözüm (değişebilir)</string>
+    <string name="earthquake_source_afad">Kaynak: T.C. İçişleri Bakanlığı AFAD Deprem Dairesi Başkanlığı</string>
+    <string name="earthquake_source_kandilli">Kaynak: Boğaziçi Üniversitesi Kandilli Rasathanesi ve Deprem Araştırma Enstitüsü Bölgesel Deprem-Tsunami İzleme ve Değerlendirme Merkezi</string>
+    <string name="earthquake_source_failed">Bir kaynağa ulaşılamadı; liste eksik olabilir.</string>
+    <string name="earthquake_threshold_magnitude">En küçük büyüklük</string>
+    <string name="earthquake_threshold_distance">En fazla uzaklık (km)</string>
+    <string name="earthquake_location_needed">Yakındaki depremleri belirlemek için konum gerekli.</string>
+</resources>

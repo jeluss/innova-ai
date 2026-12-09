@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speedlimit_title">Hız sınırı</string>
+    <!-- Shown under every value: OSM is community data. -->
+    <string name="speedlimit_source_osm">OSM verisi · levhalar her zaman geçerlidir</string>
+    <!-- For SpeedLimitKind.LEGAL_DEFAULT and OSM_TAGGED_LEGAL_DEFAULT. -->
+    <string name="speedlimit_default">varsayılan</string>
+    <string name="speedlimit_default_explained">Yasal varsayılan (otomobil, Karayolları Trafik Yönetmeliği md. 100); levha farklı olabilir.</string>
+    <string name="speedlimit_no_data">Bu yol için hız sınırı verisi yok</string>
+    <string name="speedlimit_no_road">Yol eşleştirilemedi</string>
+    <string name="speedlimit_ambiguous">Yol belirsiz; hız sınırı gösterilmiyor</string>
+    <string name="speedlimit_stale">Önbellekteki harita verisi (güncel olmayabilir)</string>
+    <string name="speedlimit_conditional">Koşullu sınır var</string>
+    <string name="speedcam_title">Hız kontrolü</string>
+    <!-- Shown with every camera entry. -->
+    <string name="speedcam_osm_incomplete">OSM verisi, eksik olabilir</string>
+    <string name="speedcam_kind_camera">Hız kamerası</string>
+    <string name="speedcam_kind_maxspeed">Hız denetimi</string>
+    <string name="speedcam_kind_average">Ortalama hız denetimi</string>
+    <string name="speedlimit_attribution">Harita verisi © OpenStreetMap katkıcıları</string>
+</resources>

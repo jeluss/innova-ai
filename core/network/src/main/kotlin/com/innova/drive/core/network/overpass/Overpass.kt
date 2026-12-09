@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.FormBody
@@ -99,7 +100,13 @@ class OverpassClient(
 ) {
     private val gate = Mutex()
 
-    suspend fun query(ql: String): OverpassResponse = gate.withLock {
+    suspend fun query(ql: String): OverpassResponse = query(ql, OverpassResponse.serializer())
+
+    /**
+     * Same etiquette (single in-flight request, failover, backoff) as [query], but decodes the body with
+     * [deserializer] — for outputs [OverpassElement] does not model, e.g. `out geom` way geometries.
+     */
+    suspend fun <T> query(ql: String, deserializer: DeserializationStrategy<T>): T = gate.withLock {
         var last: Throwable? = null
         for (round in 0 until maxRounds) {
             for (endpoint in config.endpoints) {
@@ -109,7 +116,7 @@ class OverpassClient(
                         .post(FormBody.Builder().add("data", ql).build())
                         .header("Accept", "application/json")
                         .build()
-                    return@withLock okHttp.fetchJson(request, json, OverpassResponse.serializer())
+                    return@withLock okHttp.fetchJson(request, json, deserializer)
                 } catch (c: CancellationException) {
                     throw c
                 } catch (t: Throwable) {

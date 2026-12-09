@@ -1,0 +1,71 @@
+{
+ "version": 0.6,
+ "generator": "Overpass API 0.7.62.4 2390de5a",
+ "osm3s": {
+  "timestamp_osm_base": "2026-12-08T21:40:36Z",
+  "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+ },
+ "elements": [
+  {
+   "type": "node",
+   "id": 4109107189,
+   "lat": 39.9695077,
+   "lon": 32.8269226,
+   "tags": {
+    "name": "Önder Oto Lastik",
+    "shop": "tyres"
+   }
+  },
+  {
+   "type": "node",
+   "id": 4219006067,
+   "lat": 39.9259885,
+   "lon": 32.8664818,
+   "tags": {
+    "addr:city": "Çankaya/Ankara",
+    "amenity": "pharmacy",
+    "healthcare": "pharmacy",
+    "name": "Aslıgül Eczanesi"
+   }
+  },
+  {
+   "type": "node",
+   "id": 4219006078,
+   "lat": 39.9253786,
+   "lon": 32.8659721,
+   "tags": {
+    "addr:city": "Çankaya/Ankara",
+    "amenity": "pharmacy",
+    "healthcare": "pharmacy",
+    "name": "Altınay Eczanesi",
+    "phone": "+90 312 435 27 27"
+   }
+  },
+  {
+   "type": "node",
+   "id": 4219006079,
+   "lat": 39.9254727,
+   "lon": 32.8660869,
+   "tags": {
+    "addr:city": "Çankaya/Ankara",
+    "amenity": "pharmacy",
+    "healthcare": "pharmacy",
+    "name": "Aytül Eczanesi",
+    "phone": "+90 312 434 47 85"
+   }
+  },
+  {
+   "type": "node",
+   "id": 4219022869,
+   "lat": 39.9222827,
+   "lon": 32.864323,
+   "tags": {
+    "addr:city": "Çankaya/Ankara",
+    "amenity": "pharmacy",
+    "healthcare": "pharmacy",
+    "name": "İncesu Tarman Eczanesi",
+    "phone": "+90 312 431 65 80"
+   }
+  }
+ ]
+}

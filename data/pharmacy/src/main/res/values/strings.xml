@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pharmacy_title">Nöbetçi eczaneler</string>
+    <string name="pharmacy_on_duty">Nöbetçi</string>
+    <!-- Label for every OSM fallback entry. Never show an OSM pharmacy as on duty. -->
+    <string name="pharmacy_duty_unknown">Eczane (nöbet durumu bilinmiyor)</string>
+    <!-- %1$s = date as given by the source, e.g. 09.12.2026 -->
+    <string name="pharmacy_duty_date">Nöbet tarihi: %1$s</string>
+    <!-- %1$s = date, %2$s = time, both as given by the source -->
+    <string name="pharmacy_duty_date_time">Nöbet başlangıcı: %1$s %2$s</string>
+    <string name="pharmacy_duty_hours_unknown">Nöbet saati kaynakta belirtilmemiş</string>
+    <string name="pharmacy_verify_by_phone">Gitmeden önce eczaneyi arayarak nöbette olduğunu doğrulayın.</string>
+    <!-- %1$s = province -->
+    <string name="pharmacy_unsupported_province">%1$s için doğrulanmış nöbetçi eczane kaynağı yok. Yakındaki eczaneler gösteriliyor; nöbet durumları bilinmiyor.</string>
+    <!-- %1$s = comma separated covered provinces -->
+    <string name="pharmacy_coverage">Nöbetçi eczane verisi olan iller: %1$s</string>
+    <string name="pharmacy_source_izmir">Kaynak: İzmir Büyükşehir Belediyesi Açık Veri Portalı (CC BY 4.0)</string>
+    <string name="pharmacy_source_ankara">Kaynak: Ankara Eczacı Odası</string>
+    <string name="pharmacy_source_osm">Harita verisi © OpenStreetMap katkıcıları</string>
+    <string name="pharmacy_call">Ara</string>
+    <string name="pharmacy_navigate">Yol tarifi</string>
+</resources>
