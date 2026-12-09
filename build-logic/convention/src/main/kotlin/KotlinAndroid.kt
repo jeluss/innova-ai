@@ -3,6 +3,7 @@ import org.gradle.api.JavaVersion
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalog
 import org.gradle.api.artifacts.VersionCatalogsExtension
+import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -43,6 +44,12 @@ internal fun Project.configureKotlinAndroid(ext: CommonExtension<*, *, *, *, *, 
 }
 
 internal fun Project.configureKotlin() {
+    // MockWebServer listens on IPv4 loopback, but on GitHub runners `localhost` also resolves to ::1.
+    // After a read timeout OkHttp then tries ::1, gets "connection refused" and the test sees NoNetwork
+    // instead of Timeout. Tests resolve localhost to IPv4 only.
+    tasks.withType<Test>().configureEach {
+        systemProperty("java.net.preferIPv4Stack", "true")
+    }
     tasks.withType<KotlinCompile>().configureEach {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)

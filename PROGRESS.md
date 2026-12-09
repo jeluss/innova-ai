@@ -18,10 +18,10 @@ Legend: ✅ done & verified by build/tests · 🟡 implemented, not verified on 
 ## Phase 2 — agents wave 2
 - ✅ Multimedia: IPTV/M3U/XMLTV (4 verified TRT streams), YouTube Data API, Spotify App Remote, SAF local media (merged)
 - ✅ Phone app (:ui:phone): 9-step onboarding, home, media sources, trip, settings, API keys; wired into MainActivity
-- ⏳ QA independent review of merged code (fix CRITICAL/HIGH findings)
-- ⚠️ CI: two timeout tests fail only on GitHub Actions (Timeout reported as NoNetwork); APK artifacts still upload
+- ✅ QA independent review: H1 + M1/M2/M4–M7 + L1/L2/L5/L10 fixed (see TEST_REPORT.md); M3 documented
+- ✅ CI-only timeout test failures fixed (IPv6 localhost on GitHub runners)
 
-Local: 448 unit tests, 0 failures; debug + release APK build.
+Local: 453 unit tests, 0 failures; debug + release APK build.
 
 ## Open follow-ups
 - SpotifyController.canPlayOnDemand; subtitles for LocalMediaItem.subtitleUri in :media

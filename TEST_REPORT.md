@@ -33,8 +33,8 @@ Son güncelleme: 2026-12-09 · Dal: `ccr-8edd0bca-hu7qgn`
 ## Derleme
 - `:app:assembleDebug` ✅ · `:app:assembleRelease` (R8 küçültme) ✅ — yerel.
 - GitHub Actions: her push'ta debug + release APK artifact'ı ve birim testleri.
-- Bilinen sorun: `OverpassClientTest.timeoutIsReported` ve `WeatherRepositoryImplTest.timeoutIsTyped` yalnızca
-  GitHub Actions'ta `Timeout` yerine `NoNetwork` üretiyor (yerelde geçiyor). Teşhis ediliyor; APK'yı etkilemez.
+- Çözüldü: iki zaman aşımı testi yalnızca GitHub Actions'ta başarısızdı. Sebep: orada `localhost` IPv6'ya da
+  çözülüyor, test sunucusu yalnızca IPv4'te. Testler artık `java.net.preferIPv4Stack=true` ile çalışıyor.
 
 ## Uç nokta doğrulamaları
 Bkz. `docs/API_RESEARCH.md` (2026-12-08 tarihli gerçek istekler). TomTom yalnızca erişilebilirlik (401) — gerçek anahtarla test edilmedi.
