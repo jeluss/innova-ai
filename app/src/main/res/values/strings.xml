@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">INNOVA Drive</string>
+    <string name="quake_channel_name">Deprem bildirimleri</string>
+    <string name="quake_notification_title">Deprem M%1$s · %2$s</string>
+    <string name="quake_notification_distance">size ~%1$d km</string>
+    <string name="quake_notification_disclaimer">Erken uyarı değildir; deprem olduktan sonra AFAD/Kandilli tarafından yayımlanan bilgidir.</string>
+    <string name="quake_notification_source">AFAD · Kandilli Rasathanesi</string>
 </resources>

@@ -5,7 +5,11 @@ import com.innova.drive.car.CarComponentSwitcher
 import com.innova.drive.car.CarConnectionMonitor
 import com.innova.drive.core.common.ApplicationScope
 import com.innova.drive.core.model.SettingsRepository
+import com.innova.drive.quake.EarthquakeAlertWorker
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 
@@ -23,5 +27,11 @@ class InnovaApplication : Application() {
         carConnectionMonitor.start()
         // Enables exactly one of the POI / surface car-app services according to the phone setting.
         carComponentSwitcher.bind(appScope, settingsRepository)
+        // Post-event earthquake notifications follow the user's setting (on by default).
+        appScope.launch {
+            settingsRepository.settings.map { it.earthquakeAlertsEnabled }.distinctUntilChanged().collect {
+                EarthquakeAlertWorker.schedule(this@InnovaApplication, it)
+            }
+        }
     }
 }

@@ -63,6 +63,10 @@ class SettingsRepositoryImpl @Inject constructor(
         val ADVANCED_CAR_SCREEN = booleanPreferencesKey("advanced_car_screen_enabled")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_completed")
         val DEMO_MODE = booleanPreferencesKey("demo_mode")
+        val QUAKE_ALERTS = booleanPreferencesKey("earthquake_alerts_enabled")
+        val QUAKE_MIN_MAG = doublePreferencesKey("earthquake_min_magnitude")
+        val QUAKE_MAX_KM = doublePreferencesKey("earthquake_max_distance_km")
+        val SPEED_LIMIT = booleanPreferencesKey("speed_limit_enabled")
     }
 
     internal companion object {
@@ -70,6 +74,8 @@ class SettingsRepositoryImpl @Inject constructor(
         val TANK_RANGE = 5.0..200.0
         val CONSUMPTION_RANGE = 1.0..40.0
         val BREAK_RANGE = 15..600
+        val QUAKE_MAG_RANGE = 2.0..9.0
+        val QUAKE_KM_RANGE = 10.0..1500.0
 
         private inline fun <reified E : Enum<E>> parseEnum(raw: String?, default: E): E =
             raw?.let { r -> enumValues<E>().firstOrNull { it.name == r } } ?: default
@@ -96,6 +102,12 @@ class SettingsRepositoryImpl @Inject constructor(
             advancedCarScreenEnabled = p[Keys.ADVANCED_CAR_SCREEN] ?: DEFAULTS.advancedCarScreenEnabled,
             onboardingCompleted = p[Keys.ONBOARDING_DONE] ?: DEFAULTS.onboardingCompleted,
             demoMode = p[Keys.DEMO_MODE] ?: DEFAULTS.demoMode,
+            earthquakeAlertsEnabled = p[Keys.QUAKE_ALERTS] ?: DEFAULTS.earthquakeAlertsEnabled,
+            earthquakeMinMagnitude = p[Keys.QUAKE_MIN_MAG]?.takeIf { it.isFinite() && it in QUAKE_MAG_RANGE }
+                ?: DEFAULTS.earthquakeMinMagnitude,
+            earthquakeMaxDistanceKm = p[Keys.QUAKE_MAX_KM]?.takeIf { it.isFinite() && it in QUAKE_KM_RANGE }
+                ?: DEFAULTS.earthquakeMaxDistanceKm,
+            speedLimitEnabled = p[Keys.SPEED_LIMIT] ?: DEFAULTS.speedLimitEnabled,
         )
 
         /** Rejects values outside sane ranges instead of persisting them. */
@@ -105,6 +117,10 @@ class SettingsRepositoryImpl @Inject constructor(
             consumptionLPer100Km = s.consumptionLPer100Km.takeIf { it.isFinite() && it in CONSUMPTION_RANGE }
                 ?: DEFAULTS.consumptionLPer100Km,
             breakReminderMinutes = s.breakReminderMinutes.takeIf { it == 0 || it in BREAK_RANGE } ?: DEFAULTS.breakReminderMinutes,
+            earthquakeMinMagnitude = s.earthquakeMinMagnitude.takeIf { it.isFinite() && it in QUAKE_MAG_RANGE }
+                ?: DEFAULTS.earthquakeMinMagnitude,
+            earthquakeMaxDistanceKm = s.earthquakeMaxDistanceKm.takeIf { it.isFinite() && it in QUAKE_KM_RANGE }
+                ?: DEFAULTS.earthquakeMaxDistanceKm,
             preferredBrands = s.preferredBrands.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet(),
         )
 
@@ -129,6 +145,10 @@ class SettingsRepositoryImpl @Inject constructor(
             p[Keys.ADVANCED_CAR_SCREEN] = s.advancedCarScreenEnabled
             p[Keys.ONBOARDING_DONE] = s.onboardingCompleted
             p[Keys.DEMO_MODE] = s.demoMode
+            p[Keys.QUAKE_ALERTS] = s.earthquakeAlertsEnabled
+            p[Keys.QUAKE_MIN_MAG] = s.earthquakeMinMagnitude
+            p[Keys.QUAKE_MAX_KM] = s.earthquakeMaxDistanceKm
+            p[Keys.SPEED_LIMIT] = s.speedLimitEnabled
         }
     }
 }

@@ -29,6 +29,12 @@ data class AppSettings(
     val advancedCarScreenEnabled: Boolean = false,
     val onboardingCompleted: Boolean = false,
     val demoMode: Boolean = false,
+    /** Post-event earthquake notifications (AFAD/Kandilli). Not an early-warning system. */
+    val earthquakeAlertsEnabled: Boolean = true,
+    val earthquakeMinMagnitude: Double = EarthquakeAlertThreshold.DEFAULT_MIN_MAGNITUDE,
+    val earthquakeMaxDistanceKm: Double = EarthquakeAlertThreshold.DEFAULT_MAX_DISTANCE_KM,
+    /** OSM speed-limit display on car/phone screens. Speed cameras are never shown (KTY md. 101). */
+    val speedLimitEnabled: Boolean = true,
 )
 
 /** Keys for secrets kept encrypted with Android Keystore. Never logged. */
