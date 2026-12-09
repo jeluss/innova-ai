@@ -5,7 +5,10 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.innova.drive.core.common.TimeSource
 import com.innova.drive.core.model.AppError
+import com.innova.drive.core.model.BuiltInPlaylists
 import com.innova.drive.core.model.ChannelGroup
+import com.innova.drive.data.tv.community.TvSourceSettings
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.innova.drive.core.model.DataResult
 import com.innova.drive.data.tv.db.TvDatabase
 import com.innova.drive.data.tv.source.DefaultSourceFetcher
@@ -57,7 +60,97 @@ class TvRepositoryImplTest {
         server = MockWebServer().apply { start() }
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, TvDatabase::class.java).allowMainThreadQueries().build()
-        repo = TvRepositoryImpl(db, fetcher, Dispatchers.IO, TimeSource { now })
+        repo = TvRepositoryImpl(db, fetcher, Dispatchers.IO, TimeSource { now }, sourceSettings)
+        repo.communitySourceUrl = server.url("/iptv/countries/tr.m3u").toString()
+    }
+
+    private val sourceSettings = object : TvSourceSettings {
+        override val communityEnabled = MutableStateFlow(true)
+        override fun setCommunityEnabled(enabled: Boolean) { communityEnabled.value = enabled }
+        override fun communityName() = "Türkiye ücretsiz kanallar"
+    }
+
+    private fun enqueueCommunitySnapshot() {
+        server.enqueue(MockResponse().setBody(Buffer().write(resource("m3u/iptv_org_tr_20261209.m3u"))))
+    }
+
+    @Test
+    fun `community list is added by default filtered and labelled`() = runTest {
+        enqueueCommunitySnapshot()
+        assertNull(repo.ensureDefaultSources())
+        val playlist = repo.playlists.first().single()
+        assertEquals(BuiltInPlaylists.TR_FREE_URI, playlist.sourceUri)
+        assertEquals("Türkiye ücretsiz kanallar", playlist.name)
+        val channels = repo.channels().first()
+        assertEquals(playlist.channelCount, channels.size)
+        assertTrue(channels.size in 40..120)
+        val names = channels.map { it.name }
+        assertEquals("TRT 1", names.first())
+        assertFalse(names.any { it.contains("beIN", true) || it.contains("Disney", true) || it.contains("Eurosport", true) })
+        val trt2 = channels.single { it.name == "TRT 2" }
+        assertEquals("Ulusal · Bölge kısıtlı", trt2.groupTitle)
+        assertEquals(ChannelGroup.GENERAL, trt2.group)
+        assertEquals(ChannelGroup.NEWS, channels.single { it.name == "Bloomberg HT" }.group)
+        assertEquals(ChannelGroup.KIDS, channels.single { it.name == "TRT Çocuk" }.group)
+        assertTrue(channels.all { it.httpHeaders.isEmpty() })
+        assertEquals("/iptv/countries/tr.m3u", server.takeRequest().path)
+    }
+
+    @Test
+    fun `community list is refreshed at most daily and works offline from cache`() = runTest {
+        enqueueCommunitySnapshot()
+        assertNull(repo.ensureDefaultSources())
+        val count = repo.channels().first().size
+        // same day: no request at all
+        now += 23L * 60 * 60 * 1000
+        assertNull(repo.ensureDefaultSources())
+        assertEquals(1, server.requestCount)
+        // next day, offline (server error): cached channels stay, the error is reported
+        now += 2L * 60 * 60 * 1000
+        server.enqueue(MockResponse().setResponseCode(503))
+        assertEquals(AppError.Http(503), repo.ensureDefaultSources())
+        assertEquals(count, repo.channels().first().size)
+        // failed downloads are not retried immediately
+        assertEquals(AppError.Http(503), repo.ensureDefaultSources())
+        assertEquals(2, server.requestCount)
+        // after the retry gap it downloads again
+        now += TvRepositoryImpl.DEFAULT_RETRY_MS
+        enqueueCommunitySnapshot()
+        assertNull(repo.ensureDefaultSources())
+        assertEquals(3, server.requestCount)
+        assertEquals(count, repo.channels().first().size)
+    }
+
+    @Test
+    fun `first download offline leaves no empty playlist and reports the error`() = runTest {
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+        val error = repo.ensureDefaultSources()
+        assertNotNull(error)
+        assertTrue(repo.playlists.first().isEmpty())
+    }
+
+    @Test
+    fun `hiding the community list removes it and keeps it hidden`() = runTest {
+        enqueueCommunitySnapshot()
+        repo.ensureDefaultSources()
+        val id = repo.playlists.first().single().id
+        val ch = repo.channels().first().first()
+        repo.setFavorite(ch.id, true)
+
+        repo.deletePlaylist(id)
+        assertFalse(repo.defaultSourceEnabled.first())
+        assertTrue(repo.playlists.first().isEmpty())
+        assertTrue(repo.favorites.first().isEmpty())
+        now += 3L * 24 * 60 * 60 * 1000
+        assertNull(repo.ensureDefaultSources())
+        assertEquals(1, server.requestCount)
+
+        enqueueCommunitySnapshot()
+        assertNull(repo.setDefaultSourceEnabled(true))
+        assertTrue(repo.defaultSourceEnabled.first())
+        assertEquals(1, repo.playlists.first().size)
+        assertNull(repo.setDefaultSourceEnabled(false))
+        assertTrue(repo.playlists.first().isEmpty())
     }
 
     @After

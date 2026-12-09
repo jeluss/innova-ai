@@ -1,5 +1,6 @@
 package com.innova.drive.data.tv
 
+import com.innova.drive.core.model.BuiltInPlaylists
 import com.innova.drive.core.model.ChannelGroup
 
 /**
@@ -13,10 +14,17 @@ import com.innova.drive.core.model.ChannelGroup
  *    (TRT 1 uses server-side ad insertion, so ads remain part of the stream),
  *  - was verified with curl on [VERIFIED_ON] (master playlist + variant playlist + first media segment).
  * Details, sources and rejected candidates: `docs/API_RESEARCH-tv.md`.
+ *
+ * The second built-in, [TR_FREE_URI] "Türkiye ücretsiz kanallar", is different: it is downloaded at runtime from the
+ * public iptv-org list and filtered to free-to-air broadcasters (`community.TurkishFreeChannels`). It is shown by
+ * default and the user can hide it.
  */
 object BuiltInSources {
     /** Pseudo-URI understood by `TvRepositoryImpl.importPlaylist`/`refreshPlaylist`. */
-    const val OFFICIAL_URI = "innova-builtin://resmi-yayinlar"
+    const val OFFICIAL_URI = BuiltInPlaylists.OFFICIAL_URI
+
+    /** Community free-to-air list (iptv-org, allowlist-filtered). */
+    const val TR_FREE_URI = BuiltInPlaylists.TR_FREE_URI
 
     /** String resource with the Turkish playlist name "Resmî yayınlar". */
     val OFFICIAL_NAME_RES: Int = R.string.tv_builtin_official_name
@@ -63,7 +71,7 @@ object BuiltInSources {
         ),
     )
 
-    fun isBuiltIn(uri: String): Boolean = uri.startsWith("innova-builtin://")
+    fun isBuiltIn(uri: String): Boolean = BuiltInPlaylists.isBuiltIn(uri)
 
     /** Renders a built-in list as M3U so it goes through the same parser/import path as user playlists. */
     fun m3uFor(uri: String): String? = when (uri) {

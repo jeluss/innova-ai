@@ -92,6 +92,9 @@ interface TvDao {
     @Query("SELECT * FROM playlists WHERE id = :id")
     suspend fun playlist(id: Long): PlaylistEntity?
 
+    @Query("SELECT * FROM playlists WHERE sourceUri = :uri ORDER BY id")
+    suspend fun playlistsByUri(uri: String): List<PlaylistEntity>
+
     @Insert
     suspend fun insertPlaylist(p: PlaylistEntity): Long
 

@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import com.innova.drive.core.model.TvRepository
 import com.innova.drive.data.tv.TvRepositoryImpl
+import com.innova.drive.data.tv.community.SharedPrefsTvSourceSettings
+import com.innova.drive.data.tv.community.TvSourceSettings
 import com.innova.drive.data.tv.db.TvDatabase
 import com.innova.drive.data.tv.source.DefaultSourceFetcher
 import com.innova.drive.data.tv.source.SourceFetcher
@@ -23,6 +25,9 @@ abstract class TvModule {
 
     @Binds
     abstract fun bindSourceFetcher(impl: DefaultSourceFetcher): SourceFetcher
+
+    @Binds
+    abstract fun bindTvSourceSettings(impl: SharedPrefsTvSourceSettings): TvSourceSettings
 }
 
 @Module
