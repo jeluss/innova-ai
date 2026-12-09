@@ -357,6 +357,8 @@ class MediaLibraryTree(
         return MediaItem.Builder()
             .setMediaId(MediaId.Station(s.id).raw)
             .setUri(s.streamUrl)
+            // HLS streams whose URL lacks .m3u8 need an explicit MIME type for ExoPlayer.
+            .apply { s.mimeTypeHint?.let(::setMimeType) }
             .setMediaMetadata(metadata)
             .build()
     }
