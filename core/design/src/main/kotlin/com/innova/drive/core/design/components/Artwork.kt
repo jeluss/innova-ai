@@ -1,0 +1,133 @@
+package com.innova.drive.core.design.components
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import androidx.palette.graphics.Palette
+import coil3.SingletonImageLoader
+import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.request.crossfade
+import coil3.toBitmap
+import com.innova.drive.core.design.theme.InnovaTheme
+import kotlin.math.max
+import kotlin.math.min
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Artwork image (Coil). Shows a calm `surfaceElevated` tile with [fallbackIcon] while loading,
+ * on error and when [model] is null (e.g. low-data mode). Crossfade is disabled when the theme's
+ * motion is reduced.
+ */
+@Composable
+fun Artwork(
+    model: Any?,
+    contentDescription: String?,
+    fallbackIcon: ImageVector,
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = InnovaTheme.shapes.medium,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
+    val shape = RoundedCornerShape(cornerRadius)
+    val context = LocalContext.current
+    val motion = InnovaTheme.motion
+    var loaded by remember(model) { mutableStateOf(false) }
+    Box(
+        modifier
+            .clip(shape)
+            .background(InnovaTheme.colors.surfaceElevated),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!loaded) {
+            Icon(
+                fallbackIcon,
+                contentDescription = if (model == null) contentDescription else null,
+                tint = InnovaTheme.colors.textTertiary,
+                modifier = Modifier.fillMaxSize(0.42f),
+            )
+        }
+        if (model != null) {
+            val request = remember(model, motion.enabled) {
+                ImageRequest.Builder(context).data(model).crossfade(motion.enabled).build()
+            }
+            AsyncImage(
+                model = request,
+                contentDescription = contentDescription,
+                contentScale = contentScale,
+                onState = { loaded = it is AsyncImagePainter.State.Success },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+/**
+ * Extracts an accent colour from artwork with Palette (vibrant → muted → dominant swatch).
+ * Returns null until extracted or when nothing can be loaded.
+ */
+@Composable
+fun rememberAmbientAccent(model: Any?): Color? {
+    val context = LocalContext.current
+    val accent by produceState<Color?>(initialValue = null, model) {
+        value = if (model == null) null else runCatching { extractAccent(context, model) }.getOrNull()
+    }
+    return accent
+}
+
+private suspend fun extractAccent(context: Context, model: Any): Color? {
+    val loader = SingletonImageLoader.get(context)
+    val request = ImageRequest.Builder(context).data(model).allowHardware(false).size(128).build()
+    val result = loader.execute(request) as? SuccessResult ?: return null
+    return withContext(Dispatchers.Default) {
+        val palette = Palette.from(result.image.toBitmap()).generate()
+        val swatch = palette.vibrantSwatch ?: palette.mutedSwatch ?: palette.dominantSwatch
+        swatch?.let { Color(it.rgb) }
+    }
+}
+
+/** Maximum alpha for the ambient album-art wash (DESIGN.md: ≤ 12 %). */
+const val AmbientWashMaxAlpha = 0.12f
+
+/**
+ * Top-left radial wash of [accent] at ≤ 12 % alpha. The only gradient allowed in the design language,
+ * reserved for the Now Playing screen.
+ */
+fun Modifier.ambientWash(accent: Color?, alpha: Float = AmbientWashMaxAlpha): Modifier =
+    if (accent == null) {
+        this
+    } else {
+        this.drawBehind {
+            val a = min(alpha, AmbientWashMaxAlpha)
+            drawRect(
+                Brush.radialGradient(
+                    colors = listOf(accent.copy(alpha = a), Color.Transparent),
+                    center = Offset(0f, 0f),
+                    radius = max(size.width, size.height) * 0.75f,
+                ),
+            )
+        }
+    }
