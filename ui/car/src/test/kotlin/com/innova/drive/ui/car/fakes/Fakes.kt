@@ -186,6 +186,7 @@ class FakeLocalMediaRepository(folders: List<LocalFolder> = emptyList()) : Local
     override suspend fun rescan() = DataResult.Success(0, TestData.provenance)
     override suspend fun savePosition(uri: String, positionMs: Long) = Unit
     override suspend fun lastPosition(uri: String) = 0L
+    override suspend fun folderOf(itemUri: String): LocalFolder? = null
 }
 
 class FakeSpotifyController(initial: SpotifyConnectionState = SpotifyConnectionState.DISCONNECTED) : SpotifyController {

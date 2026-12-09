@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">INNOVA Drive</string>
+    <string name="interim_intro">Bu bir ara test sürümüdür. Konum izni verin; ardından Android Auto\'yu bağlayıp INNOVA Drive\'ı araç ekranındaki uygulama listesinde ve medya kaynaklarında arayın. Telefon uygulamasının tamamı sonraki sürümde gelecek.</string>
+    <string name="interim_permissions">İzinleri ver (konum, bildirim)</string>
+    <string name="interim_preview">Araç ekranı önizleme</string>
 </resources>

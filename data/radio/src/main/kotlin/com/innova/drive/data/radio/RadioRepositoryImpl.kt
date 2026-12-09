@@ -62,6 +62,7 @@ object RadioMapper {
             codec = s.codec?.trim()?.takeIf { it.isNotEmpty() && !it.equals("UNKNOWN", true) },
             bitrateKbps = s.bitrate?.takeIf { it > 0 },
             lastCheckOk = s.lastCheckOk == 1,
+            mimeTypeHint = mimeTypeHint(s),
         )
     }
 
@@ -182,12 +183,12 @@ class RadioRepositoryImpl @Inject constructor(
 
     private fun fromFavorite(e: FavoriteStationEntity): RadioStation {
         e.mimeTypeHint?.let { hints.putIfAbsent(e.id, it) }
-        return RadioStation(e.id, e.name, e.streamUrl, e.homepage, e.faviconUrl, e.countryCode, e.language, splitTags(e.tags), e.codec, e.bitrateKbps, e.lastCheckOk)
+        return RadioStation(e.id, e.name, e.streamUrl, e.homepage, e.faviconUrl, e.countryCode, e.language, splitTags(e.tags), e.codec, e.bitrateKbps, e.lastCheckOk, mimeTypeHint = e.mimeTypeHint)
     }
 
     private fun fromRecent(e: RecentStationEntity): RadioStation {
         e.mimeTypeHint?.let { hints.putIfAbsent(e.id, it) }
-        return RadioStation(e.id, e.name, e.streamUrl, e.homepage, e.faviconUrl, e.countryCode, e.language, splitTags(e.tags), e.codec, e.bitrateKbps, e.lastCheckOk)
+        return RadioStation(e.id, e.name, e.streamUrl, e.homepage, e.faviconUrl, e.countryCode, e.language, splitTags(e.tags), e.codec, e.bitrateKbps, e.lastCheckOk, mimeTypeHint = e.mimeTypeHint)
     }
 
     private fun splitTags(s: String) = s.split(',').map { it.trim() }.filter { it.isNotEmpty() }
