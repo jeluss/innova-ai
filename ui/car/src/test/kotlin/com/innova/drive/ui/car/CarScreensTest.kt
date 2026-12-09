@@ -1,0 +1,227 @@
+package com.innova.drive.ui.car
+
+import androidx.compose.material3.Text
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.innova.drive.core.design.theme.InnovaTheme
+import com.innova.drive.core.model.AppError
+import com.innova.drive.core.model.DataResult
+import com.innova.drive.core.model.SpotifyConnectionState
+import com.innova.drive.ui.car.fakes.FakeFuelRepository
+import com.innova.drive.ui.car.fakes.FakePlayback
+import com.innova.drive.ui.car.fakes.FakeRadioRepository
+import com.innova.drive.ui.car.fakes.FakeSafetyController
+import com.innova.drive.ui.car.fakes.FakeSpotifyController
+import com.innova.drive.ui.car.fakes.SafetyStates
+import com.innova.drive.ui.car.fakes.TestData
+import com.innova.drive.ui.car.fakes.fakeDeps
+import com.innova.drive.ui.car.fakes.samplePlaying
+import com.innova.drive.ui.car.state.CarNavState
+import com.innova.drive.ui.car.state.CarSection
+import com.innova.drive.ui.car.state.MediaTab
+import com.innova.drive.ui.car.ui.VideoGate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+private const val SMALL = "w800dp-h480dp-land-mdpi"
+private const val LARGE = "w1280dp-h720dp-land-mdpi"
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [35], qualifiers = SMALL)
+class CarScreensTest {
+
+    @get:Rule
+    val rule = createComposeRule()
+
+    private fun exists(text: String, substring: Boolean = false) =
+        rule.onAllNodesWithText(text, substring = substring, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    // ---------------- Fuel ----------------
+
+    private fun assertFuelLabels() {
+        rule.waitForIdle()
+        assertTrue("missing-price label", exists("Fiyat bilgisi yok"))
+        // Row caption: price kind + update time (14:26 Istanbul).
+        assertTrue("price kind label in row", exists("Dağıtıcı il/ilçe fiyatı • 14:26"))
+        assertTrue("station price kind label", exists("İstasyon fiyatı", substring = true))
+        assertTrue("price with ₺ suffix", exists("43,62 ₺"))
+        rule.onNodeWithText("Google Maps ile rota").assertIsDisplayed()
+    }
+
+    @Test
+    fun fuel_showsNoPriceAndPriceKind_800x480() {
+        rule.setContent { TestCarApp(fakeDeps(), CarNavState(CarSection.FUEL)) }
+        assertFuelLabels()
+    }
+
+    @Test
+    @Config(qualifiers = LARGE)
+    fun fuel_showsNoPriceAndPriceKind_1280x720() {
+        rule.setContent { TestCarApp(fakeDeps(), CarNavState(CarSection.FUEL)) }
+        assertFuelLabels()
+    }
+
+    @Test
+    fun fuel_error_showsRetry_andRetryReloads() {
+        val repo = FakeFuelRepository(DataResult.Error(AppError.Timeout))
+        rule.setContent { TestCarApp(fakeDeps(fuel = repo), CarNavState(CarSection.FUEL)) }
+        rule.waitForIdle()
+        assertTrue(exists("Sunucu zamanında yanıt vermedi"))
+        repo.result = DataResult.Success(TestData.stations, TestData.provenance)
+        rule.onNodeWithText("Tekrar dene").performClick()
+        rule.waitForIdle()
+        assertTrue(exists("Örnek Petrol Kadıköy"))
+    }
+
+    @Test
+    fun fuel_staleCache_showsOfflineCaption() {
+        val repo = FakeFuelRepository(DataResult.Error(AppError.NoNetwork, cached = TestData.stations, cachedProvenance = TestData.provenance))
+        rule.setContent { TestCarApp(fakeDeps(fuel = repo), CarNavState(CarSection.FUEL)) }
+        rule.waitForIdle()
+        assertTrue(exists("Son güncelleme 14:26 • çevrimdışı"))
+    }
+
+    // ---------------- Video gating ----------------
+
+    @Test
+    fun tv_showsLockedPanel_whenMoving() {
+        val safety = FakeSafetyController(SafetyStates.moving)
+        rule.setContent { TestCarApp(fakeDeps(safety = safety), CarNavState(CarSection.MEDIA, MediaTab.TV)) }
+        rule.waitForIdle()
+        assertTrue(exists("Video yalnızca park halindeyken"))
+        assertTrue(exists("Araç hareket halinde"))
+        assertTrue(!exists("Araç park halinde"))
+    }
+
+    @Test
+    @Config(qualifiers = LARGE)
+    fun tv_noSpeedSignal_explainsPhoneOnly_1280x720() {
+        val safety = FakeSafetyController(SafetyStates.noSpeed)
+        rule.setContent { TestCarApp(fakeDeps(safety = safety), CarNavState(CarSection.MEDIA, MediaTab.TV)) }
+        rule.waitForIdle()
+        assertTrue(exists("Video yalnızca park halindeyken"))
+        assertTrue(exists("Araç hız bilgisi alınamıyor", substring = true))
+    }
+
+    @Test
+    fun tv_stopped_confirmButtonCallsConfirmParked() {
+        val safety = FakeSafetyController(SafetyStates.stopped).apply { confirmResult = false }
+        rule.setContent { TestCarApp(fakeDeps(safety = safety), CarNavState(CarSection.MEDIA, MediaTab.TV)) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Araç park halinde").performClick()
+        rule.waitForIdle()
+        assertEquals(1, safety.confirmCalls)
+        assertTrue(exists("Onaylanamadı: araç durağan görünmüyor"))
+    }
+
+    @Test
+    fun videoGate_hidesContentImmediately_whenParkedTurnsToMoving() {
+        val safety = FakeSafetyController(SafetyStates.parked)
+        rule.setContent { InnovaTheme { VideoGate(safety) { Text("TEST_VIDEO_SURFACE") } } }
+        rule.waitForIdle()
+        assertTrue(exists("TEST_VIDEO_SURFACE"))
+        safety.mutable.value = SafetyStates.moving
+        rule.waitForIdle()
+        assertTrue(!exists("TEST_VIDEO_SURFACE"))
+        assertTrue(exists("Video yalnızca park halindeyken"))
+    }
+
+    @Test
+    fun youtube_searchLockedWhileMoving() {
+        rule.setContent { TestCarApp(fakeDeps(), CarNavState(CarSection.MEDIA, MediaTab.YOUTUBE)) }
+        rule.waitForIdle()
+        assertTrue(exists("Arama yalnızca park halindeyken"))
+    }
+
+    // ---------------- Other screens ----------------
+
+    @Test
+    fun weather_showsTomTomMissingKeyState() {
+        rule.setContent { TestCarApp(fakeDeps(), CarNavState(CarSection.WEATHER)) }
+        rule.waitForIdle()
+        assertTrue(exists("TomTom anahtarı gerekli"))
+        assertTrue(exists("Telefonda Ayarlar > API anahtarları"))
+        assertTrue(exists("tahmini"))
+    }
+
+    @Test
+    fun home_longTurkishStrings_renderWithoutCrash_800x480() {
+        val playback = FakePlayback(samplePlaying().copy(title = TestData.LONG_TURKISH, subtitle = TestData.LONG_TURKISH))
+        rule.setContent { TestCarApp(fakeDeps(), CarNavState(CarSection.HOME), playback) }
+        rule.waitForIdle()
+        assertTrue(rule.onAllNodesWithContentDescription("INNOVA Drive").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(exists(TestData.LONG_TURKISH))
+        assertTrue(exists("43,48 ₺"))
+    }
+
+    @Test
+    @Config(qualifiers = LARGE)
+    fun home_renders_1280x720() {
+        rule.setContent { TestCarApp(fakeDeps(), CarNavState(CarSection.HOME), FakePlayback(samplePlaying())) }
+        rule.waitForIdle()
+        assertTrue(exists(TestData.TRACK_TITLE))
+        assertTrue(exists("Trafik")) // 6th tile only on wide screens
+    }
+
+    @Test
+    fun radio_tapPlaysStationViaSession() {
+        val radio = FakeRadioRepository()
+        val playback = FakePlayback()
+        rule.setContent { TestCarApp(fakeDeps(radio = radio), CarNavState(CarSection.MEDIA, MediaTab.RADIO), playback) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Örnek Radyo 2").performClick()
+        rule.waitForIdle()
+        assertTrue(playback.commands.contains("radio:r2"))
+        // Recents/click reporting is the media service's job, not the UI's (no double counting).
+        assertTrue(radio.played.isEmpty())
+    }
+
+    @Test
+    fun spotify_notInstalled_showsState() {
+        val spotify = FakeSpotifyController(SpotifyConnectionState.SPOTIFY_NOT_INSTALLED)
+        rule.setContent { TestCarApp(fakeDeps(spotify = spotify), CarNavState(CarSection.MEDIA, MediaTab.SPOTIFY)) }
+        rule.waitForIdle()
+        assertTrue(exists("Spotify uygulaması yüklü değil"))
+    }
+
+    @Test
+    fun spotify_disconnected_offersConnectAndOpenApp() {
+        rule.setContent { TestCarApp(fakeDeps(), CarNavState(CarSection.MEDIA, MediaTab.SPOTIFY)) }
+        rule.waitForIdle()
+        assertTrue(exists("Bağlan"))
+        assertTrue(exists("Spotify uygulamasını aç"))
+    }
+
+    private fun renderAllSections() {
+        val nav = CarNavState(CarSection.HOME)
+        rule.setContent { TestCarApp(fakeDeps(), nav, FakePlayback(samplePlaying())) }
+        rule.waitForIdle()
+        CarSection.entries.forEach { section ->
+            rule.runOnIdle { nav.open(section) }
+            rule.waitForIdle()
+        }
+        MediaTab.entries.forEach { tab ->
+            rule.runOnIdle { nav.openMedia(tab) }
+            rule.waitForIdle()
+        }
+        rule.runOnIdle { nav.openNowPlaying() }
+        rule.waitForIdle()
+        assertTrue(exists(TestData.TRACK_TITLE))
+    }
+
+    @Test
+    fun allSections_render_800x480() = renderAllSections()
+
+    @Test
+    @Config(qualifiers = LARGE)
+    fun allSections_render_1280x720() = renderAllSections()
+}

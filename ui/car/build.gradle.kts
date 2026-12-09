@@ -4,20 +4,19 @@ plugins {
     alias(libs.plugins.innova.android.compose)
 }
 dependencies {
+    api(project(":core:design"))
     implementation(project(":core:common"))
     implementation(libs.androidx.core.ktx)
-    api(project(":core:design"))
-    implementation(project(":core:settings"))
-    implementation(project(":core:safety"))
-    implementation(project(":core:location"))
-    implementation(project(":media"))
+    // No compile dependency on :media — the car UI talks to InnovaMediaService only through a
+    // Media3 MediaController (SessionToken by component name), see CarMediaConnection.
     implementation(libs.media3.session)
     implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.ui.compose)
     implementation(libs.media3.ui)
     implementation(libs.coil.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.palette)
     implementation(libs.youtube.player)
+
+    testImplementation(libs.compose.ui.test.manifest)
 }

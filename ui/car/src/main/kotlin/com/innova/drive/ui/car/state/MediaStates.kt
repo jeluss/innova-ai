@@ -1,0 +1,355 @@
+package com.innova.drive.ui.car.state
+
+import com.innova.drive.core.model.AppError
+import com.innova.drive.core.model.ChannelGroup
+import com.innova.drive.core.model.DataResult
+import com.innova.drive.core.model.EpgProgram
+import com.innova.drive.core.model.LocalFolder
+import com.innova.drive.core.model.LocalMediaItem
+import com.innova.drive.core.model.LocalMediaRepository
+import com.innova.drive.core.model.Playlist
+import com.innova.drive.core.model.RadioCategory
+import com.innova.drive.core.model.RadioRepository
+import com.innova.drive.core.model.RadioStation
+import com.innova.drive.core.model.SpotifyConnectionState
+import com.innova.drive.core.model.SpotifyContentItem
+import com.innova.drive.core.model.SpotifyController
+import com.innova.drive.core.model.SpotifyPlayerState
+import com.innova.drive.core.model.TvChannel
+import com.innova.drive.core.model.TvRepository
+import com.innova.drive.core.model.UiState
+import com.innova.drive.core.model.YouTubeRepository
+import com.innova.drive.core.model.YouTubeVideo
+import com.innova.drive.core.model.map as mapResult
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+// ---------------- Radio ----------------
+
+sealed interface RadioSection {
+    data object Favorites : RadioSection
+    data object Recents : RadioSection
+    data class Category(val category: RadioCategory) : RadioSection
+    data class Search(val query: String) : RadioSection
+}
+
+class RadioScreenState(
+    private val scope: CoroutineScope,
+    private val repository: RadioRepository,
+) {
+    val favorites: StateFlow<List<RadioStation>?> = repository.favorites.stateIn(scope, SharingStarted.Eagerly, null)
+    val recents: StateFlow<List<RadioStation>?> = repository.recents.stateIn(scope, SharingStarted.Eagerly, null)
+    val favoriteIds: StateFlow<Set<String>> = repository.favorites.map { list -> list.mapTo(HashSet()) { it.id } }
+        .stateIn(scope, SharingStarted.Eagerly, emptySet())
+
+    private val _section = MutableStateFlow<RadioSection>(RadioSection.Category(RadioCategory.POPULAR_TR))
+    val section: StateFlow<RadioSection> = _section.asStateFlow()
+
+    private val _stations = MutableStateFlow<UiState<List<RadioStation>>>(UiState.Loading)
+    /** Stations for category/search sections. Favorites/recents come from [favorites]/[recents]. */
+    val stations: StateFlow<UiState<List<RadioStation>>> = _stations.asStateFlow()
+
+    private var job: Job? = null
+
+    init {
+        load(_section.value, force = false)
+    }
+
+    fun select(section: RadioSection) {
+        _section.value = section
+        load(section, force = false)
+    }
+
+    fun search(query: String) {
+        val q = query.trim()
+        if (q.isEmpty()) return
+        select(RadioSection.Search(q))
+    }
+
+    fun refresh() = load(_section.value, force = true)
+
+    fun toggleFavorite(station: RadioStation) {
+        scope.launch { repository.setFavorite(station, station.id !in favoriteIds.value) }
+    }
+
+    private fun load(section: RadioSection, force: Boolean) {
+        job?.cancel()
+        when (section) {
+            is RadioSection.Category -> job = scope.launch {
+                _stations.value = UiState.Loading
+                _stations.value = repository.stations(section.category, forceRefresh = force).toUiState()
+            }
+            is RadioSection.Search -> job = scope.launch {
+                _stations.value = UiState.Loading
+                _stations.value = repository.search(section.query).toUiState()
+            }
+            else -> Unit
+        }
+    }
+}
+
+// ---------------- TV ----------------
+
+sealed interface TvFilter {
+    data object All : TvFilter
+    data object Favorites : TvFilter
+    data class Group(val group: ChannelGroup) : TvFilter
+}
+
+class TvScreenState(
+    private val scope: CoroutineScope,
+    private val repository: TvRepository,
+) {
+    val playlists: StateFlow<List<Playlist>?> = repository.playlists.stateIn(scope, SharingStarted.Eagerly, null)
+
+    private val _filter = MutableStateFlow<TvFilter>(TvFilter.All)
+    val filter: StateFlow<TvFilter> = _filter.asStateFlow()
+
+    /** Null while loading. */
+    val channels: StateFlow<List<TvChannel>?> = _filter.flatMapLatest { f ->
+        when (f) {
+            TvFilter.All -> repository.channels()
+            TvFilter.Favorites -> repository.favorites
+            is TvFilter.Group -> repository.channels(group = f.group)
+        }
+    }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    private val _selected = MutableStateFlow<TvChannel?>(null)
+    val selected: StateFlow<TvChannel?> = _selected.asStateFlow()
+
+    private val _nowNext = MutableStateFlow<Pair<EpgProgram?, EpgProgram?>?>(null)
+    val nowNext: StateFlow<Pair<EpgProgram?, EpgProgram?>?> = _nowNext.asStateFlow()
+
+    private var epgJob: Job? = null
+
+    fun setFilter(filter: TvFilter) {
+        _filter.value = filter
+    }
+
+    fun select(channel: TvChannel) {
+        _selected.value = channel
+        epgJob?.cancel()
+        _nowNext.value = null
+        epgJob = scope.launch {
+            _nowNext.value = runCatching { repository.nowNext(channel) }.getOrDefault(null to null)
+        }
+    }
+
+    fun toggleFavorite(channel: TvChannel) {
+        scope.launch { repository.setFavorite(channel.id, !channel.isFavorite) }
+        if (_selected.value?.id == channel.id) _selected.value = channel.copy(isFavorite = !channel.isFavorite)
+    }
+}
+
+// ---------------- YouTube ----------------
+
+class YouTubeScreenState(
+    private val scope: CoroutineScope,
+    private val repository: YouTubeRepository,
+) {
+    val recents: StateFlow<List<YouTubeVideo>?> = repository.recents.stateIn(scope, SharingStarted.Eagerly, null)
+    val favorites: StateFlow<List<YouTubeVideo>?> = repository.favorites.stateIn(scope, SharingStarted.Eagerly, null)
+
+    private val _query = MutableStateFlow("")
+    val query: StateFlow<String> = _query.asStateFlow()
+
+    /** Null until the first search. */
+    private val _results = MutableStateFlow<UiState<List<YouTubeVideo>>?>(null)
+    val results: StateFlow<UiState<List<YouTubeVideo>>?> = _results.asStateFlow()
+
+    private val _selected = MutableStateFlow<YouTubeVideo?>(null)
+    val selected: StateFlow<YouTubeVideo?> = _selected.asStateFlow()
+
+    private var job: Job? = null
+
+    fun setQuery(q: String) {
+        _query.value = q
+    }
+
+    fun search(q: String = _query.value) {
+        val trimmed = q.trim()
+        if (trimmed.isEmpty()) return
+        _query.value = trimmed
+        job?.cancel()
+        job = scope.launch {
+            _results.value = UiState.Loading
+            _results.value = repository.searchVideos(trimmed).mapResult { it.first }.toUiState()
+        }
+    }
+
+    fun select(video: YouTubeVideo) {
+        _selected.value = video
+    }
+
+    fun closePlayer() {
+        _selected.value = null
+    }
+
+    fun toggleFavorite(video: YouTubeVideo) {
+        val isFav = favorites.value.orEmpty().any { it.videoId == video.videoId }
+        scope.launch { repository.setFavorite(video, !isFav) }
+    }
+
+    fun onProgress(video: YouTubeVideo, seconds: Float) {
+        scope.launch { runCatching { repository.markWatched(video, seconds) } }
+    }
+
+    suspend fun startPosition(videoId: String): Float = runCatching { repository.lastPosition(videoId) }.getOrDefault(0f)
+}
+
+// ---------------- Local media ----------------
+
+class LocalMediaScreenState(
+    private val scope: CoroutineScope,
+    private val repository: LocalMediaRepository,
+) {
+    val folders: StateFlow<List<LocalFolder>?> = repository.folders.stateIn(scope, SharingStarted.Eagerly, null)
+
+    private val _folder = MutableStateFlow<LocalFolder?>(null)
+    val folder: StateFlow<LocalFolder?> = _folder.asStateFlow()
+
+    private val _items = MutableStateFlow<UiState<List<LocalMediaItem>>>(UiState.Loading)
+    val items: StateFlow<UiState<List<LocalMediaItem>>> = _items.asStateFlow()
+
+    private val _video = MutableStateFlow<LocalMediaItem?>(null)
+    val playingVideo: StateFlow<LocalMediaItem?> = _video.asStateFlow()
+
+    private var job: Job? = null
+
+    fun open(folder: LocalFolder) {
+        _folder.value = folder
+        load(folder)
+    }
+
+    fun retry() {
+        _folder.value?.let(::load)
+    }
+
+    fun back() {
+        if (_video.value != null) {
+            _video.value = null
+            return
+        }
+        job?.cancel()
+        _folder.value = null
+        _items.value = UiState.Loading
+    }
+
+    fun playVideo(item: LocalMediaItem) {
+        _video.value = item
+    }
+
+    fun closeVideo() {
+        _video.value = null
+    }
+
+    fun savePosition(uri: String, positionMs: Long) {
+        scope.launch { runCatching { repository.savePosition(uri, positionMs) } }
+    }
+
+    suspend fun lastPosition(uri: String): Long = runCatching { repository.lastPosition(uri) }.getOrDefault(0L)
+
+    private fun load(folder: LocalFolder) {
+        job?.cancel()
+        job = scope.launch {
+            _items.value = UiState.Loading
+            _items.value = repository.items(folder.uri).toUiState()
+        }
+    }
+}
+
+// ---------------- Spotify ----------------
+
+class SpotifyScreenState(
+    private val scope: CoroutineScope,
+    private val controller: SpotifyController,
+) {
+    /** Null until the controller reports its first state. */
+    val connection: StateFlow<SpotifyConnectionState?> = controller.connectionState.stateIn(scope, SharingStarted.Eagerly, null)
+    val player: StateFlow<SpotifyPlayerState?> = controller.playerState.stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** Package of the official Spotify app (to open it on the phone). */
+    val spotifyPackage: String get() = controller.spotifyPackage
+
+    private val _connectError = MutableStateFlow<AppError?>(null)
+    val connectError: StateFlow<AppError?> = _connectError.asStateFlow()
+
+    private val _stack = MutableStateFlow<List<SpotifyContentItem>>(emptyList())
+    /** Browse path; empty = recommended root. */
+    val browseStack: StateFlow<List<SpotifyContentItem>> = _stack.asStateFlow()
+
+    private val _content = MutableStateFlow<UiState<List<SpotifyContentItem>>?>(null)
+    val content: StateFlow<UiState<List<SpotifyContentItem>>?> = _content.asStateFlow()
+
+    private var contentJob: Job? = null
+
+    init {
+        scope.launch {
+            connection.collect { state ->
+                if (state == SpotifyConnectionState.CONNECTED && _content.value == null) loadContent()
+            }
+        }
+    }
+
+    fun connect() {
+        scope.launch {
+            _connectError.value = null
+            val result = controller.connect()
+            if (result is DataResult.Error) _connectError.value = result.error
+        }
+    }
+
+    fun open(item: SpotifyContentItem) {
+        when {
+            item.hasChildren -> {
+                _stack.value = _stack.value + item
+                loadContent()
+            }
+            item.playable -> scope.launch { controller.play(item.uri) }
+        }
+    }
+
+    fun back(): Boolean {
+        if (_stack.value.isEmpty()) return false
+        _stack.value = _stack.value.dropLast(1)
+        loadContent()
+        return true
+    }
+
+    fun retryContent() = loadContent()
+
+    fun playPause() {
+        val paused = player.value?.isPaused ?: true
+        scope.launch { if (paused) controller.resume() else controller.pause() }
+    }
+
+    fun next() { scope.launch { controller.skipNext() } }
+    fun previous() { scope.launch { controller.skipPrevious() } }
+    fun seekTo(ms: Long) { scope.launch { controller.seekTo(ms) } }
+    fun toggleShuffle() { scope.launch { controller.toggleShuffle() } }
+    fun toggleRepeat() { scope.launch { controller.toggleRepeat() } }
+    fun toggleSaved() {
+        val p = player.value ?: return
+        val track = p.track ?: return
+        scope.launch { controller.setSaved(track.uri, !(p.isSaved ?: false)) }
+    }
+
+    suspend fun image(imageUri: String): ByteArray? = runCatching { controller.loadImage(imageUri) }.getOrNull()
+
+    private fun loadContent() {
+        contentJob?.cancel()
+        contentJob = scope.launch {
+            _content.value = UiState.Loading
+            val parent = _stack.value.lastOrNull()
+            _content.value = (if (parent == null) controller.recommendedRoot() else controller.children(parent)).toUiState()
+        }
+    }
+}

@@ -1,0 +1,149 @@
+package com.innova.drive.core.design.components
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import com.innova.drive.core.design.R
+import com.innova.drive.core.design.icons.InnovaIcons
+import com.innova.drive.core.design.theme.InnovaTheme
+
+/** Connectivity shown in the status bar. */
+enum class StatusConnectivity { WIFI, CELLULAR, OFFLINE, UNKNOWN }
+
+/** "**INNOVA** Drive" wordmark. */
+@Composable
+fun InnovaWordmark(modifier: Modifier = Modifier) {
+    val brand = stringResource(R.string.innova_brand)
+    val product = stringResource(R.string.innova_product)
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, letterSpacing = InnovaTheme.typography.titleSmall.letterSpacing)) { append(brand) }
+            append(" ")
+            withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append(product) }
+        },
+        style = InnovaTheme.typography.titleSmall,
+        color = InnovaTheme.colors.textPrimary,
+        maxLines = 1,
+        modifier = modifier.semantics { contentDescription = "$brand $product" },
+    )
+}
+
+/**
+ * Top status bar (48 dp). Left: wordmark (Home) or section title with optional back chevron.
+ * Right: park chip (only when parked), connectivity, clock (`numeric`, `textPrimary`), outside temperature.
+ */
+@Composable
+fun InnovaStatusBar(
+    clock: String,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    showWordmark: Boolean = title == null,
+    onBack: (() -> Unit)? = null,
+    parked: Boolean = false,
+    connectivity: StatusConnectivity = StatusConnectivity.UNKNOWN,
+    temperatureC: Int? = null,
+) {
+    val colors = InnovaTheme.colors
+    val type = InnovaTheme.typography
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .padding(end = InnovaTheme.spacing.l),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            InnovaIconButton(
+                icon = InnovaIcons.Back,
+                contentDescription = stringResource(R.string.innova_back),
+                onClick = onBack,
+                size = 48.dp,
+                iconSize = 22.dp,
+            )
+        } else {
+            Spacer(Modifier.width(InnovaTheme.spacing.l))
+        }
+        if (showWordmark) {
+            InnovaWordmark()
+            if (title != null) {
+                Spacer(Modifier.width(InnovaTheme.spacing.m))
+                Text(title, style = type.titleSmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        } else if (title != null) {
+            Text(
+                title,
+                style = type.titleSmall,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.l), verticalAlignment = Alignment.CenterVertically) {
+            if (parked) ParkChip()
+            ConnectivityIcon(connectivity)
+            Text(clock, style = type.numeric, color = colors.textPrimary, maxLines = 1)
+            if (temperatureC != null) {
+                Text(
+                    stringResource(R.string.innova_temperature_c, temperatureC.toString()),
+                    style = type.numeric,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** "P  Park modu" chip, outline `primary`. */
+@Composable
+fun ParkChip(modifier: Modifier = Modifier) {
+    val colors = InnovaTheme.colors
+    val shape = RoundedCornerShape(InnovaTheme.shapes.small)
+    Row(
+        modifier
+            .height(28.dp)
+            .border(1.dp, colors.primary, shape)
+            .padding(horizontal = InnovaTheme.spacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(InnovaIcons.Parking, null, tint = colors.primary, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(InnovaTheme.spacing.xs))
+        Text(stringResource(R.string.innova_park_chip), style = InnovaTheme.typography.caption, color = colors.primary, maxLines = 1)
+    }
+}
+
+@Composable
+private fun ConnectivityIcon(connectivity: StatusConnectivity) {
+    if (connectivity == StatusConnectivity.UNKNOWN) return
+    val colors = InnovaTheme.colors
+    val (icon, tint, label) = when (connectivity) {
+        StatusConnectivity.WIFI -> Triple(InnovaIcons.Wifi, colors.textSecondary, R.string.innova_network_online)
+        StatusConnectivity.CELLULAR -> Triple(InnovaIcons.Cellular, colors.textSecondary, R.string.innova_network_online)
+        else -> Triple(InnovaIcons.WifiOff, colors.warning, R.string.innova_network_offline)
+    }
+    Icon(icon, stringResource(label), tint = tint, modifier = Modifier.size(InnovaTheme.sizes.iconSmall))
+}

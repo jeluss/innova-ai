@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Wordmark -->
+    <string name="innova_brand" translatable="false">INNOVA</string>
+    <string name="innova_product" translatable="false">Drive</string>
+
+    <!-- Status bar -->
+    <string name="innova_park_chip">Park modu</string>
+    <string name="innova_network_online">Çevrimiçi</string>
+    <string name="innova_network_offline">Çevrimdışı</string>
+    <string name="innova_temperature_c">%1$s°C</string>
+
+    <!-- Generic actions / content descriptions -->
+    <string name="innova_retry">Tekrar dene</string>
+    <string name="innova_back">Geri</string>
+    <string name="innova_loading">Yükleniyor</string>
+    <string name="innova_play">Oynat</string>
+    <string name="innova_pause">Duraklat</string>
+    <string name="innova_next">Sonraki</string>
+    <string name="innova_previous">Önceki</string>
+    <string name="innova_shuffle">Karıştır</string>
+    <string name="innova_repeat">Tekrarla</string>
+    <string name="innova_now_playing">Şu an çalıyor</string>
+    <string name="innova_live">CANLI</string>
+    <string name="innova_artwork">Kapak görseli</string>
+
+    <!-- State views -->
+    <string name="innova_empty_default">Gösterilecek içerik yok</string>
+    <string name="innova_stale_caption">Son güncelleme %1$s</string>
+    <string name="innova_stale_caption_offline">Son güncelleme %1$s • çevrimdışı</string>
+    <string name="innova_missing_key_title">%1$s anahtarı gerekli</string>
+    <string name="innova_missing_key_hint">Telefonda Ayarlar &gt; API anahtarları</string>
+    <string name="innova_invalid_key_title">%1$s anahtarı geçersiz</string>
+
+    <!-- Services that may need a key -->
+    <string name="innova_service_open_meteo" translatable="false">Open-Meteo</string>
+    <string name="innova_service_radio_browser" translatable="false">Radio Browser</string>
+    <string name="innova_service_overpass" translatable="false">OpenStreetMap</string>
+    <string name="innova_service_tomtom" translatable="false">TomTom</string>
+    <string name="innova_service_youtube" translatable="false">YouTube Data API</string>
+    <string name="innova_service_spotify">Spotify istemci kimliği</string>
+
+    <!-- AppError messages -->
+    <string name="innova_error_no_network">İnternet bağlantısı yok</string>
+    <string name="innova_error_timeout">Sunucu zamanında yanıt vermedi</string>
+    <string name="innova_error_http">Sunucu hatası (%1$d)</string>
+    <string name="innova_error_rate_limited">Çok fazla istek gönderildi, biraz sonra tekrar deneyin</string>
+    <string name="innova_error_permission">Gerekli izin verilmedi</string>
+    <string name="innova_error_location">Konum alınamıyor</string>
+    <string name="innova_error_unsupported">Bu özellik burada desteklenmiyor</string>
+    <string name="innova_error_no_data">Veri bulunamadı</string>
+    <string name="innova_error_parse">Veri okunamadı</string>
+    <string name="innova_error_unknown">Beklenmeyen bir hata oluştu</string>
+</resources>

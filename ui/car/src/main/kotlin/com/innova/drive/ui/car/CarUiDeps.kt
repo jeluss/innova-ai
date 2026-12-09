@@ -1,0 +1,53 @@
+package com.innova.drive.ui.car
+
+import com.innova.drive.core.common.NetworkStatus
+import com.innova.drive.core.model.FuelRepository
+import com.innova.drive.core.model.LocalMediaRepository
+import com.innova.drive.core.model.PlacesRepository
+import com.innova.drive.core.model.RadioRepository
+import com.innova.drive.core.model.SafetyController
+import com.innova.drive.core.model.SettingsRepository
+import com.innova.drive.core.model.SpotifyController
+import com.innova.drive.core.model.TrafficRepository
+import com.innova.drive.core.model.TripRepository
+import com.innova.drive.core.model.TvRepository
+import com.innova.drive.core.model.WeatherRepository
+import com.innova.drive.core.model.YouTubeRepository
+import kotlinx.coroutines.flow.StateFlow
+
+/** Plain dependency bundle for the car UI (no Hilt types), so tests can pass fakes. */
+class CarUiDeps(
+    val settings: SettingsRepository,
+    val safety: SafetyController,
+    val fuel: FuelRepository,
+    val weather: WeatherRepository,
+    val traffic: TrafficRepository,
+    val places: PlacesRepository,
+    val trip: TripRepository,
+    val radio: RadioRepository,
+    val tv: TvRepository,
+    val youtube: YouTubeRepository,
+    val spotify: SpotifyController,
+    val localMedia: LocalMediaRepository,
+    val location: CarUiLocationSource,
+    val network: StateFlow<NetworkStatus>,
+) {
+    companion object {
+        fun from(entryPoint: CarUiEntryPoint): CarUiDeps = CarUiDeps(
+            settings = entryPoint.settingsRepository(),
+            safety = entryPoint.safetyController(),
+            fuel = entryPoint.fuelRepository(),
+            weather = entryPoint.weatherRepository(),
+            traffic = entryPoint.trafficRepository(),
+            places = entryPoint.placesRepository(),
+            trip = entryPoint.tripRepository(),
+            radio = entryPoint.radioRepository(),
+            tv = entryPoint.tvRepository(),
+            youtube = entryPoint.youTubeRepository(),
+            spotify = entryPoint.spotifyController(),
+            localMedia = entryPoint.localMediaRepository(),
+            location = entryPoint.carUiLocationSource(),
+            network = entryPoint.connectivityMonitor().status,
+        )
+    }
+}
