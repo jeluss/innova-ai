@@ -28,9 +28,16 @@ import kotlinx.coroutines.launch
  * - Car speed unavailable or signal lost → never PARKED; confirmation cleared.
  * - [MotionState.STOPPED_UNCONFIRMED] means "every precondition holds, only the user's confirmation
  *   is missing" — the UI may offer the "Araç park halinde" button exactly in this state.
+ * - A car speed sample older than [CAR_SPEED_STALE_MS] (host stopped delivering) only keeps the car
+ *   "stationary" if a fresh GPS fix agrees (< [GPS_PARKED_MAX_KMH]); otherwise state drops to UNKNOWN and
+ *   the stationary episode and confirmation are cleared.
+ * - Leaving the stationary condition for any reason (GPS jitter, staleness) clears the confirmation, so
+ *   video never resumes on the car screen without a new "Araç park halinde" tap.
  * - Everything else is [MotionState.UNKNOWN] (blocked on the car screen).
  *
- * GPS is only observed while the car is connected (see [GpsSpeedSource]).
+ * GPS is only observed while the car is connected (see [GpsSpeedSource]). If the source completes
+ * (e.g. location permission missing), it is re-subscribed every [GPS_RESUBSCRIBE_MS] while connected,
+ * so a permission granted later takes effect without reconnecting.
  */
 @Singleton
 class SafetyControllerImpl @Inject constructor(
@@ -45,6 +52,8 @@ class SafetyControllerImpl @Inject constructor(
     private var carConnected = false
     private var carSpeedAvailable = false
     private var carSpeedKmh: Float? = null
+    /** Time of the last car speed sample. */
+    private var carSpeedAtMs: Long? = null
     /** Start of the current uninterrupted "car speed == 0" episode. */
     private var zeroSinceMs: Long? = null
     private var gpsSpeedKmh: Float? = null
@@ -74,10 +83,13 @@ class SafetyControllerImpl @Inject constructor(
             if (connected) {
                 gpsJob?.cancel()
                 gpsJob = scope.launch {
-                    try {
-                        gpsSource.speedFixes().collect { onGpsFix(it) }
-                    } catch (e: SecurityException) {
-                        // Permission revoked while collecting: GPS simply becomes "no recent fix".
+                    while (true) {
+                        try {
+                            gpsSource.speedFixes().collect { onGpsFix(it) }
+                        } catch (e: SecurityException) {
+                            // Permission revoked while collecting: GPS simply becomes "no recent fix".
+                        }
+                        delay(GPS_RESUBSCRIBE_MS)
                     }
                 }
             } else {
@@ -85,6 +97,7 @@ class SafetyControllerImpl @Inject constructor(
                 gpsJob = null
                 carSpeedAvailable = false
                 carSpeedKmh = null
+                carSpeedAtMs = null
                 zeroSinceMs = null
                 gpsSpeedKmh = null
                 gpsFixAtMs = null
@@ -105,6 +118,7 @@ class SafetyControllerImpl @Inject constructor(
             val kmh = abs(metersPerSecond) * MPS_TO_KMH
             carSpeedAvailable = true
             carSpeedKmh = kmh
+            carSpeedAtMs = now
             if (kmh <= ZERO_EPSILON_KMH) {
                 if (zeroSinceMs == null) zeroSinceMs = now
             } else {
@@ -119,6 +133,7 @@ class SafetyControllerImpl @Inject constructor(
         synchronized(lock) {
             carSpeedAvailable = false
             carSpeedKmh = null
+            carSpeedAtMs = null
             zeroSinceMs = null
             userConfirmed = false
             recomputeLocked()
@@ -153,7 +168,12 @@ class SafetyControllerImpl @Inject constructor(
         val now = time.nowMillis()
         val gpsFresh = gpsFixAtMs?.let { now - it < GPS_FIX_MAX_AGE_MS } == true
         val freshGpsKmh = if (gpsFresh) gpsSpeedKmh else null
-        val carKmh = if (carSpeedAvailable) carSpeedKmh else null
+        val carStale = carSpeedAtMs?.let { now - it > CAR_SPEED_STALE_MS } == true
+        val gpsConfirmsStill = freshGpsKmh != null && freshGpsKmh < GPS_PARKED_MAX_KMH
+        // Stale "0 km/h" is only trusted while fresh GPS agrees; a stale non-zero speed still counts as moving.
+        val staleZeroUntrusted = carStale && (carSpeedKmh ?: 0f) <= ZERO_EPSILON_KMH && !gpsConfirmsStill
+        if (staleZeroUntrusted) zeroSinceMs = null
+        val carKmh = if (carSpeedAvailable && !staleZeroUntrusted) carSpeedKmh else null
 
         val carMoving = carKmh != null && carKmh > CAR_MOVING_KMH
         val gpsMoving = freshGpsKmh != null && freshGpsKmh > GPS_MOVING_KMH
@@ -169,6 +189,7 @@ class SafetyControllerImpl @Inject constructor(
         val stationaryHeld = carConnected && carKmh != null && carKmh <= ZERO_EPSILON_KMH &&
             zeroSinceMs?.let { now - it >= STATIONARY_HOLD_MS } == true &&
             (freshGpsKmh == null || freshGpsKmh < GPS_PARKED_MAX_KMH)
+        if (!stationaryHeld) userConfirmed = false
 
         val motion = when {
             !carConnected -> MotionState.UNKNOWN
@@ -201,6 +222,7 @@ class SafetyControllerImpl @Inject constructor(
         val deadlines = buildList {
             zeroSinceMs?.let { start -> (start + STATIONARY_HOLD_MS).takeIf { it > now }?.let(::add) }
             if (gpsFresh) gpsFixAtMs?.let { add(it + GPS_FIX_MAX_AGE_MS) }
+            carSpeedAtMs?.let { at -> (at + CAR_SPEED_STALE_MS + 1).takeIf { it > now }?.let(::add) }
         }
         val next = deadlines.minOrNull() ?: return
         timerJob = scope.launch {
@@ -212,6 +234,9 @@ class SafetyControllerImpl @Inject constructor(
     companion object {
         const val STATIONARY_HOLD_MS = 5_000L
         const val GPS_FIX_MAX_AGE_MS = 10_000L
+        /** No car speed sample for this long → the last value is no longer trusted on its own. */
+        const val CAR_SPEED_STALE_MS = 15_000L
+        const val GPS_RESUBSCRIBE_MS = 15_000L
         const val GPS_PARKED_MAX_KMH = 3f
         const val CAR_MOVING_KMH = 2f
         const val GPS_MOVING_KMH = 8f

@@ -60,3 +60,28 @@ Bkz. `docs/API_RESEARCH.md` (2026-12-08 tarihli gerçek istekler). TomTom yalnı
 | 16 | Spotify: yetkilendirme, şu an çalan bilgisi, oynat/duraklat (Spotify uygulaması gerekli) | ⬜ |
 | 17 | Yerel klasör seçimi; video/ses oynatma; altyazı | ⬜ |
 | 18 | YouTube arama (kendi API anahtarınızla), park hâlinde oynatma | ⬜ |
+| 19 | AA bağlanınca telefonda "araç hızı" izni isteniyor mu? İzin verince park onayı açılıyor mu? | ⬜ |
+| 20 | Park hâlinde video 15 sn sonra kesiliyor mu? (Araç hız sinyalini sürekli göndermiyorsa ve GPS yoksa beklenen davranış) | ⬜ |
+
+## QA incelemesi (bağımsız, 2026-12-09)
+Araç ekranında hareket halindeyken video gösterme yolu bulunmadı. Düzeltilen bulgular:
+- H1 Ağ yanıtları ana iş parçacığında okunuyordu → `fetchText` artık IO'da okuyor, JSON çözümü Default'ta.
+- M1 Başka uygulamalar medya oturumuna rastgele URI oynatabiliyordu → bilinmeyen `local:item` yalnızca
+  kendi uygulamamızdan veya kullanıcının izin verdiği klasörden kabul ediliyor.
+- M2 YouTube anahtarı HTTP disk önbelleğine düz metin yazılabiliyordu → YouTube istemcisinde önbellek kapalı.
+- M4 Eski araç hızı süresiz geçerliydi → 15 sn örnek gelmezse GPS doğrulamadıkça PARK bozulur, onay silinir.
+- M5 Hiç hareket sinyali yokken telefonda video açıktı → AA bağlıyken sinyal yoksa telefonda da kilitli;
+  GPS aboneliği izin sonradan verilirse yenilenir.
+- M6 Eski konum güncel gibi gösteriliyordu → 10 dk'dan eski son konum kullanılmıyor; kaynak zamanı gerçek fix zamanı.
+- M7 CAR_SPEED izni hiç istenmiyordu → araç oturumu açılınca isteniyor.
+- L1 GPS titremesi sonrası onaysız PARK'a dönüş → durağanlık bozulunca onay silinir.
+- L2 Uygulama kapsamındaki hata süreci çökertiyordu → hata yakalayıcı eklendi.
+- L5 Geçici Keystore hatası anahtarı siliyordu → yalnızca kalıcı çözme hatasında siliniyor.
+- L10 Debug loglarında konum → enlem/boylam ve koordinatlar maskeleniyor.
+
+Açık kalanlar (bilinçli):
+- M3 Release, depodaki debug anahtarıyla imzalanıyor. Bilgisayarı olmayan kullanıcının telefondan güncelleme
+  kurabilmesi için gerekli. Depo özel tutulmalı; kendi anahtarınız için `INNOVA_KEYSTORE_*` GitHub sırlarını tanımlayın (BUILD.md).
+- L3 servis kapanırken yerel dosya konumu, L4 bağlantıda radyoyu önceden hazırlama, L6 yolculuk için ön plan servisi,
+  L7 denetleyici bağlanamazsa komut kuyruğu, L8 kodda kalan birkaç Türkçe metin, L9 HTTP yayın yönlendirmesi
+  (bazı radyo/TV yayınları yalnızca HTTP).

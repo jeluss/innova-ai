@@ -111,6 +111,11 @@ class HttpCallsTest {
     }
 
     @Test fun redactorHidesKeys() {
-        assertEquals("GET /x?point=1,2&key=███&unit=KMPH", RedactingLoggingInterceptor.redact("GET /x?point=1,2&key=abc123&unit=KMPH"))
+        assertEquals("GET /x?point=███&key=███&unit=KMPH", RedactingLoggingInterceptor.redact("GET /x?point=1,2&key=abc123&unit=KMPH"))
+        assertEquals(
+            "GET https://api.open-meteo.com/v1/forecast?latitude=███&longitude=███&current=temperature_2m",
+            RedactingLoggingInterceptor.redact("GET https://api.open-meteo.com/v1/forecast?latitude=40.9909&longitude=29.0303&current=temperature_2m"),
+        )
+        assertEquals("POST /path/███/x", RedactingLoggingInterceptor.redact("POST /path/40.990900,29.030300/x"))
     }
 }

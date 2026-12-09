@@ -142,7 +142,7 @@ internal class InnovaLibraryCallback(
         if (requested.mediaId.isEmpty() || requested.mediaId == MediaItem.DEFAULT_MEDIA_ID) {
             if (query != null) return tree.resolveSearchPlay(query)
         }
-        tree.resolve(requested)?.let { return it }
+        tree.resolve(requested, trustedCaller)?.let { return it }
         // Our own UI may hand over fully specified items (e.g. a URI it already resolved).
         return requested.takeIf { trustedCaller && it.localConfiguration != null }
     }

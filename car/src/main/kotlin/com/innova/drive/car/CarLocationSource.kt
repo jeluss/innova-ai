@@ -52,10 +52,14 @@ class LocationManagerCarLocationSource @Inject constructor(
             val location = if (last != null && ageMs(last) <= FRESH_ENOUGH_MS) {
                 last
             } else {
-                currentFix(lm) ?: last
+                // A last-known fix older than MAX_FALLBACK_AGE_MS (e.g. yesterday's) must not be presented
+                // as the current position (fuel/places/weather nearby, saved parking spot).
+                currentFix(lm) ?: last?.takeIf { ageMs(it) <= MAX_FALLBACK_AGE_MS }
             }
             location?.let {
-                DataResult.Success(GeoPoint(it.latitude, it.longitude), DataProvenance(SOURCE, Instant.ofEpochMilli(time.nowMillis())))
+                // Provenance carries the fix's real time, not "now".
+                val fixAt = time.nowMillis() - ageMs(it).coerceAtLeast(0L)
+                DataResult.Success(GeoPoint(it.latitude, it.longitude), DataProvenance(SOURCE, Instant.ofEpochMilli(fixAt)))
             } ?: DataResult.Error(AppError.LocationUnavailable)
         } catch (e: SecurityException) {
             DataResult.Error(AppError.PermissionDenied(Manifest.permission.ACCESS_FINE_LOCATION))
@@ -96,6 +100,7 @@ class LocationManagerCarLocationSource @Inject constructor(
         const val SOURCE = "Cihaz konumu"
         const val FUSED = "fused"
         const val FRESH_ENOUGH_MS = 2 * 60_000L
+        const val MAX_FALLBACK_AGE_MS = 10 * 60_000L
         const val CURRENT_FIX_TIMEOUT_MS = 10_000L
         val executor = Executors.newSingleThreadExecutor()
     }

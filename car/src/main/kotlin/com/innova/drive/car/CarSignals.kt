@@ -1,6 +1,7 @@
 package com.innova.drive.car
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Looper
 import android.util.Log
 import androidx.car.app.CarContext
@@ -66,6 +67,24 @@ class CarSpeedBridge(
             safety.onCarSpeedUnavailable()
             return
         }
+        if (ContextCompat.checkSelfPermission(carContext, CAR_SPEED_PERMISSION) != PackageManager.PERMISSION_GRANTED) {
+            // CAR_SPEED may be a runtime permission; without it PARKED (and car-screen video) is unreachable.
+            // The host shows the request on the phone. Until granted, speed stays "unavailable".
+            safety.onCarSpeedUnavailable()
+            try {
+                carContext.requestPermissions(listOf(CAR_SPEED_PERMISSION)) { granted, _ ->
+                    if (CAR_SPEED_PERMISSION in granted) registerListener()
+                }
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "could not request CAR_SPEED", e)
+            }
+            return
+        }
+        registerListener()
+    }
+
+    private fun registerListener() {
+        if (carInfoListenerRegistered) return
         try {
             val hardware = carContext.getCarService(CarHardwareManager::class.java)
             hardware.carInfo.addSpeedListener(ContextCompat.getMainExecutor(carContext), listener)
@@ -101,6 +120,7 @@ class CarSpeedBridge(
 
     companion object {
         private const val TAG = "CarSpeedBridge"
+        const val CAR_SPEED_PERMISSION = "com.google.android.gms.permission.CAR_SPEED"
         /** CarHardwareManager requires Car API level 3. */
         const val MIN_HARDWARE_API = 3
 

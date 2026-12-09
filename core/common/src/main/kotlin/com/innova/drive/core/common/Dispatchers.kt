@@ -7,6 +7,7 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Qualifier
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,7 +23,13 @@ object DispatchersModule {
     @Provides @DefaultDispatcher fun defaultDispatcher(): CoroutineDispatcher = Dispatchers.Default
 
     @Provides @Singleton @ApplicationScope
-    fun appScope(@DefaultDispatcher d: CoroutineDispatcher): CoroutineScope = CoroutineScope(SupervisorJob() + d)
+    fun appScope(@DefaultDispatcher d: CoroutineDispatcher): CoroutineScope =
+        // A failure in one background job (DB full, DataStore error) must not kill the process.
+        CoroutineScope(
+            SupervisorJob() + d + CoroutineExceptionHandler { _, e ->
+                android.util.Log.e("INNOVA", "unhandled error in application scope: ${e.javaClass.simpleName}")
+            },
+        )
 }
 
 /** Injectable clock so time-dependent logic (cache TTL, safety timers) is testable. */

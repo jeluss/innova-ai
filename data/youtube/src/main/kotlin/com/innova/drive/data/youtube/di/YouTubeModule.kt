@@ -35,7 +35,14 @@ object YouTubeProvidersModule {
         Retrofit.Builder()
             .baseUrl(YouTubeApi.BASE_URL)
             // The shared client's logger redacts `key=`; the API key is never logged here either.
-            .client(okHttpClient.newBuilder().addInterceptor(AndroidKeyRestrictionInterceptor.forContext(context)).build())
+            // The API key travels as `?key=`: no HTTP disk cache, otherwise OkHttp would store the full URL
+            // (key included) in plain text under cacheDir, bypassing SecretStore.
+            .client(
+                okHttpClient.newBuilder()
+                    .cache(null)
+                    .addInterceptor(AndroidKeyRestrictionInterceptor.forContext(context))
+                    .build(),
+            )
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()
             .create(YouTubeApi::class.java)

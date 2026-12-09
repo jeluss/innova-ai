@@ -210,6 +210,14 @@ class MediaLibraryTreeTest {
     }
 
     @Test
+    fun unknownLocalItemFromOtherAppsIsRejectedUnlessInsideGrantedFolder() = runTest {
+        val foreign = MediaItem.Builder().setMediaId(MediaId.LocalItem("http://attacker.example/t").raw).build()
+        assertNull(tree.resolve(foreign))
+        assertNull(tree.resolve(MediaItem.Builder().setMediaId(MediaId.LocalItem("content://other/doc").raw).build()))
+        assertNotNull(tree.resolve(foreign, trustedCaller = true))
+    }
+
+    @Test
     fun searchCachesResultsForGetSearchResult() = runTest {
         radio.searchResult = FakeRadioRepository.ok(listOf(station("s1"), station("s2")))
         assertEquals(2, tree.search("kral").ok())

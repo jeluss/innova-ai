@@ -163,15 +163,19 @@ class MediaLibraryTree(
     /**
      * Turns a requested item (often only a media id) into a playable item with a URI.
      * Returns null when the id is unknown or not playable.
+     *
+     * A `local:item:<uri>` that we have not browsed is accepted only from our own app ([trustedCaller]) or
+     * when the URI lies inside a folder the user granted; otherwise any app bound to the (exported) session
+     * could make it fetch arbitrary URLs or open content URIs we hold grants for.
      */
-    suspend fun resolve(request: MediaItem): MediaItem? {
+    suspend fun resolve(request: MediaItem, trustedCaller: Boolean = false): MediaItem? {
         val art = artworkEnabled()
         return when (val id = MediaId.parse(request.mediaId)) {
             is MediaId.Station -> findStation(id.stationId)?.let { stationItem(it, art) }
                 ?: history.find(id.raw)?.let { historyItem(it, art) }
             is MediaId.LocalItem -> localItems[id.uri]?.let(::localItem)
                 ?: history.find(id.raw)?.let { historyItem(it, art) }
-                ?: localItemFromRequest(id, request)
+                ?: localItemFromRequest(id, request).takeIf { trustedCaller || isGrantedLocalUri(id.uri) }
             else -> null
         }
     }
@@ -395,6 +399,9 @@ class MediaLibraryTree(
             .setMediaMetadata(metadata)
             .build()
     }
+
+    private suspend fun isGrantedLocalUri(uri: String): Boolean =
+        uri.startsWith("content://") && runCatching { local.folderOf(uri) }.getOrNull() != null
 
     private fun localItemFromRequest(id: MediaId.LocalItem, request: MediaItem): MediaItem {
         val uri = Uri.parse(id.uri)

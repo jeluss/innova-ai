@@ -279,8 +279,64 @@ class SafetyControllerImplTest {
         stoppedFor(c, 5_000)
         assertTrue(c.confirmParked())
         assertTrue(c.confirmParked())
-        c.onCarSpeed(0f)
-        waitMs(30_000)
+        repeat(6) {
+            c.onCarSpeed(0f)
+            waitMs(5_000)
+        }
         assertEquals(MotionState.PARKED, c.state.value.motion)
+    }
+
+    @Test
+    fun staleCarSpeedWithoutGpsDropsParkedAndClearsConfirmation() = runTest {
+        val c = controller()
+        stoppedFor(c, 5_000)
+        assertTrue(c.confirmParked())
+        waitMs(SafetyControllerImpl.CAR_SPEED_STALE_MS + 1)
+        val s = c.state.value
+        assertEquals(MotionState.UNKNOWN, s.motion)
+        assertFalse(s.userConfirmedParked)
+        assertFalse(s.videoAllowedOn(DisplayTarget.CAR_SCREEN))
+        // Samples resume: a new full hold period and a new confirmation are required.
+        c.onCarSpeed(0f)
+        waitMs(5_000)
+        assertEquals(MotionState.STOPPED_UNCONFIRMED, c.state.value.motion)
+    }
+
+    @Test
+    fun staleCarSpeedIsTrustedWhileFreshGpsAgrees() = runTest {
+        val gps = FakeGps()
+        val c = controller(gps)
+        stoppedFor(c, 5_000)
+        assertTrue(c.confirmParked())
+        repeat(5) {
+            gps.fixes.tryEmit(GpsSpeedFix(0.5f, 0L))
+            waitMs(5_000)
+        }
+        assertEquals(MotionState.PARKED, c.state.value.motion)
+    }
+
+    @Test
+    fun gpsJitterBreaksStationaryAndRequiresNewConfirmation() = runTest {
+        val gps = FakeGps()
+        val c = controller(gps)
+        stoppedFor(c, 5_000)
+        assertTrue(c.confirmParked())
+        gps.fixes.tryEmit(GpsSpeedFix(5f, 0L)) // between parked (<3) and moving (>8) thresholds
+        runCurrent()
+        assertEquals(MotionState.UNKNOWN, c.state.value.motion)
+        gps.fixes.tryEmit(GpsSpeedFix(0f, 0L))
+        runCurrent()
+        assertEquals(MotionState.STOPPED_UNCONFIRMED, c.state.value.motion)
+    }
+
+    @Test
+    fun phoneVideoBlockedWhileConnectedWithoutAnyMotionSignal() = runTest {
+        val c = controller()
+        c.onCarConnectionChanged(true)
+        runCurrent()
+        c.onCarSpeedUnavailable()
+        assertFalse(c.state.value.videoAllowedOn(DisplayTarget.PHONE))
+        c.onCarConnectionChanged(false)
+        assertTrue(c.state.value.videoAllowedOn(DisplayTarget.PHONE))
     }
 }

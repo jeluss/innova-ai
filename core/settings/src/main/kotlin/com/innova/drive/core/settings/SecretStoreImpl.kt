@@ -95,8 +95,9 @@ class SecretStoreImpl @Inject constructor(
             val plain = cipher.decrypt(EncryptedValue(decode(iv), decode(ct)), aad(key))
             String(plain, Charsets.UTF_8)
         } catch (e: Exception) {
-            // Undecryptable (key invalidated / tampered). Drop it; never surface the cause text.
-            put(key, null)
+            // Only a permanently undecryptable value (tampered / key invalidated) is dropped. Transient
+            // Keystore errors keep the stored value so the user's key is not lost. Never surface the cause.
+            if (e.isPermanentDecryptFailure()) put(key, null)
             null
         }
     }
@@ -126,4 +127,15 @@ class SecretStoreImpl @Inject constructor(
     private fun ctKey(key: SecretKey) = stringPreferencesKey("${key.name.lowercase()}_ct")
     private fun encode(b: ByteArray): String = Base64.encodeToString(b, Base64.NO_WRAP)
     private fun decode(s: String): ByteArray = Base64.decode(s, Base64.NO_WRAP)
+}
+
+private fun Throwable.isPermanentDecryptFailure(): Boolean {
+    var t: Throwable? = this
+    while (t != null) {
+        if (t is javax.crypto.AEADBadTagException || t is android.security.keystore.KeyPermanentlyInvalidatedException ||
+            t is java.security.UnrecoverableKeyException || t is IllegalArgumentException
+        ) return true
+        t = t.cause
+    }
+    return false
 }

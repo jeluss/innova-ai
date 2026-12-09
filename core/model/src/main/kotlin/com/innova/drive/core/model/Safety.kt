@@ -26,8 +26,11 @@ data class SafetyState(
 ) {
     /** Whether video/TV/browser may be shown on the given display. */
     fun videoAllowedOn(target: DisplayTarget): Boolean = when (target) {
-        // Phone (not projected): allowed unless we have evidence of driving while connected to a car.
-        DisplayTarget.PHONE -> !(carConnected && motion == MotionState.MOVING)
+        // Phone (not projected): always allowed when no car is connected. While connected, blocked when
+        // moving, and also when there is no motion signal at all (no car speed, no fresh GPS), because then
+        // driving could never be detected.
+        DisplayTarget.PHONE -> !carConnected ||
+            (motion != MotionState.MOVING && (carSpeedAvailable || lastGpsSpeedKmh != null))
         DisplayTarget.CAR_SCREEN -> carConnected && motion == MotionState.PARKED
     }
 }

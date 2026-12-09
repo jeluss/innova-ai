@@ -3,7 +3,9 @@ package com.innova.drive.core.network
 import com.innova.drive.core.common.Backoff
 import com.innova.drive.core.common.retryWithBackoff
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.Json
 import okhttp3.Call
@@ -31,8 +33,11 @@ suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
 /**
  * Executes [request] and returns the body as text. Non-2xx → [HttpStatusException] (body discarded).
  * [maxBytes] guards against unexpectedly huge bodies.
+ *
+ * The body is read on [Dispatchers.IO]: callers include the media service and car screens, which run on
+ * the main thread (reading a socket there throws NetworkOnMainThreadException or blocks the UI).
  */
-suspend fun OkHttpClient.fetchText(request: Request, maxBytes: Long = 8L * 1024 * 1024): String {
+suspend fun OkHttpClient.fetchText(request: Request, maxBytes: Long = 8L * 1024 * 1024): String = withContext(Dispatchers.IO) {
     newCall(request).await().use { response ->
         if (!response.isSuccessful) {
             throw HttpStatusException(response.code, response.header("Retry-After")?.trim()?.toLongOrNull())
@@ -40,7 +45,7 @@ suspend fun OkHttpClient.fetchText(request: Request, maxBytes: Long = 8L * 1024 
         val body = response.body ?: throw UnexpectedResponseException("empty body")
         val length = body.contentLength()
         if (length > maxBytes) throw UnexpectedResponseException("body too large: $length")
-        return body.source().use { source ->
+        body.source().use { source ->
             source.request(maxBytes + 1)
             if (source.buffer.size > maxBytes) throw UnexpectedResponseException("body too large")
             source.buffer.readUtf8()
@@ -51,6 +56,10 @@ suspend fun OkHttpClient.fetchText(request: Request, maxBytes: Long = 8L * 1024 
 /** Executes [request] and decodes a JSON body. Non-JSON bodies (HTML error pages) → [UnexpectedResponseException]. */
 suspend fun <T> OkHttpClient.fetchJson(request: Request, json: Json, deserializer: DeserializationStrategy<T>): T {
     val text = fetchText(request)
+    return withContext(Dispatchers.Default) { decodeJsonText(text, json, deserializer) }
+}
+
+private fun <T> decodeJsonText(text: String, json: Json, deserializer: DeserializationStrategy<T>): T {
     val trimmed = text.trimStart()
     if (!(trimmed.startsWith("{") || trimmed.startsWith("["))) {
         throw UnexpectedResponseException("expected JSON, got: " + trimmed.take(40).replace(Regex("\\s+"), " "))
