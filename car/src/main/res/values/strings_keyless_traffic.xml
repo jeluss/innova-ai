@@ -17,10 +17,8 @@
     <string name="car_traffic_no_flow">Yakında ölçüm yok</string>
     <string name="car_traffic_incidents">%1$d olay bildirildi</string>
     <string name="car_traffic_no_incidents">Bildirilen olay yok</string>
-    <string name="car_traffic_source">Kaynak: TomTom • %1$s</string>
-    <string name="car_traffic_source_stale">Kaynak: TomTom • %1$s (güncel değil)</string>
     <string name="car_traffic_detail_failed">Ayrıntılı trafik alınamadı</string>
-    <string name="car_traffic_invalid_key">TomTom anahtarı geçersiz (isteğe bağlı)</string>
+    <string name="car_traffic_invalid_key">TomTom anahtarı geçersiz</string>
     <string name="car_congestion_FREE">Akıcı</string>
     <string name="car_congestion_LIGHT">Hafif yoğun</string>
     <string name="car_congestion_MODERATE">Yoğun</string>

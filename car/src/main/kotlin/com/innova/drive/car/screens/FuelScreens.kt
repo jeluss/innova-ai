@@ -149,7 +149,6 @@ internal class FuelDetailScreen(
                                 carContext.getString(R.string.car_updated_at, CarFormat.timestamp(p.updatedAt, now)),
                             ),
                         )
-                        .addText(carContext.getString(R.string.car_source, p.sourceName))
                         .build(),
                 )
             }

@@ -9,6 +9,11 @@ Turkish UI by default. No OBD2/CAN. No root. No fake data.
 - `PROGRESS.md` — current status; update it at the end of every work session.
 - `docs/API_RESEARCH.md` — verified external endpoints.
 
+## UI copy (user requirement)
+Professional, short, product-like Turkish. No disclaimer/meta text in screens or notifications ("tahmini", "gerçek veri",
+"erken uyarı değildir", data-source footers, "isteğe bağlı" explainers, car trivia like Elantra consumption). Licence
+attributions live only in phone Ayarlar → Hakkında → Veri kaynakları. Data stays truthful by what is shown, not by narration.
+
 ## Commands
 ```
 export ANDROID_HOME=/opt/android-sdk          # cloud container; CI uses setup-java + preinstalled SDK

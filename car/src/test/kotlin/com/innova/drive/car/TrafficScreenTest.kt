@@ -120,7 +120,7 @@ class TrafficScreenTest {
     }
 
     @Test
-    fun tomTomDetailShownWithSourceWhenKeyConfigured() {
+    fun tomTomDetailShownWithUpdateTimeWhenKeyConfigured() {
         t.traffic.result = DataResult.Success(
             TrafficSummary(HERE, FlowSegment(null, 41, 70, CongestionLevel.MODERATE, 0.98), emptyList()),
             DataProvenance("TomTom Traffic", NOW),
@@ -128,7 +128,7 @@ class TrafficScreenTest {
         val first = list().rows().first()
         assertEquals("Trafik: Yoğun", first.title.toString())
         assertEquals("41 km/sa (serbest akış 70 km/sa) • Bildirilen olay yok", first.texts[0].toString())
-        assertTrue(first.texts[1].toString().startsWith("Kaynak: TomTom • "))
+        assertTrue(first.texts[1].toString().startsWith("Güncelleme "))
     }
 
     @Test

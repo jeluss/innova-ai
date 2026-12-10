@@ -21,7 +21,9 @@ yardımcısı. Türkçe. Root, OBD2 veya araç kodlaması gerektirmez.
 1. Telefonda Android Auto ayarlarını açın (Ayarlar → Bağlı cihazlar → Android Auto).
 2. En alttaki **Sürüm** satırına 10 kez dokunun → geliştirici modu açılır.
 3. Sağ üst menü (⋮) → **Geliştirici ayarları** → **Bilinmeyen kaynaklar** seçeneğini açın.
-4. Android Auto → **Başlatıcıyı özelleştir** → INNOVA Drive simgelerini etkinleştirin.
+
+APK ile kurulumda araç ekranında **medya** bölümü (radyo, yerel müzik) görünür. Yakıt, yerler, hava, eczane gibi
+araç ekranları Android Auto kuralı gereği yalnızca **Google Play** üzerinden (ör. dahili test kanalı) kurulumda görünür.
 Ayrıntılar ve bilinen sınırlamalar: `COMPATIBILITY.md`.
 
 ## Belgeler
