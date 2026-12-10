@@ -21,7 +21,9 @@ INNOVA therefore ships three tiers in one APK:
 | 2 | `InnovaPoiCarAppService` (`:car`) — Car App Library, category **POI** | Official templates | Enabled by default. Fuel, nearby places, weather, trip as list/pane/grid templates; navigation handed to Google Maps via `CarContext.startCarApp(ACTION_NAVIGATE)`. Does not compete with Maps. |
 | 3 | `InnovaSurfaceCarAppService` (`:car`) — Car App Library, category **NAVIGATION** + `ACCESS_SURFACE` | Official library, non-standard use | **Disabled by default** (`android:enabled="false"`). Phone setting "Gelişmiş araç ekranı (deneysel)" swaps tier 2 ↔ tier 3 with `PackageManager.setComponentEnabledSetting` (never both enabled). Renders the full INNOVA Compose UI (`:ui:car`) into a `VirtualDisplay` + `Presentation`; touch from `SurfaceCallback.onClick/onScroll/onFling/onScale`. Required for video/TV on the car screen. Risk: AA may treat it as the active map app; must be verified on the real car. |
 
-Sideloaded car apps require Android Auto developer settings → "Unknown sources". Documented in COMPATIBILITY.md.
+Sideloaded builds: AA "Unknown sources" enables the media tier only; it does not apply to Car App Library apps
+(developer.android.com/training/cars/testing). Tiers 2/3 appear on a real car only when installed from Google Play
+(internal test track / internal app sharing). Documented in COMPATIBILITY.md.
 
 Google Maps is never re-implemented. Destinations are sent with `google.navigation:` intents (phone) or
 `CarContext.ACTION_NAVIGATE` with `geo:` URI (car). We never claim to read Maps' active route.

@@ -98,12 +98,12 @@ internal class TripScreen(carContext: CarContext, deps: CarScreenDependencies) :
         val rows = buildList {
             val trip = data.trip
             if (trip == null) {
-                add(Row.Builder().setTitle(carContext.getString(R.string.car_trip_none)).addText(carContext.getString(R.string.car_trip_none_detail)).build())
+                add(Row.Builder().setTitle(carContext.getString(R.string.car_tpl_trip_none)).build())
             } else {
                 add(
                     Row.Builder()
-                        .setTitle(carContext.getString(R.string.car_trip_distance, CarFormat.distance(trip.distanceMeters)))
-                        .addText(carContext.getString(R.string.car_trip_duration, CarFormat.duration(carContext, trip.totalDuration)))
+                        .setTitle(carContext.getString(R.string.car_tpl_trip_distance, CarFormat.distance(trip.distanceMeters)))
+                        .addText(carContext.getString(R.string.car_tpl_trip_duration, CarFormat.duration(carContext, trip.totalDuration)))
                         .addText(carContext.getString(R.string.car_trip_moving, CarFormat.duration(carContext, trip.movingDuration)))
                         .build(),
                 )

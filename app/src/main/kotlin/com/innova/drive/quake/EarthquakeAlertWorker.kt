@@ -106,7 +106,6 @@ class EarthquakeAlertWorker(context: Context, params: WorkerParameters) : Corout
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
             .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body + "\n" + ctx.getString(R.string.quake_notification_disclaimer)))
             .setSubText(ctx.getString(R.string.quake_notification_source))
             .setCategory(NotificationCompat.CATEGORY_EVENT)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -145,9 +144,7 @@ class EarthquakeAlertWorker(context: Context, params: WorkerParameters) : Corout
             val nm = context.getSystemService(NotificationManager::class.java) ?: return
             if (nm.getNotificationChannel(CHANNEL) != null) return
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, context.getString(R.string.quake_channel_name), NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = context.getString(R.string.quake_notification_disclaimer)
-                },
+                NotificationChannel(CHANNEL, context.getString(R.string.quake_channel_name), NotificationManager.IMPORTANCE_HIGH),
             )
         }
     }

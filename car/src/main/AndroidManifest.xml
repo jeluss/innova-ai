@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Car speed (CarHardwareManager) feeds the safety controller; may still be unavailable on a given car. -->
     <uses-permission android:name="com.google.android.gms.permission.CAR_SPEED" />
+    <!-- Same API on Android Automotive OS (never requested on phones; CarSpeedBridge picks by device type). -->
+    <uses-permission android:name="android.car.permission.CAR_SPEED" />
     <!-- Tier 3 (experimental surface): NAVIGATION category apps need these. -->
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Root tabs / overflow (Android Auto shows at most 4 tabs) -->
+    <string name="media_node_more">Diğer</string>
+
+    <!-- Group titles (contiguous groups in a list) -->
+    <string name="media_group_shortcuts">Kısayollar</string>
+    <string name="media_group_genres">Türler</string>
+    <string name="media_group_today">Bugün</string>
+    <string name="media_group_yesterday">Dün</string>
+    <string name="media_group_earlier">Daha önce</string>
+    <string name="media_group_favorites">Favorilerim</string>
+    <string name="media_group_stations">İstasyonlar</string>
+
+    <!-- Empty states: short title only -->
+    <string name="media_empty_favorites">Henüz favori yok</string>
+    <string name="media_empty_recents">Henüz dinlenen radyo yok</string>
+    <string name="media_empty_history">Henüz çalınan yok</string>
+    <string name="media_empty_local">Müzik klasörü yok</string>
+    <string name="media_empty_folder">Ses dosyası yok</string>
+    <string name="media_empty_category">İstasyon yok</string>
+    <string name="media_empty_search">“%1$s” için sonuç yok</string>
+
+    <!-- Custom playback action (favourite toggle) -->
+    <string name="media_action_favorite_add">Favorilere ekle</string>
+    <string name="media_action_favorite_remove">Favorilerden çıkar</string>
+    <string name="media_favorite_unavailable">Bu öğe favorilere eklenemez.</string>
+
+    <!-- Voice -->
+    <string name="media_error_voice_no_match">“%1$s” adlı bir istasyon bulunamadı.</string>
+    <string name="media_error_resume_disabled">Otomatik devam kapalı. Telefonda Ayarlar › “Bağlanınca çalmaya devam et” ile açabilirsiniz.</string>
+</resources>

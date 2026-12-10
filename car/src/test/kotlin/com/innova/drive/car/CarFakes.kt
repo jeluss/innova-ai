@@ -40,6 +40,20 @@ import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
 import java.util.Optional
+import com.innova.drive.core.model.EarthquakeFeed
+import com.innova.drive.core.model.EarthquakeRepository
+import com.innova.drive.core.model.OnDutyPharmacies
+import com.innova.drive.core.model.Pharmacy
+import com.innova.drive.core.model.PharmacyCoverage
+import com.innova.drive.core.model.PharmacyDuty
+import com.innova.drive.core.model.PharmacyDutyStatus
+import com.innova.drive.core.model.PharmacyRepository
+import com.innova.drive.core.model.SpeedLimitQuery
+import com.innova.drive.core.model.SpeedLimitReading
+import com.innova.drive.core.model.SpeedLimitRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -127,6 +141,53 @@ internal class FakeFavorites : FavoriteLocationRepository {
     }
 }
 
+internal class FakePharmacy : PharmacyRepository {
+    override val coverage = listOf(
+        PharmacyCoverage(35, "İzmir", "İzmir Büyükşehir Belediyesi Açık Veri", "https://source.example.test/izmir", "CC BY 4.0"),
+        PharmacyCoverage(6, "Ankara", "Ankara Eczacı Odası", "https://source.example.test/ankara", "Ankara Eczacı Odası"),
+    )
+    var onDuty: DataResult<OnDutyPharmacies> = DataResult.Error(AppError.Unsupported("pharmacy-duty:34"))
+    var nearby: DataResult<List<Pharmacy>> = ok(emptyList())
+    var nearbyCalls = 0
+    override suspend fun onDutyNear(near: GeoPoint, forceRefresh: Boolean) = onDuty
+    override suspend fun onDutyInProvince(plateCode: Int, near: GeoPoint?, forceRefresh: Boolean) = onDuty
+    override suspend fun nearbyDutyUnknown(near: GeoPoint, radiusMeters: Int, forceRefresh: Boolean): DataResult<List<Pharmacy>> {
+        nearbyCalls++
+        return nearby
+    }
+}
+
+internal class FakeEarthquakes : EarthquakeRepository {
+    var result: DataResult<EarthquakeFeed> = ok(EarthquakeFeed(emptyList(), emptyMap(), emptySet()))
+    val requests = mutableListOf<Pair<GeoPoint?, Double>>()
+    override suspend fun recent(near: GeoPoint?, window: java.time.Duration, minMagnitude: Double, forceRefresh: Boolean): DataResult<EarthquakeFeed> {
+        requests += near to minMagnitude
+        return result
+    }
+}
+
+internal class FakeSpeedLimit : SpeedLimitRepository {
+    val readings = MutableSharedFlow<DataResult<SpeedLimitReading>>(replay = 1)
+    var collectors = 0
+    override suspend fun lookup(query: SpeedLimitQuery, forceRefresh: Boolean): DataResult<SpeedLimitReading> = DataResult.Error(AppError.NoData)
+    override fun observe(positions: Flow<SpeedLimitQuery>): Flow<DataResult<SpeedLimitReading>> = readings
+    override fun observeCurrentLocation(): Flow<DataResult<SpeedLimitReading>> = readings.onStart { collectors++ }
+}
+
+internal fun pharmacy(id: String, status: PharmacyDutyStatus, distance: Double?, phone: String? = "0232 123 45 67") = Pharmacy(
+    id = id,
+    name = "Eczane $id",
+    address = "Adres $id",
+    phone = phone,
+    location = GeoPoint(38.42, 27.14),
+    distanceMeters = distance,
+    district = "Konak",
+    note = null,
+    dutyStatus = status,
+    duty = if (status == PharmacyDutyStatus.ON_DUTY) PharmacyDuty(java.time.LocalDate.of(2026, 12, 8), null, "2026-12-08") else null,
+    sourceName = if (status == PharmacyDutyStatus.ON_DUTY) "İzmir Büyükşehir Belediyesi Açık Veri" else "OpenStreetMap",
+)
+
 internal class TestDeps(context: Context) {
     val fuel = FakeFuel()
     val places = FakePlaces()
@@ -137,6 +198,9 @@ internal class TestDeps(context: Context) {
     val location = FakeLocation()
     val traffic = FakeTraffic()
     val favorites = FakeFavorites()
+    val pharmacy = FakePharmacy()
+    val earthquake = FakeEarthquakes()
+    val speedLimit = FakeSpeedLimit()
     val deps = CarScreenDependencies(
         fuel = fuel,
         places = places,
@@ -150,6 +214,9 @@ internal class TestDeps(context: Context) {
         surfaceContent = Optional.empty(),
         traffic = traffic,
         favorites = favorites,
+        pharmacy = pharmacy,
+        earthquake = earthquake,
+        speedLimit = speedLimit,
     )
 }
 

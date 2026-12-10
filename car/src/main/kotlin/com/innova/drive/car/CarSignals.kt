@@ -60,20 +60,27 @@ class CarSpeedBridge(
     private val safety: SafetyController,
 ) {
     private var carInfoListenerRegistered = false
-    private val listener = OnCarDataAvailableListener<Speed> { speed -> safety.onCarSpeed(speedMetersPerSecond(speed)) }
+    private var stopped = false
+    private val listener = OnCarDataAvailableListener<Speed> { speed ->
+        if (!stopped) safety.onCarSpeed(speedMetersPerSecond(speed))
+    }
 
     fun start() {
+        stopped = false
         if (carContext.safeApiLevel() < MIN_HARDWARE_API) {
             safety.onCarSpeedUnavailable()
             return
         }
-        if (ContextCompat.checkSelfPermission(carContext, CAR_SPEED_PERMISSION) != PackageManager.PERMISSION_GRANTED) {
-            // CAR_SPEED may be a runtime permission; without it PARKED (and car-screen video) is unreachable.
-            // The host shows the request on the phone. Until granted, speed stays "unavailable".
+        val permission = speedPermission(isAutomotive(carContext))
+        if (ContextCompat.checkSelfPermission(carContext, permission) != PackageManager.PERMISSION_GRANTED) {
+            // CAR_SPEED is a runtime permission; without it PARKED (and car-screen video) is unreachable, which is safe.
+            // The host shows the request (on the phone for Android Auto). Asked at most once per process so a user who
+            // declined is not asked again on every reconnect; the phone app can ask again from its settings.
             safety.onCarSpeedUnavailable()
+            if (!PermissionRequests.shouldAsk(permission)) return
             try {
-                carContext.requestPermissions(listOf(CAR_SPEED_PERMISSION)) { granted, _ ->
-                    if (CAR_SPEED_PERMISSION in granted) registerListener()
+                carContext.requestPermissions(listOf(permission)) { granted, _ ->
+                    if (!stopped && permission in granted) registerListener()
                 }
             } catch (e: RuntimeException) {
                 Log.w(TAG, "could not request CAR_SPEED", e)
@@ -84,7 +91,7 @@ class CarSpeedBridge(
     }
 
     private fun registerListener() {
-        if (carInfoListenerRegistered) return
+        if (carInfoListenerRegistered || stopped) return
         try {
             val hardware = carContext.getCarService(CarHardwareManager::class.java)
             hardware.carInfo.addSpeedListener(ContextCompat.getMainExecutor(carContext), listener)
@@ -101,6 +108,7 @@ class CarSpeedBridge(
     }
 
     fun stop() {
+        stopped = true
         if (carInfoListenerRegistered) {
             try {
                 carContext.getCarService(CarHardwareManager::class.java).carInfo.removeSpeedListener(listener)
@@ -120,7 +128,15 @@ class CarSpeedBridge(
 
     companion object {
         private const val TAG = "CarSpeedBridge"
+        /** Android Auto (projection) permission for `CarInfo.addSpeedListener`. */
         const val CAR_SPEED_PERMISSION = "com.google.android.gms.permission.CAR_SPEED"
+        /** Android Automotive OS permission for the same API (developer.android.com/training/cars/apps/library/car-hardware-api). */
+        const val AAOS_CAR_SPEED_PERMISSION = "android.car.permission.CAR_SPEED"
+
+        fun speedPermission(automotive: Boolean): String = if (automotive) AAOS_CAR_SPEED_PERMISSION else CAR_SPEED_PERMISSION
+
+        fun isAutomotive(context: Context): Boolean =
+            runCatching { context.packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE) }.getOrDefault(false)
         /** CarHardwareManager requires Car API level 3. */
         const val MIN_HARDWARE_API = 3
 
@@ -133,4 +149,14 @@ class CarSpeedBridge(
         private fun CarValue<Float>.successValue(): Float? =
             if (status == CarValue.STATUS_SUCCESS) value?.takeIf { !it.isNaN() } else null
     }
+}
+
+/** Remembers which permissions the car session already asked for in this process. */
+internal object PermissionRequests {
+    private val asked = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    /** True the first time per process for [permission]. */
+    fun shouldAsk(permission: String): Boolean = asked.add(permission)
+
+    fun resetForTest() = asked.clear()
 }

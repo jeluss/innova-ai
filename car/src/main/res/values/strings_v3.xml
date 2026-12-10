@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home grid -->
+    <string name="car_tile_pharmacy">Nöbetçi eczane</string>
+    <string name="car_tile_earthquake">Depremler</string>
+    <string name="car_tile_speed_limit">Hız sınırı</string>
+    <string name="car_tile_more">Diğer</string>
+    <string name="car_more_title">Diğer</string>
+
+    <!-- Pharmacy -->
+    <string name="car_pharmacy_title_on_duty">Nöbetçi eczaneler</string>
+    <string name="car_pharmacy_title_unknown">Eczaneler</string>
+    <string name="car_pharmacy_on_duty">Nöbetçi</string>
+    <string name="car_pharmacy_on_duty_date">Nöbetçi (%1$s)</string>
+    <string name="car_pharmacy_on_duty_from">Nöbetçi • %1$s itibarıyla</string>
+    <string name="car_pharmacy_empty">Yakında eczane yok</string>
+    <string name="car_pharmacy_status">Durum</string>
+    <string name="car_pharmacy_note">Not</string>
+    <string name="car_action_call">Ara</string>
+    <string name="car_call_failed">Arama başlatılamadı.</string>
+
+    <!-- Earthquakes (last 24 h, M ≥ 3.0) -->
+    <string name="car_quake_title">Depremler</string>
+    <string name="car_quake_row_title">M%1$s • %2$s</string>
+    <string name="car_quake_depth">%1$s km derinlik</string>
+    <string name="car_quake_distance">%1$s uzakta</string>
+    <string name="car_quake_none">Son 24 saatte M%1$s+ deprem yok</string>
+
+    <!-- Speed limit (OSM; speed cameras are never shown, KTY md. 101) -->
+    <string name="car_speed_title">Hız sınırı</string>
+    <string name="car_speed_row_limit">Hız sınırı</string>
+    <string name="car_speed_row_road">Yol</string>
+    <string name="car_speed_value">%1$d km/s</string>
+    <string name="car_speed_none">—</string>
+    <string name="car_speed_disabled">Hız sınırı kapalı</string>
+
+</resources>

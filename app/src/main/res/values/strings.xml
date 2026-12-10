@@ -4,6 +4,20 @@
     <string name="quake_channel_name">Deprem bildirimleri</string>
     <string name="quake_notification_title">Deprem M%1$s · %2$s</string>
     <string name="quake_notification_distance">size ~%1$d km</string>
-    <string name="quake_notification_disclaimer">Erken uyarı değildir; deprem olduktan sonra AFAD/Kandilli tarafından yayımlanan bilgidir.</string>
-    <string name="quake_notification_source">AFAD · Kandilli Rasathanesi</string>
+    <string name="quake_notification_source">AFAD · Kandilli</string>
+    <string name="parking_channel_name">Park yeri</string>
+    <string name="parking_auto_note">Otomatik kaydedildi</string>
+    <string name="parking_saved_title">Park yeri kaydedildi</string>
+    <string name="parking_saved_text">Arabanıza yürüyerek dönmek için dokunun.</string>
+    <string name="weather_alert_channel">Yol hava durumu uyarıları</string>
+    <string name="weather_alert_title">Yolda dikkat</string>
+    <string name="weather_alert_line_moderate">%1$s: %2$s riski</string>
+    <string name="weather_alert_line_high">%1$s: YÜKSEK %2$s riski</string>
+    <string name="weather_alert_place_here">Bulunduğunuz yer</string>
+    <string name="weather_alert_place_home">Ev</string>
+    <string name="weather_alert_place_work">İş</string>
+    <string name="weather_alert_risk_icing">buzlanma</string>
+    <string name="weather_alert_risk_fog">sis</string>
+    <string name="weather_alert_risk_wind">kuvvetli rüzgâr</string>
+    <string name="weather_alert_risk_rain">yoğun yağış</string>
 </resources>

@@ -3,6 +3,7 @@ package com.innova.drive.media
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -18,6 +19,8 @@ import com.innova.drive.core.model.LocalMediaRepository
 import com.innova.drive.core.model.RadioCategory
 import com.innova.drive.core.model.RadioRepository
 import com.innova.drive.core.model.RadioStation
+import java.time.Instant
+import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -45,6 +48,9 @@ class MediaLibraryTree(
     /** False in low-data mode: no artwork URLs are handed out (ARCHITECTURE §3). */
     private val artworkEnabled: suspend () -> Boolean = { true },
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Remote artwork URL → local URI Android Auto can load (see [ArtworkProvider]). */
+    private val artworkUri: (String?) -> Uri? = { ArtworkUris.contentUriFor(context, it) },
+    private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) {
     private val stations = ConcurrentHashMap<String, RadioStation>()
     /** Station id → id of the list it was last browsed in (used to build a skip-able queue). */
@@ -68,6 +74,22 @@ class MediaLibraryTree(
     fun rootExtras(): Bundle = Bundle().apply {
         putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
         putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
+        // Shows the search button in Android Auto's browse view (legacy key, read by AA).
+        putBoolean(EXTRA_SEARCH_SUPPORTED, true)
+    }
+
+    /** The root tabs in priority order (a host with a lower root limit gets the first ones + "Diğer"). */
+    private fun tabs(): List<MediaItem> = listOf(favoritesNode(), radioNode(), historyNode(), localNode())
+
+    /**
+     * Root children for a host that allows [limit] root children (hint `EXTRAS_KEY_ROOT_CHILDREN_LIMIT`, normally 4).
+     * All tabs are browsable, as AA requires (`ROOT_CHILDREN_SUPPORTED_FLAGS` = browsable).
+     */
+    fun rootChildren(limit: Int): List<MediaItem> {
+        val all = tabs()
+        val max = if (limit <= 0) DEFAULT_ROOT_LIMIT else limit
+        if (all.size <= max) return all
+        return all.take(max - 1) + moreNode()
     }
 
     suspend fun item(rawId: String): TreeResult<MediaItem> {
@@ -81,6 +103,8 @@ class MediaLibraryTree(
             is MediaId.RadioCategoryNode -> categoryNode(id.category)
             MediaId.Local -> localNode()
             MediaId.History -> historyNode()
+            MediaId.More -> moreNode()
+            is MediaId.Info -> null
             is MediaId.LocalFolder -> localFolderNode(id.folderUri, name = Uri.parse(id.folderUri).lastPathSegment ?: id.folderUri, count = null)
             is MediaId.Station -> findStation(id.stationId)?.let { stationItem(it, art) }
                 ?: history.find(id.raw)?.let { historyItem(it, art) }
@@ -89,36 +113,78 @@ class MediaLibraryTree(
         return item?.let { TreeResult.Ok(it) } ?: notFound()
     }
 
-    suspend fun children(parentId: String, page: Int = 0, pageSize: Int = Int.MAX_VALUE): TreeResult<List<MediaItem>> {
+    suspend fun children(
+        parentId: String,
+        page: Int = 0,
+        pageSize: Int = Int.MAX_VALUE,
+        rootLimit: Int = DEFAULT_ROOT_LIMIT,
+    ): TreeResult<List<MediaItem>> {
         val id = MediaId.parse(parentId) ?: return notFound()
         val all: TreeResult<List<MediaItem>> = when (id) {
-            MediaId.Root -> TreeResult.Ok(listOf(radioNode(), localNode(), historyNode()))
+            MediaId.Root -> TreeResult.Ok(rootChildren(rootLimit))
+            MediaId.More -> {
+                val max = if (rootLimit <= 0) DEFAULT_ROOT_LIMIT else rootLimit
+                val all = tabs()
+                TreeResult.Ok(if (all.size > max) all.drop(max - 1) else all)
+            }
             MediaId.Radio -> TreeResult.Ok(
-                listOf(favoritesNode(), radioRecentsNode()) + RadioCategory.entries.map(::categoryNode),
+                listOf(radioRecentsNode().withGroup(context.getString(R.string.media_group_shortcuts))) +
+                    RadioCategory.entries.map { categoryNode(it).withGroup(context.getString(R.string.media_group_genres)) },
             )
-            MediaId.RadioFavorites -> TreeResult.Ok(stationItems(id.raw, radio.favorites.firstOrEmpty()))
-            MediaId.RadioRecents -> TreeResult.Ok(stationItems(id.raw, radio.recents.firstOrEmpty()))
+            MediaId.RadioFavorites -> TreeResult.Ok(
+                stationItems(id.raw, radio.favorites.firstOrEmpty())
+                    .ifEmpty { listOf(info("favorites", R.string.media_empty_favorites)) },
+            )
+            MediaId.RadioRecents -> TreeResult.Ok(
+                stationItems(id.raw, radio.recents.firstOrEmpty())
+                    .ifEmpty { listOf(info("recents", R.string.media_empty_recents)) },
+            )
             is MediaId.RadioCategoryNode -> when (val r = radio.stations(id.category)) {
-                is DataResult.Success -> TreeResult.Ok(stationItems(id.raw, r.data))
-                is DataResult.Error -> r.cached?.let { TreeResult.Ok(stationItems(id.raw, it)) } ?: TreeResult.Failed(r.error.toSessionError())
+                is DataResult.Success -> TreeResult.Ok(categoryItems(id.raw, r.data))
+                is DataResult.Error -> r.cached?.let { TreeResult.Ok(categoryItems(id.raw, it)) } ?: TreeResult.Failed(r.error.toSessionError())
             }
             MediaId.Local -> TreeResult.Ok(
-                local.folders.firstOrEmpty().map { localFolderNode(it.uri, it.name, it.itemCount) },
+                local.folders.firstOrEmpty().map { localFolderNode(it.uri, it.name, it.itemCount) }
+                    .ifEmpty { listOf(info("local", R.string.media_empty_local)) },
             )
             is MediaId.LocalFolder -> when (val r = local.items(id.folderUri, LocalMediaKind.AUDIO)) {
-                is DataResult.Success -> TreeResult.Ok(localItemsOf(id.folderUri, r.data))
-                is DataResult.Error -> r.cached?.let { TreeResult.Ok(localItemsOf(id.folderUri, it)) } ?: TreeResult.Failed(r.error.toSessionError())
+                is DataResult.Success -> TreeResult.Ok(folderItems(id.folderUri, r.data))
+                is DataResult.Error -> r.cached?.let { TreeResult.Ok(folderItems(id.folderUri, it)) } ?: TreeResult.Failed(r.error.toSessionError())
             }
             MediaId.History -> {
                 val art = artworkEnabled()
-                TreeResult.Ok(history.entries().map { historyItem(it, art) })
+                val entries = history.entries()
+                TreeResult.Ok(
+                    entries.map { historyItem(it, art, group = dayGroup(it.playedAtMillis)) }
+                        .ifEmpty { listOf(info("history", R.string.media_empty_history)) },
+                )
             }
-            is MediaId.Station, is MediaId.LocalItem -> return notFound()
+            is MediaId.Station, is MediaId.LocalItem, is MediaId.Info -> return notFound()
         }
         return when (all) {
             is TreeResult.Failed -> all
             is TreeResult.Ok -> TreeResult.Ok(all.value.page(page, pageSize))
         }
+    }
+
+    private suspend fun categoryItems(containerId: String, list: List<RadioStation>): List<MediaItem> =
+        stationItems(containerId, list).ifEmpty { listOf(info("category", R.string.media_empty_category)) }
+
+    private fun folderItems(folderUri: String, items: List<LocalMediaItem>): List<MediaItem> =
+        localItemsOf(folderUri, items).ifEmpty { listOf(info("folder", R.string.media_empty_folder)) }
+
+    /** "Bugün" / "Dün" / "Daha önce" for history rows (contiguous because history is newest first). */
+    private fun dayGroup(playedAtMillis: Long): String {
+        val z = zone()
+        val today = Instant.ofEpochMilli(clock()).atZone(z).toLocalDate()
+        val day = Instant.ofEpochMilli(playedAtMillis).atZone(z).toLocalDate()
+        return context.getString(
+            when {
+                !day.isBefore(today) -> R.string.media_group_today
+                day == today.minusDays(1) -> R.string.media_group_yesterday
+                else -> R.string.media_group_earlier
+            },
+        )
     }
 
     // ------------------------------------------------------------------ search
@@ -155,7 +221,18 @@ class MediaLibraryTree(
             if (r is TreeResult.Failed) return r
         }
         val found = lastSearch?.takeIf { it.first == q }?.second.orEmpty()
-        return TreeResult.Ok(stationItems(SEARCH_CONTAINER_PREFIX + q, found).page(page, pageSize))
+        // Matching favourites first (works offline too), then the directory results without duplicates.
+        val favs = radio.favorites.firstOrEmpty().filter { VoiceQuery.bestMatch(q, listOf(it)) != null }
+        val rest = found.filter { f -> favs.none { it.id == f.id } }
+        val container = SEARCH_CONTAINER_PREFIX + q
+        remember(container, favs + rest)
+        val art = artworkEnabled()
+        val items = favs.map { stationItem(it, art).withGroup(context.getString(R.string.media_group_favorites)) } +
+            rest.map { stationItem(it, art).withGroup(context.getString(R.string.media_group_stations)) }
+        val result = items.ifEmpty {
+            if (q.isEmpty()) emptyList() else listOf(info("search", context.getString(R.string.media_empty_search, q)))
+        }
+        return TreeResult.Ok(result.page(page, pageSize))
     }
 
     // ------------------------------------------------------------------ resolution
@@ -181,25 +258,72 @@ class MediaLibraryTree(
     }
 
     /**
-     * Voice / search play ("Hey Google, X radyosunu aç"). Empty query = "play something":
-     * the last played item, else the first favourite station. Never a made-up item.
+     * Voice / search play ("Hey Google, X radyosunu aç"). Empty query = "play something": the last played item,
+     * else the first favourite station. Otherwise, in this order:
+     * 1. a favourite / recently played station whose name matches (offline, no network),
+     * 2. a genre from the structured voice extras or a query that is exactly a genre word ("haber", "caz"),
+     * 3. Radio Browser search for the raw query, then for the query without filler words ("radyosunu aç").
+     * Never a made-up item; null when nothing matches.
      */
-    suspend fun resolveSearchPlay(query: String): MediaItem? {
+    suspend fun resolveSearchPlay(query: String, extras: Bundle? = null): MediaItem? {
         val art = artworkEnabled()
         val q = query.trim()
-        if (q.isEmpty()) {
+        if (q.isEmpty() && VoiceQuery.categoryFromExtras(extras) == null) {
             history.last()?.let { return historyItem(it, art) }
             return radio.favorites.firstOrEmpty().firstOrNull()?.let {
-                remember(MediaId.RADIO_FAVORITES, listOf(it))
+                remember(MediaId.RADIO_FAVORITES, radio.favorites.firstOrEmpty())
                 stationItem(it, art)
             }
         }
-        val r = radio.search(q, limit = SEARCH_PLAY_LIMIT)
-        val list = r.dataOrNullCompat() ?: return null
-        val playable = list.filter { it.lastCheckOk }.ifEmpty { list }
-        remember(SEARCH_CONTAINER_PREFIX + q, playable)
-        return playable.firstOrNull()?.let { stationItem(it, art) }
+        val favorites = radio.favorites.firstOrEmpty()
+        VoiceQuery.bestMatch(q, favorites)?.let {
+            remember(MediaId.RADIO_FAVORITES, favorites)
+            return stationItem(it, art)
+        }
+        val recents = radio.recents.firstOrEmpty()
+        VoiceQuery.bestMatch(q, recents)?.let {
+            remember(MediaId.RADIO_RECENTS, recents)
+            return stationItem(it, art)
+        }
+        (VoiceQuery.categoryFromExtras(extras) ?: VoiceQuery.categoryFor(q))?.let { category ->
+            val list = radio.stations(category).dataOrNullCompat().orEmpty()
+            val playable = list.filter { it.lastCheckOk }.ifEmpty { list }
+            if (playable.isNotEmpty()) {
+                remember(MediaId.RadioCategoryNode(category).raw, playable)
+                return stationItem(playable.first(), art)
+            }
+        }
+        val cleaned = VoiceQuery.clean(q)
+        val queries = listOf(q, cleaned).filter { it.isNotBlank() }.distinctBy { VoiceQuery.fold(it) }
+        for (candidate in queries) {
+            val list = radio.search(candidate, limit = SEARCH_PLAY_LIMIT).dataOrNullCompat().orEmpty()
+            if (list.isEmpty()) continue
+            val playable = list.filter { it.lastCheckOk }.ifEmpty { list }
+            // A station whose name matches the spoken name beats the directory's popularity order.
+            val best = VoiceQuery.bestMatch(candidate, playable) ?: playable.first()
+            val ordered = listOf(best) + playable.filter { it.id != best.id }
+            remember(SEARCH_CONTAINER_PREFIX + q, ordered)
+            return stationItem(best, art)
+        }
+        return null
     }
+
+    // ------------------------------------------------------------------ favourites (custom action)
+
+    /** Station for a playing media id, rebuilt from history after process death if needed. */
+    suspend fun stationForFavorite(mediaId: String?): RadioStation? {
+        val id = MediaId.parse(mediaId) as? MediaId.Station ?: return null
+        findStation(id.stationId)?.let { return it }
+        val e = history.find(id.raw) ?: return null
+        // Real data the user played (name, stream URL, logo); unknown directory fields stay null.
+        return RadioStation(
+            id = id.stationId, name = e.title, streamUrl = e.playbackUri, homepage = null, faviconUrl = e.artworkUri,
+            countryCode = null, language = null, tags = emptyList(), codec = null, bitrateKbps = null,
+            lastCheckOk = true, mimeTypeHint = e.mimeType,
+        ).also { stations[it.id] = it }
+    }
+
+    suspend fun isFavorite(stationId: String): Boolean = radio.favorites.firstOrEmpty().any { it.id == stationId }
 
     /**
      * When exactly one playable item is set, expands it into its surrounding list so steering-wheel
@@ -258,7 +382,8 @@ class MediaLibraryTree(
             title = md.title?.toString() ?: md.displayTitle?.toString() ?: "",
             subtitle = md.artist?.toString() ?: md.subtitle?.toString(),
             artworkUri = (id as? MediaId.Station)?.let { stations[it.stationId]?.faviconUrl }
-                ?: md.artworkUri?.toString(),
+                ?: history.find(item.mediaId)?.artworkUri
+                ?: md.artworkUri?.toString()?.takeIf { it.startsWith("http") },
             playbackUri = uri,
             isLive = id is MediaId.Station,
             folderUri = (id as? MediaId.LocalItem)?.let { localItems[it.uri]?.folderUri ?: history.find(item.mediaId)?.folderUri },
@@ -274,12 +399,43 @@ class MediaLibraryTree(
         MediaId.RADIO, context.getString(R.string.media_node_radio), MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS,
         playableStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM,
         browsableStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM,
+        icon = R.drawable.ic_media_tab_radio,
     )
 
     private fun favoritesNode() = browsable(
         MediaId.RADIO_FAVORITES, context.getString(R.string.media_node_radio_favorites), MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS,
         playableStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM, browsableStyle = null,
+        icon = R.drawable.ic_media_tab_favorites,
     )
+
+    private fun moreNode() = browsable(
+        MediaId.MORE, context.getString(R.string.media_node_more), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
+        playableStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM,
+        browsableStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM,
+        icon = R.drawable.ic_media_tab_more,
+    )
+
+    /** Empty-state row: a short title only, neither browsable nor playable. */
+    private fun info(key: String, @StringRes title: Int): MediaItem = info(key, context.getString(title))
+
+    private fun info(key: String, title: String): MediaItem {
+        val metadata = MediaMetadata.Builder()
+            .setTitle(title)
+            .setIsBrowsable(false)
+            .setIsPlayable(false)
+            .build()
+        return MediaItem.Builder().setMediaId(MediaId.Info(key).raw).setMediaMetadata(metadata).build()
+    }
+
+    private fun iconUri(@DrawableRes res: Int): Uri? = runCatching { ArtworkUris.resourceUri(context, res) }.getOrNull()
+
+    /** Adds the group title hint; items with equal titles must be contiguous (AA groups runs). */
+    private fun MediaItem.withGroup(title: String): MediaItem {
+        val extras = Bundle(mediaMetadata.extras ?: Bundle()).apply {
+            putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, title)
+        }
+        return buildUpon().setMediaMetadata(mediaMetadata.buildUpon().setExtras(extras).build()).build()
+    }
 
     private fun radioRecentsNode() = browsable(
         MediaId.RADIO_RECENTS, context.getString(R.string.media_node_radio_recents), MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS,
@@ -295,11 +451,13 @@ class MediaLibraryTree(
         MediaId.LOCAL, context.getString(R.string.media_node_local), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
         playableStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM,
         browsableStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM,
+        icon = R.drawable.ic_media_tab_local,
     )
 
     private fun historyNode() = browsable(
         MediaId.HISTORY, context.getString(R.string.media_node_history), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
         playableStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM, browsableStyle = null,
+        icon = R.drawable.ic_media_tab_history,
     )
 
     private fun localFolderNode(uri: String, name: String, count: Int?) = browsable(
@@ -315,6 +473,7 @@ class MediaLibraryTree(
         playableStyle: Int?,
         browsableStyle: Int?,
         subtitle: String? = null,
+        @DrawableRes icon: Int? = null,
     ): MediaItem {
         val extras = Bundle().apply {
             playableStyle?.let { putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, it) }
@@ -327,6 +486,7 @@ class MediaLibraryTree(
             .setIsPlayable(false)
             .setMediaType(mediaType)
             .setExtras(extras)
+            .apply { icon?.let(::iconUri)?.let(::setArtworkUri) }
             .build()
         return MediaItem.Builder().setMediaId(id).setMediaMetadata(metadata).build()
     }
@@ -356,7 +516,7 @@ class MediaLibraryTree(
             .setIsPlayable(true)
             .setIsBrowsable(false)
             .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)
-            .apply { if (art) artworkUriOf(s.faviconUrl)?.let(::setArtworkUri) }
+            .apply { if (art) artworkUri(s.faviconUrl)?.let(::setArtworkUri) }
             .build()
         return MediaItem.Builder()
             .setMediaId(MediaId.Station(s.id).raw)
@@ -415,7 +575,7 @@ class MediaLibraryTree(
         return MediaItem.Builder().setMediaId(id.raw).setUri(uri).setMediaMetadata(metadata).build()
     }
 
-    private fun historyItem(e: HistoryEntry, art: Boolean): MediaItem {
+    private fun historyItem(e: HistoryEntry, art: Boolean, group: String? = null): MediaItem {
         val metadata = MediaMetadata.Builder()
             .setTitle(e.title)
             .setArtist(e.subtitle)
@@ -423,7 +583,8 @@ class MediaLibraryTree(
             .setIsPlayable(true)
             .setIsBrowsable(false)
             .setMediaType(if (e.isLive) MediaMetadata.MEDIA_TYPE_RADIO_STATION else MediaMetadata.MEDIA_TYPE_MUSIC)
-            .apply { if (art) artworkUriOf(e.artworkUri)?.let(::setArtworkUri) }
+            .apply { if (art) artworkUri(e.artworkUri)?.let(::setArtworkUri) }
+            .apply { if (group != null) setExtras(Bundle().apply { putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, group) }) }
             .build()
         return MediaItem.Builder()
             .setMediaId(e.mediaId)
@@ -440,12 +601,6 @@ class MediaLibraryTree(
 
     private suspend fun savedPosition(uri: String): Long =
         runCatching { local.lastPosition(uri) }.getOrDefault(0L).coerceAtLeast(0L)
-
-    private fun artworkUriOf(url: String?): Uri? {
-        if (url.isNullOrBlank()) return null
-        val uri = Uri.parse(url)
-        return uri.takeIf { it.scheme == "https" || it.scheme == "http" || it.scheme == "content" }
-    }
 
     private fun notFound(): TreeResult.Failed =
         TreeResult.Failed(SessionError(SessionError.ERROR_BAD_VALUE, context.getString(R.string.media_error_not_found)))
@@ -482,6 +637,10 @@ class MediaLibraryTree(
         private const val SEARCH_CONTAINER_PREFIX = "search:"
         private const val SEARCH_PLAY_LIMIT = 10
         private const val FLOW_TIMEOUT_MS = 3_000L
+        /** Android Auto shows at most four root tabs (root hint, default when absent). */
+        const val DEFAULT_ROOT_LIMIT = 4
+        /** Legacy `MediaBrowserCompat` root extra that enables the search button in Android Auto. */
+        const val EXTRA_SEARCH_SUPPORTED = "android.media.browse.SEARCH_SUPPORTED"
 
         @StringRes
         fun RadioCategory.titleRes(): Int = when (this) {

@@ -2,6 +2,7 @@ package com.innova.drive.car.screens
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.car.app.CarContext
@@ -9,6 +10,7 @@ import androidx.car.app.CarToast
 import androidx.car.app.HostException
 import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
+import androidx.car.app.model.CarColor
 import androidx.car.app.model.CarIcon
 import androidx.car.app.model.MessageTemplate
 import androidx.car.app.model.Template
@@ -169,7 +171,12 @@ fun CarContext.safeApiLevel(): Int = try {
     1
 }
 
-internal fun CarContext.icon(@DrawableRes res: Int): CarIcon = CarIcon.Builder(IconCompat.createWithResource(this, res)).build()
+/**
+ * Monochrome icon tinted by the host ([CarColor.DEFAULT]), so it has the right contrast in the host's day (light)
+ * and night (dark) themes; an untinted white icon would vanish on a light AAOS theme.
+ */
+internal fun CarContext.icon(@DrawableRes res: Int): CarIcon =
+    CarIcon.Builder(IconCompat.createWithResource(this, res)).setTint(CarColor.DEFAULT).build()
 
 /** Host content limit with a conservative fallback (ConstraintManager needs Car API 2). */
 internal fun CarContext.contentLimit(type: Int, fallback: Int): Int {
@@ -203,6 +210,33 @@ internal fun CarContext.navigateTo(target: NavigationTarget) {
     } catch (e: IllegalStateException) {
         CarToast.makeText(this, R.string.car_navigation_failed, CarToast.LENGTH_LONG).show()
     }
+}
+
+/**
+ * Opens the phone dialer on the car screen (`ACTION_DIAL` + `tel:`, one of the intents `startCarApp` supports).
+ * The user still confirms the call; nothing is dialled automatically. Returns false when the number is unusable.
+ */
+internal fun CarContext.dial(phone: String): Boolean {
+    val number = dialableNumber(phone) ?: return false
+    try {
+        startCarApp(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
+        return true
+    } catch (e: HostException) {
+        CarToast.makeText(this, R.string.car_call_failed, CarToast.LENGTH_LONG).show()
+    } catch (e: SecurityException) {
+        CarToast.makeText(this, R.string.car_call_failed, CarToast.LENGTH_LONG).show()
+    } catch (e: IllegalStateException) {
+        CarToast.makeText(this, R.string.car_call_failed, CarToast.LENGTH_LONG).show()
+    }
+    return false
+}
+
+/** Digits (and a leading +) of a published phone number; null when fewer than 7 digits remain. */
+internal fun dialableNumber(phone: String): String? {
+    val trimmed = phone.trim()
+    val digits = trimmed.filter { it.isDigit() }
+    if (digits.length < 7) return null
+    return if (trimmed.startsWith("+")) "+$digits" else digits
 }
 
 /** Error state with a retry action (and a permission request when location is missing). */
