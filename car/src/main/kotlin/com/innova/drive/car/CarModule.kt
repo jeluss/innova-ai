@@ -11,6 +11,7 @@ import com.innova.drive.core.model.PlacesRepository
 import com.innova.drive.core.model.SafetyController
 import com.innova.drive.core.model.SettingsRepository
 import com.innova.drive.core.model.SpeedLimitRepository
+import com.innova.drive.core.model.TollRepository
 import com.innova.drive.core.model.TrafficRepository
 import com.innova.drive.core.model.TripRepository
 import com.innova.drive.core.model.WeatherRepository
@@ -61,6 +62,8 @@ class CarScreenDependencies @Inject constructor(
     val earthquake: EarthquakeRepository,
     /** OSM speed limit of the current road. Speed cameras are never shown on the car screen. */
     val speedLimit: SpeedLimitRepository,
+    /** Otoyol / köprü geçiş ücretleri (bundled official tariff, otomobil). */
+    val toll: TollRepository,
 )
 
 @Module

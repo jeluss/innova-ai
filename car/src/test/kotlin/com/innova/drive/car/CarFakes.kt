@@ -201,6 +201,7 @@ internal class TestDeps(context: Context) {
     val pharmacy = FakePharmacy()
     val earthquake = FakeEarthquakes()
     val speedLimit = FakeSpeedLimit()
+    val toll = FakeToll()
     val deps = CarScreenDependencies(
         fuel = fuel,
         places = places,
@@ -217,6 +218,7 @@ internal class TestDeps(context: Context) {
         pharmacy = pharmacy,
         earthquake = earthquake,
         speedLimit = speedLimit,
+        toll = toll,
     )
 }
 
