@@ -70,7 +70,7 @@ Local: 507 unit tests, 0 failures; debug APK build.
 - ✅ Car template "Geçiş ücreti" (home grid, behind "Diğer" on 6-tile hosts): saved-route totals, bridges/tunnels,
   "Tarife: 01.07.2026" line.
 - ✅ App depends on `:data:toll`.
-- ⬜ Phone route builder + toll entries in "Veri kaynakları" (UI agent running).
+- ✅ Phone "Geçiş ücreti": bridges/tunnels, saved routes, route builder (otoyol → giriş → çıkış), toll sources in Veri kaynakları.
 - ⬜ SGS free-flow tables of the Kuzey Marmara / Kuzey Çevre PDFs not imported; 2027 tariffs → rerun the tool.
 
 ## Wave 3 UI (merged 2026-12-10)
