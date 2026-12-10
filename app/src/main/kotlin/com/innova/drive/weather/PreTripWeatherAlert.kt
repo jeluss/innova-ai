@@ -110,7 +110,7 @@ class PreTripWeatherAlert @Inject constructor(
             )
         }
         val title = context.getString(R.string.weather_alert_title)
-        val text = lines.joinToString("\n") + "\n" + context.getString(R.string.weather_alert_disclaimer)
+        val text = lines.joinToString("\n")
         val open = PendingIntent.getActivity(
             context, 8, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
