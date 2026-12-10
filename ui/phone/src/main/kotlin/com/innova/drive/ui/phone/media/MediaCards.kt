@@ -1,5 +1,8 @@
 package com.innova.drive.ui.phone.media
 
+import com.innova.drive.core.design.components.color
+import com.innova.drive.ui.phone.components.SoftIcon
+import com.innova.drive.ui.phone.components.PhoneTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,14 +25,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.components.AlertTone
 import com.innova.drive.core.design.components.Artwork
-import com.innova.drive.core.design.components.GhostButton
-import com.innova.drive.core.design.components.InlineLoading
+import com.innova.drive.ui.phone.components.GhostButton
+import com.innova.drive.ui.phone.components.InlineLoading
 import com.innova.drive.core.design.components.LiveBadge
-import com.innova.drive.core.design.components.Panel
-import com.innova.drive.core.design.components.PrimaryButton
-import com.innova.drive.core.design.components.SecondaryButton
+import com.innova.drive.ui.phone.components.Panel
+import com.innova.drive.ui.phone.components.PrimaryButton
+import com.innova.drive.ui.phone.components.SecondaryButton
 import com.innova.drive.core.design.components.ThinProgressBar
-import com.innova.drive.core.design.components.TintedIconCircle
 import com.innova.drive.core.design.components.TransportControls
 import com.innova.drive.core.design.components.appErrorMessage
 import com.innova.drive.core.design.icons.InnovaIcons
@@ -70,20 +72,20 @@ fun NowPlayingCard(
     Panel(modifier.fillMaxWidth()) {
         when {
             state.unavailable -> Row(verticalAlignment = Alignment.CenterVertically) {
-                TintedIconCircle(InnovaIcons.Warning, AlertTone.WARNING)
+                SoftIcon(InnovaIcons.Warning, tint = (AlertTone.WARNING).color())
                 Spacer(Modifier.width(InnovaTheme.spacing.m))
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.phone_np_unavailable), style = InnovaTheme.typography.titleSmall, color = colors.textPrimary)
-                    Text(stringResource(R.string.phone_np_unavailable_body), style = InnovaTheme.typography.bodySmall, color = colors.textSecondary)
+                    Text(stringResource(R.string.phone_np_unavailable), style = PhoneTheme.typography.titleSmall, color = colors.textPrimary)
+                    Text(stringResource(R.string.phone_np_unavailable_body), style = PhoneTheme.typography.bodySmall, color = colors.textSecondary)
                 }
             }
             !state.connected -> InlineLoading(text = stringResource(R.string.phone_np_connecting))
             !state.hasMedia -> Row(verticalAlignment = Alignment.CenterVertically) {
-                TintedIconCircle(InnovaIcons.Media, AlertTone.INFO)
+                SoftIcon(InnovaIcons.Media, tint = (AlertTone.INFO).color())
                 Spacer(Modifier.width(InnovaTheme.spacing.m))
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.phone_np_idle), style = InnovaTheme.typography.titleSmall, color = colors.textPrimary)
-                    Text(stringResource(R.string.phone_np_idle_body), style = InnovaTheme.typography.bodySmall, color = colors.textSecondary)
+                    Text(stringResource(R.string.phone_np_idle), style = PhoneTheme.typography.titleSmall, color = colors.textPrimary)
+                    Text(stringResource(R.string.phone_np_idle_body), style = PhoneTheme.typography.bodySmall, color = colors.textSecondary)
                 }
                 if (onOpenMedia != null) GhostButton(stringResource(R.string.phone_np_open_media), onOpenMedia)
             }
@@ -99,13 +101,13 @@ fun NowPlayingCard(
                     Column(Modifier.weight(1f)) {
                         Text(
                             state.title ?: stringResource(R.string.phone_np_untitled),
-                            style = InnovaTheme.typography.titleSmall,
+                            style = PhoneTheme.typography.titleSmall,
                             color = colors.textPrimary,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                         state.subtitle?.let {
-                            Text(it, style = InnovaTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(it, style = PhoneTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (state.isLive) {
                             Spacer(Modifier.height(InnovaTheme.spacing.xs))
@@ -120,7 +122,7 @@ fun NowPlayingCard(
                 if (state.errorCode != null) {
                     Text(
                         stringResource(R.string.phone_np_error),
-                        style = InnovaTheme.typography.caption,
+                        style = PhoneTheme.typography.caption,
                         color = colors.warning,
                         modifier = Modifier.padding(top = InnovaTheme.spacing.s),
                     )
@@ -164,9 +166,9 @@ fun SpotifyCard(
     }
     Panel(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TintedIconCircle(InnovaIcons.Spotify, tone)
+            SoftIcon(InnovaIcons.Spotify, tint = (tone).color())
             Spacer(Modifier.width(InnovaTheme.spacing.m))
-            Text(stringResource(R.string.phone_spotify), style = InnovaTheme.typography.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.phone_spotify), style = PhoneTheme.typography.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
             StatusPill(spotifyStateLabel(conn), tone)
         }
         Spacer(Modifier.height(InnovaTheme.spacing.m))
@@ -183,8 +185,8 @@ fun SpotifyCard(
                 if (player == null || track == null) {
                     Body(stringResource(R.string.phone_spotify_body_idle))
                 } else {
-                    Text(track.name, style = InnovaTheme.typography.body, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(track.artist, style = InnovaTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.name, style = PhoneTheme.typography.body, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.artist, style = PhoneTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(InnovaTheme.spacing.s))
                     TransportControls(
                         isPlaying = !player.isPaused,
@@ -206,7 +208,7 @@ fun SpotifyCard(
                 if (test is ActionState.Failed) {
                     Text(
                         appErrorMessage(test.error),
-                        style = InnovaTheme.typography.caption,
+                        style = PhoneTheme.typography.caption,
                         color = colors.warning,
                         modifier = Modifier.padding(bottom = InnovaTheme.spacing.s),
                     )
@@ -227,7 +229,7 @@ fun SpotifyCard(
 private fun Body(text: String) {
     Text(
         text,
-        style = InnovaTheme.typography.bodySmall,
+        style = PhoneTheme.typography.bodySmall,
         color = InnovaTheme.colors.textSecondary,
         modifier = Modifier.padding(bottom = InnovaTheme.spacing.m),
     )

@@ -1,5 +1,8 @@
 package com.innova.drive.ui.phone.media
 
+import com.innova.drive.core.design.components.color
+import com.innova.drive.ui.phone.components.SoftIcon
+import com.innova.drive.ui.phone.components.PhoneTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,13 +23,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.components.AlertTone
 import com.innova.drive.core.design.components.Artwork
-import com.innova.drive.core.design.components.GhostButton
-import com.innova.drive.core.design.components.InlineLoading
-import com.innova.drive.core.design.components.Panel
-import com.innova.drive.core.design.components.PrimaryButton
-import com.innova.drive.core.design.components.SecondaryButton
+import com.innova.drive.ui.phone.components.GhostButton
+import com.innova.drive.ui.phone.components.InlineLoading
+import com.innova.drive.ui.phone.components.Panel
+import com.innova.drive.ui.phone.components.PrimaryButton
+import com.innova.drive.ui.phone.components.SecondaryButton
 import com.innova.drive.core.design.components.ThinProgressBar
-import com.innova.drive.core.design.components.TintedIconCircle
 import com.innova.drive.core.design.components.TransportControls
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
@@ -58,9 +60,9 @@ fun ExternalMusicCard(
     val granted = access == MediaSessionAccess.GRANTED
     Panel(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TintedIconCircle(InnovaIcons.Media, if (granted) AlertTone.SUCCESS else AlertTone.INFO)
+            SoftIcon(InnovaIcons.Media, tint = (if (granted) AlertTone.SUCCESS else AlertTone.INFO).color())
             Spacer(Modifier.width(InnovaTheme.spacing.m))
-            Text(stringResource(R.string.phone_ext_title), style = InnovaTheme.typography.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.phone_ext_title), style = PhoneTheme.typography.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
             if (access != null) {
                 StatusPill(
                     stringResource(if (granted) R.string.phone_ext_granted else R.string.phone_ext_not_granted),
@@ -72,7 +74,7 @@ fun ExternalMusicCard(
         when {
             access == null -> InlineLoading()
             !granted -> {
-                Text(stringResource(R.string.phone_ext_access_title), style = InnovaTheme.typography.body, color = colors.textPrimary)
+                Text(stringResource(R.string.phone_ext_access_title), style = PhoneTheme.typography.body, color = colors.textPrimary)
                 Spacer(Modifier.height(InnovaTheme.spacing.m))
                 PrimaryButton(
                     stringResource(R.string.phone_ext_open_settings),
@@ -82,7 +84,7 @@ fun ExternalMusicCard(
                 )
                 Text(
                     stringResource(R.string.phone_ext_restricted),
-                    style = InnovaTheme.typography.caption,
+                    style = PhoneTheme.typography.caption,
                     color = colors.textTertiary,
                     modifier = Modifier.padding(top = InnovaTheme.spacing.s),
                 )
@@ -96,7 +98,7 @@ fun ExternalMusicCard(
                 }
             }
             playback == null -> {
-                Text(stringResource(R.string.phone_ext_idle), style = InnovaTheme.typography.body, color = colors.textPrimary)
+                Text(stringResource(R.string.phone_ext_idle), style = PhoneTheme.typography.body, color = colors.textPrimary)
                 CardBody(stringResource(R.string.phone_ext_idle_body))
                 SecondaryButton(stringResource(R.string.phone_ext_open_spotify), onOpenSpotify, icon = InnovaIcons.Spotify, modifier = Modifier.fillMaxWidth())
             }
@@ -115,16 +117,16 @@ fun ExternalMusicCard(
                     Column(Modifier.weight(1f)) {
                         Text(
                             playback.title ?: stringResource(R.string.phone_ext_untitled),
-                            style = InnovaTheme.typography.titleSmall,
+                            style = PhoneTheme.typography.titleSmall,
                             color = colors.textPrimary,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                         playback.artist?.let {
-                            Text(it, style = InnovaTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(it, style = PhoneTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         playback.appName?.let {
-                            Text(stringResource(R.string.phone_ext_from, it), style = InnovaTheme.typography.caption, color = colors.textTertiary, maxLines = 1)
+                            Text(stringResource(R.string.phone_ext_from, it), style = PhoneTheme.typography.caption, color = colors.textTertiary, maxLines = 1)
                         }
                     }
                 }
@@ -155,7 +157,7 @@ fun ExternalMusicCard(
 private fun CardBody(text: String) {
     Text(
         text,
-        style = InnovaTheme.typography.bodySmall,
+        style = PhoneTheme.typography.bodySmall,
         color = InnovaTheme.colors.textSecondary,
         modifier = Modifier.padding(bottom = InnovaTheme.spacing.m),
     )

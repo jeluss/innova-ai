@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
@@ -55,7 +56,7 @@ class KeylessTrafficScreensTest {
     @Test
     fun homeCard_withoutKeyOrPlaces_offersMapAndPlaces_neverMentionsKeys() {
         rule.setContent { PhoneTestTheme { TrafficCard(TrafficUiState(loaded = true), actions, onOpenSettings = { events += "settings" }) } }
-        rule.onNodeWithText("Trafiği Google Maps'te göster").performClick()
+        rule.onNodeWithTag("traffic_show_map").assertTextContains("Harita").performClick()
         rule.onNodeWithTag("traffic_set_places").performClick()
         assertEquals(listOf("map", "settings"), events)
         assertEquals(0, count("anahtar"))
@@ -71,8 +72,8 @@ class KeylessTrafficScreensTest {
             work = TrafficTestData.place(FavoriteKind.WORK, TrafficTestData.work),
         )
         rule.setContent { PhoneTestTheme { TrafficCard(state, actions, onOpenSettings = {}) } }
-        rule.onNodeWithText("Eve trafik durumu").performClick()
-        rule.onNodeWithText("İşe trafik durumu").performClick()
+        rule.onNodeWithText("Eve").performClick()
+        rule.onNodeWithText("İşe").performClick()
         assertEquals(listOf("route:HOME", "route:WORK"), events)
     }
 

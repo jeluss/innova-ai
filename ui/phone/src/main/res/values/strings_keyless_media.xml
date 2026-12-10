@@ -11,7 +11,7 @@
     <!-- ===== YouTube without key ===== -->
     <string name="phone_video_youtube_sub_keyless">Kanallarınız, paylaşılan bağlantılar ve resmî oynatıcı</string>
     <string name="phone_yt_link_label">Bağlantı yapıştır</string>
-    <string name="phone_yt_link_hint">youtu.be/… ya da youtube.com/watch?v=…</string>
+    <string name="phone_yt_link_hint">youtu.be/…</string>
     <string name="phone_yt_link_play">Oynat</string>
     <string name="phone_yt_link_invalid">Bu bir YouTube video bağlantısı değil.</string>
     <string name="phone_yt_not_embeddable">Bu video burada oynatılamıyor.</string>
@@ -19,7 +19,7 @@
     <string name="phone_yt_channels_title">Kanallarım</string>
     <string name="phone_yt_channels_empty">Henüz kanal eklemediniz.</string>
     <string name="phone_yt_add_channel_label">Kanal ekle</string>
-    <string name="phone_yt_add_channel_hint">youtube.com/channel/UC… ya da UC… kimliği</string>
+    <string name="phone_yt_add_channel_hint">Kanal bağlantısı</string>
     <string name="phone_yt_add">Ekle</string>
     <string name="phone_yt_handle_needs_key">Kanal kimliğini (UC…) ya da /channel/ bağlantısını yapıştırın.</string>
     <string name="phone_yt_channel_invalid">Bu bir YouTube kanal bağlantısı ya da kanal kimliği değil.</string>

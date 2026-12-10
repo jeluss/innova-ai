@@ -1,5 +1,6 @@
 package com.innova.drive.ui.phone.video
 
+import com.innova.drive.ui.phone.components.PhoneTheme
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -31,9 +32,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.innova.drive.core.design.components.AlertTone
-import com.innova.drive.core.design.components.InlineLoading
-import com.innova.drive.core.design.components.MessageView
-import com.innova.drive.core.design.components.SecondaryButton
+import com.innova.drive.ui.phone.components.InlineLoading
+import com.innova.drive.ui.phone.components.MessageView
+import com.innova.drive.ui.phone.components.SecondaryButton
 import com.innova.drive.core.design.components.appErrorMessage
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaSurface
@@ -181,17 +182,17 @@ fun SharedVideoScreen(viewModel: SharedVideoViewModel, onClose: () -> Unit) {
                         }
                         Text(
                             v.title,
-                            style = InnovaTheme.typography.titleSmall,
+                            style = PhoneTheme.typography.titleSmall,
                             color = InnovaTheme.colors.textPrimary,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = InnovaTheme.spacing.s),
                         )
                         if (v.channelTitle.isNotBlank()) {
-                            Text(v.channelTitle, style = InnovaTheme.typography.caption, color = InnovaTheme.colors.textSecondary)
+                            Text(v.channelTitle, style = PhoneTheme.typography.caption, color = InnovaTheme.colors.textSecondary)
                         }
                         if (playerError) {
-                            Text(stringResource(R.string.phone_yt_player_error), style = InnovaTheme.typography.caption, color = InnovaTheme.colors.warning)
+                            Text(stringResource(R.string.phone_yt_player_error), style = PhoneTheme.typography.caption, color = InnovaTheme.colors.warning)
                         }
                     }
                 }

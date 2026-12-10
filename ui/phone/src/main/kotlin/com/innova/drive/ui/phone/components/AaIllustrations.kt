@@ -59,14 +59,14 @@ fun UnknownSourcesIllustration(modifier: Modifier = Modifier) {
             FakeLine(widthFraction = 0.6f)
             HighlightRow(stringResource(R.string.phone_v3_ill_version), trailing = {
                 Box(Modifier.clip(CircleShape).background(InnovaTheme.colors.primary).padding(horizontal = 4.dp)) {
-                    Text(stringResource(R.string.phone_v3_ill_times), style = InnovaTheme.typography.caption.copy(fontWeight = FontWeight.Bold), color = InnovaTheme.colors.onPrimary, maxLines = 1)
+                    Text(stringResource(R.string.phone_v3_ill_times), style = PhoneTheme.typography.caption.copy(fontWeight = FontWeight.Bold), color = InnovaTheme.colors.onPrimary, maxLines = 1)
                 }
             })
             Icon(PhoneIcons.TouchApp, null, tint = InnovaTheme.colors.primary, modifier = Modifier.align(Alignment.End).size(20.dp))
         }
         MiniPhone(2, Modifier.weight(1f).fillMaxHeight()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Text(stringResource(R.string.phone_v3_ill_overflow), style = InnovaTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), color = InnovaTheme.colors.primary)
+                Text(stringResource(R.string.phone_v3_ill_overflow), style = PhoneTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), color = InnovaTheme.colors.primary)
             }
             HighlightRow(stringResource(R.string.phone_v3_ill_dev_settings))
             FakeLine(widthFraction = 0.7f)
@@ -88,7 +88,7 @@ private fun MiniPhone(step: Int, modifier: Modifier, content: @Composable Column
             Modifier.size(24.dp).clip(CircleShape).background(colors.primaryMuted),
             contentAlignment = Alignment.Center,
         ) {
-            Text("$step", style = InnovaTheme.typography.caption.copy(fontWeight = FontWeight.SemiBold), color = colors.primary)
+            Text("$step", style = PhoneTheme.typography.caption.copy(fontWeight = FontWeight.SemiBold), color = colors.primary)
         }
         Spacer(Modifier.height(InnovaTheme.spacing.xs))
         Column(
@@ -115,7 +115,7 @@ private fun HighlightRow(text: String, trailing: (@Composable () -> Unit)? = nul
     val colors = InnovaTheme.colors
     val shape = RoundedCornerShape(InnovaTheme.shapes.small)
     val label: @Composable () -> Unit = {
-        Text(text, style = InnovaTheme.typography.caption.copy(fontWeight = FontWeight.Medium), color = colors.textPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(text, style = PhoneTheme.typography.caption.copy(fontWeight = FontWeight.SemiBold), color = colors.textPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
     val box = Modifier
         .fillMaxWidth()

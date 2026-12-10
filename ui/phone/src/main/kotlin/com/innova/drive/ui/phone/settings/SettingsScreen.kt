@@ -1,5 +1,10 @@
 package com.innova.drive.ui.phone.settings
 
+import com.innova.drive.ui.phone.components.HeroPanel
+import com.innova.drive.ui.phone.components.RowTextInset
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import com.innova.drive.ui.phone.components.PhoneTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -26,14 +31,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.draw.alpha
 import com.innova.drive.core.design.components.AlertTone
 import com.innova.drive.core.design.components.DisabledAlpha
-import com.innova.drive.core.design.components.InnovaChip
-import com.innova.drive.core.design.components.ListRow
+import com.innova.drive.ui.phone.components.InnovaChip
+import com.innova.drive.ui.phone.components.ListRow
 import com.innova.drive.core.design.components.LoadingSkeleton
-import com.innova.drive.core.design.components.PrimaryButton
-import com.innova.drive.core.design.components.RowIcon
-import com.innova.drive.core.design.components.SecondaryButton
-import com.innova.drive.core.design.components.SegmentedTab
-import com.innova.drive.core.design.components.SegmentedTabs
+import com.innova.drive.ui.phone.components.PrimaryButton
+import com.innova.drive.ui.phone.components.RowIcon
+import com.innova.drive.ui.phone.components.SecondaryButton
+import com.innova.drive.ui.phone.components.SegmentedTab
+import com.innova.drive.ui.phone.components.SegmentedTabs
 import com.innova.drive.core.design.components.SwitchRow
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
@@ -97,20 +102,20 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
         }
         val s = settings
         item(key = "compat_hero") {
-            // The most common support question ("INNOVA only shows as a media app") gets its own entry on top.
-            PhoneRow(
-                stringResource(R.string.phone_v3_compat_title),
-                subtitle = stringResource(R.string.phone_v3_compat_row_sub),
-                icon = PhoneIcons.Compatibility,
-                showChevron = true,
+            // The most common support question ("INNOVA only shows as a media app") gets the screen's one filled surface.
+            HeroPanel(
+                Modifier.enterMotion(0).testTag("row_compat"),
                 onClick = { onNavigate(SettingsLinks.COMPAT) },
-                modifier = Modifier
-                    .enterMotion(0)
-                    .clip(RoundedCornerShape(InnovaTheme.shapes.large))
-                    .background(InnovaTheme.colors.surface)
-                    .border(1.dp, InnovaTheme.colors.primary.copy(alpha = 0.4f), RoundedCornerShape(InnovaTheme.shapes.large))
-                    .testTag("row_compat"),
-            )
+                contentPadding = PaddingValues(horizontal = PhoneTheme.gutter, vertical = InnovaTheme.spacing.xs),
+            ) {
+                PhoneRow(
+                    stringResource(R.string.phone_v3_compat_title),
+                    subtitle = stringResource(R.string.phone_v3_compat_row_sub),
+                    icon = PhoneIcons.Compatibility,
+                    iconTint = InnovaTheme.colors.primary,
+                    showChevron = true,
+                )
+            }
         }
         item(key = "links") {
             SettingsGroup(stringResource(R.string.phone_settings_connections)) {
@@ -336,7 +341,7 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
                 )
             },
         ) {
-            Text(stringResource(R.string.phone_advanced_dialog_reconnect), style = InnovaTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium), color = InnovaTheme.colors.textPrimary)
+            Text(stringResource(R.string.phone_advanced_dialog_reconnect), style = PhoneTheme.typography.body, color = InnovaTheme.colors.textPrimary)
         }
     }
     if (confirmRestart) {
@@ -355,31 +360,30 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
     }
 }
 
-/** Icon + title (+ subtitle) with a full-width control underneath. */
+/** Icon + title (+ subtitle) with the control underneath, aligned to the row text column. */
 @Composable
 fun ControlBlock(icon: ImageVector, title: String, subtitle: String?, enabled: Boolean = true, control: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = InnovaTheme.spacing.m, vertical = InnovaTheme.spacing.s)
+            .padding(vertical = InnovaTheme.spacing.m)
             .then(if (enabled) Modifier else Modifier.alphaDisabled()),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RowIcon(icon)
-            Spacer(Modifier.width(InnovaTheme.spacing.m))
+            Spacer(Modifier.width(InnovaTheme.spacing.l))
             Column(Modifier.weight(1f)) {
-                Text(title, style = InnovaTheme.typography.body.copy(fontWeight = FontWeight.Medium), color = InnovaTheme.colors.textPrimary)
-                if (subtitle != null) Text(subtitle, style = InnovaTheme.typography.caption, color = InnovaTheme.colors.textSecondary)
+                Text(title, style = PhoneTheme.typography.body, color = InnovaTheme.colors.textPrimary)
+                if (subtitle != null) Text(subtitle, style = PhoneTheme.typography.bodySmall, color = InnovaTheme.colors.textSecondary)
             }
         }
-        Spacer(Modifier.padding(top = InnovaTheme.spacing.s))
-        control()
+        Box(Modifier.padding(start = RowTextInset, top = InnovaTheme.spacing.m)) { control() }
     }
 }
 
 private fun Modifier.alphaDisabled(): Modifier = this.alpha(DisabledAlpha)
 
-/** Title + subtitle on the left, stepper on the right. */
+/** Title + subtitle with a stepper underneath (never squeezes the title). */
 @Composable
 fun StepperRow(
     title: String,
@@ -389,16 +393,21 @@ fun StepperRow(
     onPlus: () -> Unit,
     canMinus: Boolean,
     canPlus: Boolean,
+    icon: ImageVector? = null,
 ) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = InnovaTheme.spacing.m, vertical = InnovaTheme.spacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = InnovaTheme.typography.body.copy(fontWeight = FontWeight.Medium), color = InnovaTheme.colors.textPrimary)
-            if (subtitle != null) Text(subtitle, style = InnovaTheme.typography.caption, color = InnovaTheme.colors.textSecondary)
+    Column(Modifier.fillMaxWidth().padding(vertical = InnovaTheme.spacing.m)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                RowIcon(icon)
+                Spacer(Modifier.width(InnovaTheme.spacing.l))
+            } else {
+                Spacer(Modifier.width(RowTextInset))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = PhoneTheme.typography.body, color = InnovaTheme.colors.textPrimary)
+                if (subtitle != null) Text(subtitle, style = PhoneTheme.typography.bodySmall, color = InnovaTheme.colors.textSecondary)
+            }
         }
-        Spacer(Modifier.width(InnovaTheme.spacing.s))
         Stepper(
             value = value,
             onDecrement = onMinus,
@@ -407,6 +416,7 @@ fun StepperRow(
             canIncrement = canPlus,
             decrementLabel = stringResource(R.string.phone_decrease, title),
             incrementLabel = stringResource(R.string.phone_increase, title),
+            modifier = Modifier.padding(start = RowTextInset, top = InnovaTheme.spacing.m),
         )
     }
 }

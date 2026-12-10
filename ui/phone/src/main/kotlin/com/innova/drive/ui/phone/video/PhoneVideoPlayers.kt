@@ -1,6 +1,19 @@
 package com.innova.drive.ui.phone.video
 
+import com.innova.drive.core.design.components.color
+import com.innova.drive.ui.phone.components.SoftIcon
+import com.innova.drive.ui.phone.components.PhoneTheme
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.innova.drive.core.design.components.InnovaIconButton
+import com.innova.drive.core.design.theme.DarkInnovaColors
+import com.innova.drive.ui.phone.components.PhoneIcons
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,10 +58,9 @@ import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import com.innova.drive.core.common.Backoff
 import com.innova.drive.core.design.components.AlertTone
-import com.innova.drive.core.design.components.InlineLoading
+import com.innova.drive.ui.phone.components.InlineLoading
 import com.innova.drive.core.design.components.LiveBadge
 import com.innova.drive.core.design.components.PlayPauseButton
-import com.innova.drive.core.design.components.TintedIconCircle
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.ui.car.ui.StreamError
@@ -81,6 +93,9 @@ fun PhoneStreamPlayer(
     startPositionMs: Long = 0,
     onStart: () -> Unit = {},
     onPosition: (Long) -> Unit = {},
+    fullscreen: Boolean = false,
+    /** Shows the fullscreen toggle when set (TV). */
+    onToggleFullscreen: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val colors = InnovaTheme.colors
@@ -152,7 +167,8 @@ fun PhoneStreamPlayer(
             }
         }
     }
-    Box(modifier.clip(RoundedCornerShape(InnovaTheme.shapes.medium)).background(colors.background), contentAlignment = Alignment.Center) {
+    val shape = if (fullscreen) RectangleShape else RoundedCornerShape(InnovaTheme.shapes.medium)
+    Box(modifier.clip(shape).background(VideoCanvas), contentAlignment = Alignment.Center) {
         if (failed) {
             StreamErrorPanel(lastError, onRetry = {
                 failed = false
@@ -177,11 +193,89 @@ fun PhoneStreamPlayer(
                         .padding(InnovaTheme.spacing.s),
                 )
             }
+            VideoControlsOverlay(
+                playing = playing,
+                onPlayPause = { if (player.isPlaying) player.pause() else player.play() },
+                live = live,
+                fullscreen = fullscreen,
+                onToggleFullscreen = onToggleFullscreen,
+            )
+        }
+    }
+}
+
+/** Letterbox behind video in both themes (the dark palette's background token). */
+val VideoCanvas: Color = DarkInnovaColors.background
+
+/**
+ * Controls drawn over a video.
+ * Inline: play/pause bottom-start, "CANLI" top-end, fullscreen toggle bottom-end — always visible.
+ * Fullscreen: only the picture; a tap shows exit + play/pause (and the live badge), which hide again after 3 s of
+ * playback or on the next tap. Every control is ≥ 56 dp with pressed/focused states.
+ */
+@Composable
+fun VideoControlsOverlay(
+    playing: Boolean,
+    onPlayPause: () -> Unit,
+    live: Boolean,
+    fullscreen: Boolean,
+    onToggleFullscreen: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    if (!fullscreen) {
+        Box(modifier.fillMaxSize()) {
             if (live) LiveBadge(Modifier.align(Alignment.TopEnd).padding(InnovaTheme.spacing.m))
-            Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(InnovaTheme.spacing.s)) {
-                PlayPauseButton(isPlaying = playing, onClick = { if (player.isPlaying) player.pause() else player.play() }, size = InnovaTheme.sizes.minTouch)
+            Row(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(InnovaTheme.spacing.s),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PlayPauseButton(isPlaying = playing, onClick = onPlayPause, size = 56.dp)
+                Spacer(Modifier.weight(1f))
+                if (onToggleFullscreen != null) {
+                    OverlayIconButton(PhoneIcons.Fullscreen, stringResource(R.string.phone_tv_fullscreen), onToggleFullscreen, "tv_fullscreen")
+                }
             }
         }
+        return
+    }
+    var visible by remember { mutableStateOf(true) }
+    LaunchedEffect(visible, playing) {
+        if (visible && playing) {
+            delay(3_000)
+            visible = false
+        }
+    }
+    val dark = DarkInnovaColors
+    Box(
+        modifier
+            .fillMaxSize()
+            .testTag("tv_fullscreen_surface")
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { visible = !visible },
+    ) {
+        if (visible) {
+            Box(Modifier.fillMaxSize().background(dark.scrim.copy(alpha = 0.35f)))
+            if (onToggleFullscreen != null) {
+                OverlayIconButton(
+                    PhoneIcons.FullscreenExit,
+                    stringResource(R.string.phone_tv_fullscreen_exit),
+                    onToggleFullscreen,
+                    "tv_fullscreen_exit",
+                    Modifier.align(Alignment.TopStart).padding(InnovaTheme.spacing.l),
+                )
+            }
+            if (live) LiveBadge(Modifier.align(Alignment.TopEnd).padding(InnovaTheme.spacing.xl))
+            PlayPauseButton(isPlaying = playing, onClick = onPlayPause, size = 72.dp, modifier = Modifier.align(Alignment.Center).testTag("tv_fullscreen_play"))
+        }
+    }
+}
+
+/** 56 dp icon button on a translucent dark disc, readable over any picture. */
+@Composable
+private fun OverlayIconButton(icon: ImageVector, label: String, onClick: () -> Unit, tag: String, modifier: Modifier = Modifier) {
+    val dark = DarkInnovaColors
+    // The tag sits on the clickable itself so it stays a separate node inside the tappable fullscreen surface.
+    Box(modifier.size(56.dp).clip(CircleShape).background(dark.scrim), contentAlignment = Alignment.Center) {
+        InnovaIconButton(icon, label, onClick, Modifier.testTag(tag), size = 56.dp, tint = dark.textPrimary)
     }
 }
 
@@ -238,10 +332,10 @@ fun VideoLockedPanel(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            TintedIconCircle(InnovaIcons.Lock, AlertTone.WARNING, size = 48.dp)
+            SoftIcon(InnovaIcons.Lock, tint = (AlertTone.WARNING).color(), size = 48.dp)
             Spacer(Modifier.height(InnovaTheme.spacing.m))
-            Text(stringResource(R.string.phone_video_locked_title), style = InnovaTheme.typography.titleSmall, color = colors.textPrimary, textAlign = TextAlign.Center)
-            Text(stringResource(R.string.phone_video_locked_body), style = InnovaTheme.typography.bodySmall, color = colors.textSecondary, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.phone_video_locked_title), style = PhoneTheme.typography.titleSmall, color = colors.textPrimary, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.phone_video_locked_body), style = PhoneTheme.typography.bodySmall, color = colors.textSecondary, textAlign = TextAlign.Center)
         }
     }
 }

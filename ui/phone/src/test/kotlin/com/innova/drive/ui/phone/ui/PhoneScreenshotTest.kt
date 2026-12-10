@@ -66,6 +66,33 @@ import com.innova.drive.ui.phone.sources.MediaSourcesRoute
 import com.innova.drive.ui.phone.sources.MediaSourcesViewModel
 import com.innova.drive.ui.phone.trip.TripRoute
 import com.innova.drive.ui.phone.trip.TripViewModel
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import com.innova.drive.core.model.ChannelGroup
+import com.innova.drive.core.model.EpgProgram
+import com.innova.drive.core.model.FavoriteKind
+import com.innova.drive.core.model.MotionState
+import com.innova.drive.core.model.TvChannel
+import com.innova.drive.core.model.YouTubeChannel
+import com.innova.drive.ui.phone.diagnostics.DiagnosticsRoute
+import com.innova.drive.ui.phone.diagnostics.DiagnosticsViewModel
+import com.innova.drive.ui.phone.fakes.FakeYouTubeRepository
+import com.innova.drive.ui.phone.fakes.TrafficTestData
+import com.innova.drive.ui.phone.settings.DataSourcesScreen
+import com.innova.drive.ui.phone.traffic.TrafficActions
+import com.innova.drive.ui.phone.traffic.TrafficSettingsScreen
+import com.innova.drive.ui.phone.traffic.TrafficUiState
+import com.innova.drive.ui.phone.video.TvActions
+import com.innova.drive.ui.phone.video.TvPlayerSlot
+import com.innova.drive.ui.phone.video.TvScreen
+import com.innova.drive.ui.phone.video.TvUiState
+import com.innova.drive.ui.phone.video.VideoCanvas
+import com.innova.drive.ui.phone.video.VideoControlsOverlay
+import com.innova.drive.ui.phone.video.VideoGate
+import com.innova.drive.ui.phone.video.YouTubeRoute
+import com.innova.drive.ui.phone.video.YouTubeViewModel
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
@@ -74,6 +101,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 private const val LANDSCAPE = "w915dp-h412dp-land-xhdpi"
+
+/** Full-length review renders (whole scroll content in one PNG). */
+private const val TALL = "w412dp-h2400dp-port-xhdpi"
 
 /**
  * Renders the phone screens at 412×915 dp (Galaxy S21 Ultra portrait) and writes PNGs to
@@ -142,13 +172,18 @@ class PhoneScreenshotTest {
     @Test fun home_light() = home("home_light", ThemeMode.LIGHT)
     @Test @Config(qualifiers = LANDSCAPE) fun home_landscape() = home("home_landscape")
     @Test fun home_fontScale130() = home("home_font_1_3", fontScale = 1.3f)
+    @Test @Config(qualifiers = TALL) fun home_full() = home("home_full")
+    @Test @Config(qualifiers = TALL) fun home_full_fontScale130() = home("home_full_font_1_3", fontScale = 1.3f)
+    @Test @Config(qualifiers = TALL) fun home_full_light() = home("home_full_light", ThemeMode.LIGHT)
 
-    @Test
-    fun settings() {
+    private fun settingsShot(name: String) {
         val vm = SettingsViewModel(FakeSettingsRepository(AppSettings(onboardingCompleted = true, preferredBrands = setOf("opet", "shell"))), FakeEnvironment(), FakeStepStore())
         rule.setContent { PhoneTestTheme { SettingsRoute(onNavigate = {}, viewModel = vm) } }
-        capture("settings")
+        capture(name)
     }
+
+    @Test fun settings() = settingsShot("settings")
+    @Test @Config(qualifiers = TALL) fun settings_full() = settingsShot("settings_full")
 
     @Test
     fun apiKeys() {
@@ -247,5 +282,97 @@ class PhoneScreenshotTest {
         vm.pickEntry("Örnek Giriş")
         rule.setContent { PhoneTestTheme { TollRouteBuilderScreen(vm.state.collectAsState().value, vm, {}) } }
         capture("toll_exit_picker")
+    }
+
+    // ---------------- media, TV, YouTube ----------------
+
+    @Test
+    fun mediaHubUnlocked() {
+        val playback = FakePlayback(TestData.samplePlaying())
+        rule.setContent {
+            PhoneTestTheme {
+                MediaHubScreen(
+                    MediaHubUiState(spotifyConnection = SpotifyConnectionState.NOT_CONFIGURED, videoAllowed = true),
+                    TestData.samplePlaying(), playback, {}, {}, {}, {}, {},
+                )
+            }
+        }
+        capture("media_hub")
+    }
+
+    private fun tvShot(name: String, fullscreen: Boolean, selected: Boolean = true, allowed: Boolean = true) {
+        val channels = TvShots.channels
+        val state = TvUiState(
+            channels = channels,
+            selected = if (selected) channels[1] else null,
+            nowNext = TvShots.nowNext,
+            gate = VideoGate(allowed, if (allowed) MotionState.PARKED else MotionState.MOVING),
+        )
+        rule.setContent {
+            PhoneTestTheme {
+                TvScreen(state, fullscreen, {}, {}, {}, TvShots.noActions, TvShots.fakePlayer)
+            }
+        }
+        capture(name)
+    }
+
+    @Test fun tv() = tvShot("tv", fullscreen = false)
+    @Test fun tvList() = tvShot("tv_channels", fullscreen = false, selected = false)
+    @Test fun tvLocked() = tvShot("tv_locked", fullscreen = false, allowed = false)
+    @Test @Config(qualifiers = LANDSCAPE) fun tvFullscreen() = tvShot("tv_fullscreen", fullscreen = true)
+
+    @Test
+    fun youtube() {
+        val channel = YouTubeChannel("UC0000000000000000000000", "Örnek Kanal", null)
+        val yt = FakeYouTubeRepository(hasKey = false, subscribed = listOf(channel))
+        val vm = YouTubeViewModel(yt, FakeSafetyController(), FakeSettingsRepository())
+        rule.setContent { PhoneTestTheme { YouTubeRoute(FakePlayback(TestData.samplePlaying()), onBack = {}, onOpenKeys = {}, viewModel = vm) } }
+        capture("youtube")
+    }
+
+    // ---------------- settings sub-screens ----------------
+
+    @Test
+    fun trafficSettings() {
+        val state = TrafficUiState(loaded = true, home = TrafficTestData.place(FavoriteKind.HOME, TrafficTestData.home, "Kadıköy, İstanbul"))
+        rule.setContent {
+            PhoneTestTheme {
+                TrafficSettingsScreen(state, TrafficActions({}, {}), {}, { _, _, _ -> true }, {}, {}, {}, onBack = {})
+            }
+        }
+        capture("traffic_settings")
+    }
+
+    @Test
+    fun dataSources() {
+        rule.setContent { PhoneTestTheme { DataSourcesScreen(onBack = {}, toll = UiState.Ready(TollTestData.info), onOpenUrl = { true }) } }
+        capture("data_sources")
+    }
+
+    @Test
+    fun diagnostics() {
+        val vm = DiagnosticsViewModel(FakeEnvironment(apps = TestData.apps), FakeSecretStore(), FakeSafetyController(), FakeSpotifyController())
+        rule.setContent { PhoneTestTheme { DiagnosticsRoute(onBack = {}, viewModel = vm) } }
+        capture("diagnostics")
+    }
+}
+
+/** Test-only TV content: fake channels and a stand-in player (no ExoPlayer in Robolectric renders). */
+internal object TvShots {
+    val channels = listOf(
+        TvChannel("1", "Örnek Haber", "", null, ChannelGroup.NEWS, "Haber", null, 1, isFavorite = true),
+        TvChannel("2", "Test Spor", "", null, ChannelGroup.SPORTS, "Spor", null, 1, isFavorite = false),
+        TvChannel("3", "Örnek Belgesel", "", null, ChannelGroup.DOCUMENTARY, "Belgesel", null, 1, isFavorite = false),
+        TvChannel("4", "Test Müzik TV", "", null, ChannelGroup.MUSIC, "Müzik", null, 1, isFavorite = false),
+        TvChannel("5", "Örnek Çocuk", "", null, ChannelGroup.KIDS, "Çocuk", null, 1, isFavorite = false),
+        TvChannel("6", "Test Genel", "", null, ChannelGroup.GENERAL, "Genel", null, 1, isFavorite = false),
+    )
+    val nowNext = EpgProgram("2", "Örnek Maç Özeti", TestData.now.minusSeconds(1200), TestData.now.plusSeconds(1800), null) to
+        EpgProgram("2", "Test Spor Gündemi", TestData.now.plusSeconds(1800), TestData.now.plusSeconds(5400), null)
+    val noActions = TvActions({}, {}, {}, {}, {})
+    val fakePlayer: TvPlayerSlot = { _, fullscreen, toggle, modifier ->
+        Box(modifier.background(VideoCanvas).testTag("fake_player")) {
+            VideoControlsOverlay(playing = false, onPlayPause = {}, live = true, fullscreen = fullscreen, onToggleFullscreen = toggle)
+        }
     }
 }

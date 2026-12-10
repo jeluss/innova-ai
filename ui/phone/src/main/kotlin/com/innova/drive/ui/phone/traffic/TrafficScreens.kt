@@ -1,5 +1,10 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.innova.drive.ui.phone.traffic
 
+import androidx.compose.foundation.layout.FlowRow
+import com.innova.drive.ui.phone.components.RowTextInset
+import com.innova.drive.ui.phone.components.PhoneTheme
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -31,15 +36,15 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.innova.drive.core.common.NavigationIntents
-import com.innova.drive.core.design.components.AlertCard
+import com.innova.drive.ui.phone.components.AlertCard
 import com.innova.drive.core.design.components.AlertTone
-import com.innova.drive.core.design.components.GhostButton
-import com.innova.drive.core.design.components.InlineLoading
-import com.innova.drive.core.design.components.Panel
-import com.innova.drive.core.design.components.PrimaryButton
-import com.innova.drive.core.design.components.RowIcon
-import com.innova.drive.core.design.components.SecondaryButton
-import com.innova.drive.core.design.components.ListRow
+import com.innova.drive.ui.phone.components.GhostButton
+import com.innova.drive.ui.phone.components.InlineLoading
+import com.innova.drive.ui.phone.components.Panel
+import com.innova.drive.ui.phone.components.PrimaryButton
+import com.innova.drive.ui.phone.components.RowIcon
+import com.innova.drive.ui.phone.components.SecondaryButton
+import com.innova.drive.ui.phone.components.ListRow
 import com.innova.drive.core.design.components.appErrorMessage
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
@@ -62,7 +67,7 @@ import com.innova.drive.ui.phone.components.PhoneIcons
 import com.innova.drive.ui.phone.components.PhoneScreen
 import com.innova.drive.ui.phone.components.SettingsGroup
 import com.innova.drive.ui.phone.components.StatusPill
-import com.innova.drive.core.design.components.StaleDataCaption
+import com.innova.drive.ui.phone.components.StaleDataCaption
 import java.time.ZoneId
 
 /** Route of "Ayarlar › Trafik" (registered by the phone nav graph). */
@@ -142,43 +147,41 @@ fun HomeTrafficRoute(onOpenSettings: () -> Unit, viewModel: TrafficViewModel = h
 @Composable
 fun TrafficCard(state: TrafficUiState, actions: TrafficActions, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
-    val type = InnovaTheme.typography
-    Panel(modifier.fillMaxWidth().testTag("home_traffic_card"), contentPadding = androidx.compose.foundation.layout.PaddingValues(InnovaTheme.spacing.m)) {
+    val type = PhoneTheme.typography
+    Column(modifier.fillMaxWidth().padding(top = InnovaTheme.spacing.l).testTag("home_traffic_card")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RowIcon(InnovaIcons.Traffic)
-            Spacer(Modifier.width(InnovaTheme.spacing.m))
-            Text(stringResource(R.string.phone_traffic_title), style = type.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(InnovaTheme.spacing.l))
+            Text(stringResource(R.string.phone_traffic_title), style = type.body.copy(fontWeight = FontWeight.SemiBold), color = colors.textPrimary, modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.height(InnovaTheme.spacing.m))
-        PrimaryButton(
-            stringResource(R.string.phone_traffic_show_map),
-            actions.showMap,
-            icon = PhoneIcons.Map,
-            modifier = Modifier.fillMaxWidth().testTag("traffic_show_map"),
-        )
-        if (state.hasPlaces) {
-            Spacer(Modifier.height(InnovaTheme.spacing.s))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
-                if (state.home != null) {
-                    SecondaryButton(
-                        stringResource(R.string.phone_traffic_to_home),
-                        { actions.routeTo(FavoriteKind.HOME) },
-                        icon = InnovaIcons.Home,
-                        modifier = Modifier.weight(1f).testTag("traffic_route_HOME"),
-                    )
-                }
-                if (state.work != null) {
-                    SecondaryButton(
-                        stringResource(R.string.phone_traffic_to_work),
-                        { actions.routeTo(FavoriteKind.WORK) },
-                        icon = InnovaIcons.Navigate,
-                        modifier = Modifier.weight(1f).testTag("traffic_route_WORK"),
-                    )
-                }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
+            SecondaryButton(
+                stringResource(R.string.phone_traffic_map_short),
+                actions.showMap,
+                icon = PhoneIcons.Map,
+                modifier = Modifier.weight(1f).testTag("traffic_show_map"),
+            )
+            if (state.home != null) {
+                SecondaryButton(
+                    stringResource(R.string.phone_traffic_home_short),
+                    { actions.routeTo(FavoriteKind.HOME) },
+                    icon = InnovaIcons.Home,
+                    modifier = Modifier.weight(1f).testTag("traffic_route_HOME"),
+                )
             }
-        } else if (state.loaded) {
+            if (state.work != null) {
+                SecondaryButton(
+                    stringResource(R.string.phone_traffic_work_short),
+                    { actions.routeTo(FavoriteKind.WORK) },
+                    icon = InnovaIcons.Navigate,
+                    modifier = Modifier.weight(1f).testTag("traffic_route_WORK"),
+                )
+            }
+        }
+        if (!state.hasPlaces && state.loaded) {
             Spacer(Modifier.height(InnovaTheme.spacing.s))
-            Text(stringResource(R.string.phone_traffic_no_places), style = type.caption, color = colors.textSecondary)
+            Text(stringResource(R.string.phone_traffic_no_places), style = type.bodySmall, color = colors.textSecondary)
             GhostButton(stringResource(R.string.phone_traffic_set_places), onOpenSettings, icon = InnovaIcons.Places, modifier = Modifier.testTag("traffic_set_places"))
         }
         state.detail?.let { TrafficDetail(it) }
@@ -188,7 +191,7 @@ fun TrafficCard(state: TrafficUiState, actions: TrafficActions, onOpenSettings: 
 @Composable
 private fun TrafficDetail(detail: UiState<TrafficSummary>) {
     val colors = InnovaTheme.colors
-    val type = InnovaTheme.typography
+    val type = PhoneTheme.typography
     Spacer(Modifier.height(InnovaTheme.spacing.m))
     Text(stringResource(R.string.phone_traffic_detail_title), style = type.label, color = colors.textSecondary)
     when (detail) {
@@ -331,47 +334,42 @@ private fun PlaceBlock(
 ) {
     val place = state.place(kind)
     val title = stringResource(if (kind == FavoriteKind.WORK) R.string.phone_traffic_work else R.string.phone_traffic_home)
-    Column(Modifier.fillMaxWidth().padding(horizontal = InnovaTheme.spacing.m, vertical = InnovaTheme.spacing.s).testTag("place_${kind.name}")) {
+    Column(Modifier.fillMaxWidth().padding(vertical = InnovaTheme.spacing.m).testTag("place_${kind.name}")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RowIcon(if (kind == FavoriteKind.WORK) InnovaIcons.Navigate else InnovaIcons.Home)
-            Spacer(Modifier.width(InnovaTheme.spacing.m))
+            Spacer(Modifier.width(InnovaTheme.spacing.l))
             Column(Modifier.weight(1f)) {
-                Text(title, style = InnovaTheme.typography.body.copy(fontWeight = FontWeight.Medium), color = InnovaTheme.colors.textPrimary)
+                Text(title, style = PhoneTheme.typography.body, color = InnovaTheme.colors.textPrimary)
                 Text(
                     place?.address ?: stringResource(if (place == null) R.string.phone_traffic_not_set else R.string.phone_traffic_route_hint),
-                    style = InnovaTheme.typography.caption,
+                    style = PhoneTheme.typography.bodySmall,
                     color = InnovaTheme.colors.textSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            StatusPill(
-                stringResource(if (place != null) com.innova.drive.ui.phone.R.string.phone_key_configured else R.string.phone_traffic_not_set),
-                if (place != null) AlertTone.SUCCESS else AlertTone.INFO,
-            )
         }
-        Spacer(Modifier.height(InnovaTheme.spacing.s))
-        if (place != null) {
-            SecondaryButton(
-                stringResource(if (kind == FavoriteKind.WORK) R.string.phone_traffic_to_work else R.string.phone_traffic_to_home),
-                { actions.routeTo(kind) },
-                icon = InnovaIcons.Navigate,
-                modifier = Modifier.fillMaxWidth().testTag("route_${kind.name}"),
-            )
-            Spacer(Modifier.height(InnovaTheme.spacing.xs))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xs)) {
-            GhostButton(
-                stringResource(R.string.phone_traffic_save_current),
-                { onSaveCurrent(kind) },
-                icon = InnovaIcons.Places,
-                enabled = state.busy == null,
-                modifier = Modifier.testTag("save_current_${kind.name}"),
-            )
-            GhostButton(stringResource(R.string.phone_traffic_enter_coordinates), onEnterCoordinates, modifier = Modifier.testTag("enter_coordinates_${kind.name}"))
-        }
-        if (place != null) {
-            GhostButton(stringResource(R.string.phone_traffic_remove), { onRemove(kind) }, icon = PhoneIcons.Delete, modifier = Modifier.testTag("remove_${kind.name}"))
+        Column(Modifier.padding(start = RowTextInset, top = InnovaTheme.spacing.s)) {
+            if (place != null) {
+                SecondaryButton(
+                    stringResource(if (kind == FavoriteKind.WORK) R.string.phone_traffic_to_work else R.string.phone_traffic_to_home),
+                    { actions.routeTo(kind) },
+                    icon = InnovaIcons.Navigate,
+                    modifier = Modifier.fillMaxWidth().testTag("route_${kind.name}"),
+                )
+                Spacer(Modifier.height(InnovaTheme.spacing.xs))
+            }
+            FlowRow {
+                GhostButton(
+                    stringResource(R.string.phone_traffic_save_current),
+                    { onSaveCurrent(kind) },
+                    icon = InnovaIcons.Places,
+                    enabled = state.busy == null,
+                    modifier = Modifier.testTag("save_current_${kind.name}"),
+                )
+                GhostButton(stringResource(R.string.phone_traffic_enter_coordinates), onEnterCoordinates, modifier = Modifier.testTag("enter_coordinates_${kind.name}"))
+                if (place != null) {
+                    GhostButton(stringResource(R.string.phone_traffic_remove), { onRemove(kind) }, icon = PhoneIcons.Delete, modifier = Modifier.testTag("remove_${kind.name}"))
+                }
+            }
         }
     }
 }

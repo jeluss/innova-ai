@@ -1,5 +1,6 @@
 package com.innova.drive.ui.phone.keys
 
+import com.innova.drive.ui.phone.components.PhoneTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,15 +25,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.innova.drive.core.design.components.AlertCard
+import com.innova.drive.ui.phone.components.AlertCard
 import com.innova.drive.core.design.components.AlertTone
-import com.innova.drive.core.design.components.GhostButton
-import com.innova.drive.core.design.components.ListRow
-import com.innova.drive.core.design.components.Panel
-import com.innova.drive.core.design.components.PrimaryButton
-import com.innova.drive.core.design.components.RowIcon
-import com.innova.drive.core.design.components.SecondaryButton
-import com.innova.drive.core.design.components.SectionHeader
+import com.innova.drive.ui.phone.components.GhostButton
+import com.innova.drive.ui.phone.components.ListRow
+import com.innova.drive.ui.phone.components.Panel
+import com.innova.drive.ui.phone.components.PrimaryButton
+import com.innova.drive.ui.phone.components.RowIcon
+import com.innova.drive.ui.phone.components.SecondaryButton
+import com.innova.drive.ui.phone.components.SectionHeader
 import com.innova.drive.core.design.components.appErrorMessage
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
@@ -171,8 +172,8 @@ private fun KeyCard(
             RowIcon(keyIcon(key))
             Spacer(Modifier.width(InnovaTheme.spacing.m))
             Column(Modifier.weight(1f)) {
-                Text(keyTitle(key), style = InnovaTheme.typography.titleSmall, color = colors.textPrimary)
-                Text(stringResource(keyPurpose(key)), style = InnovaTheme.typography.caption, color = colors.textSecondary)
+                Text(keyTitle(key), style = PhoneTheme.typography.titleSmall, color = colors.textPrimary)
+                Text(stringResource(keyPurpose(key)), style = PhoneTheme.typography.caption, color = colors.textSecondary)
             }
             if (loaded) {
                 StatusPill(
@@ -184,11 +185,11 @@ private fun KeyCard(
         Spacer(Modifier.height(InnovaTheme.spacing.m))
         if (status.configured && !editing) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.phone_key_stored), style = InnovaTheme.typography.bodySmall, color = colors.textSecondary)
+                Text(stringResource(R.string.phone_key_stored), style = PhoneTheme.typography.bodySmall, color = colors.textSecondary)
                 Spacer(Modifier.width(InnovaTheme.spacing.s))
                 Text(
                     if (status.tail != null) "$MASK ${status.tail}" else MASK,
-                    style = InnovaTheme.typography.numeric,
+                    style = PhoneTheme.typography.numeric,
                     color = colors.textPrimary,
                     modifier = Modifier.testTag("masked_${key.name}"),
                 )
@@ -260,7 +261,7 @@ private fun SpotifyConnectRow(state: ApiKeysUiState, onConnect: () -> Unit) {
     SectionHeader(stringResource(R.string.phone_spotify_connection), trailing = spotifyStateLabel(state.spotifyConnection))
     val test = state.spotifyTest
     if (test is ActionState.Failed) {
-        Text(appErrorMessage(test.error), style = InnovaTheme.typography.caption, color = colors.warning, modifier = Modifier.padding(bottom = InnovaTheme.spacing.s))
+        Text(appErrorMessage(test.error), style = PhoneTheme.typography.caption, color = colors.warning, modifier = Modifier.padding(bottom = InnovaTheme.spacing.s))
     }
     if (state.spotifyConnection != SpotifyConnectionState.CONNECTED) {
         PrimaryButton(
@@ -271,6 +272,6 @@ private fun SpotifyConnectRow(state: ApiKeysUiState, onConnect: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         )
     } else {
-        Text(stringResource(R.string.phone_spotify_connected_ok), style = InnovaTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium), color = colors.success)
+        Text(stringResource(R.string.phone_spotify_connected_ok), style = PhoneTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = colors.success)
     }
 }

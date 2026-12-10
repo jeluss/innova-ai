@@ -1,5 +1,6 @@
 package com.innova.drive.ui.phone.earthquake
 
+import com.innova.drive.ui.phone.components.PhoneTheme
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,12 +27,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.innova.drive.core.design.components.AlertTone
-import com.innova.drive.core.design.components.InfoPill
+import com.innova.drive.ui.phone.components.InfoPill
 import com.innova.drive.core.design.components.InnovaIconButton
 import com.innova.drive.core.design.components.LoadingSkeleton
-import com.innova.drive.core.design.components.Panel
-import com.innova.drive.core.design.components.PrimaryButton
-import com.innova.drive.core.design.components.StaleDataCaption
+import com.innova.drive.ui.phone.components.Panel
+import com.innova.drive.ui.phone.components.PrimaryButton
+import com.innova.drive.ui.phone.components.StaleDataCaption
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.AppSettings
@@ -151,7 +152,7 @@ fun EarthquakeScreen(state: EarthquakeUiState, onBack: (() -> Unit)?, vm: Earthq
                     item(key = "events") {
                         SettingsGroup(null, Modifier.enterMotion(1)) {
                             events.forEachIndexed { i, e ->
-                                if (i > 0) GroupDivider()
+                                if (i > 0) com.innova.drive.core.design.components.Hairline(inset = 72.dp)
                                 QuakeRow(e)
                             }
                         }
@@ -229,19 +230,19 @@ private fun QuakeRow(e: Earthquake) {
     val zone = LocalPhoneZone.current
     val now = LocalPhoneClock.current.instant()
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = InnovaTheme.spacing.m, vertical = InnovaTheme.spacing.s + 2.dp).testTag("quake_${e.id}"),
+        Modifier.fillMaxWidth().padding(vertical = InnovaTheme.spacing.m).testTag("quake_${e.id}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ValueBadge(oneDecimal(e.magnitude), magnitudeTone(e.magnitude))
-        Spacer(Modifier.width(InnovaTheme.spacing.m))
+        Spacer(Modifier.width(InnovaTheme.spacing.l))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(e.place, style = InnovaTheme.typography.body.copy(fontWeight = FontWeight.Medium), color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(e.place, style = PhoneTheme.typography.body, color = colors.textPrimary)
             val parts = listOfNotNull(
                 stringResource(R.string.phone_v3_quake_when, relativeTimeText(e.time, now, zone), formatTime(e.time, zone)),
                 stringResource(R.string.phone_v3_quake_depth, oneDecimal(e.depthKm)),
                 e.distanceKm?.let { stringResource(R.string.phone_v3_quake_away, it.roundToInt()) },
             )
-            Text(parts.joinToString(" • "), style = InnovaTheme.typography.caption, color = colors.textSecondary)
+            Text(parts.joinToString(" • "), style = PhoneTheme.typography.bodySmall, color = colors.textSecondary)
         }
         if (isProvisional(e)) {
             Spacer(Modifier.width(InnovaTheme.spacing.s))

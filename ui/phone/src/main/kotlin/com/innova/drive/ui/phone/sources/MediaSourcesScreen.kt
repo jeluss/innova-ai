@@ -1,5 +1,7 @@
 package com.innova.drive.ui.phone.sources
 
+import com.innova.drive.ui.phone.components.RowTextInset
+import com.innova.drive.ui.phone.components.PhoneTheme
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -37,13 +39,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.innova.drive.core.design.components.AlertTone
 import com.innova.drive.core.design.components.InnovaIconButton
-import com.innova.drive.core.design.components.ListRow
+import com.innova.drive.ui.phone.components.ListRow
 import com.innova.drive.core.design.components.LoadingSkeleton
-import com.innova.drive.core.design.components.PrimaryButton
-import com.innova.drive.core.design.components.RowIcon
+import com.innova.drive.ui.phone.components.PrimaryButton
+import com.innova.drive.ui.phone.components.RowIcon
 import com.innova.drive.core.design.components.RowThumb
-import com.innova.drive.core.design.components.SecondaryButton
-import com.innova.drive.core.design.components.SwitchRow
+import com.innova.drive.ui.phone.components.SecondaryButton
+import com.innova.drive.ui.phone.components.PhoneSwitchRow
 import com.innova.drive.core.design.components.appErrorMessage
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
@@ -150,7 +152,7 @@ fun MediaSourcesScreen(state: MediaSourcesUiState, actions: MediaSourcesActions,
             SettingsGroup(stringResource(R.string.phone_src_tv_title)) {
                 val defaultEnabled = state.defaultSourceEnabled
                 if (defaultEnabled != null) {
-                    SwitchRow(
+                    PhoneSwitchRow(
                         title = stringResource(R.string.phone_src_tv_free_switch),
                         checked = defaultEnabled,
                         onCheckedChange = actions.setDefaultSource,
@@ -162,7 +164,7 @@ fun MediaSourcesScreen(state: MediaSourcesUiState, actions: MediaSourcesActions,
                 }
                 val playlists = state.playlists
                 when {
-                    playlists == null -> LoadingSkeleton(Modifier.padding(InnovaTheme.spacing.s), rows = 2)
+                    playlists == null -> LoadingSkeleton(Modifier.padding(vertical = InnovaTheme.spacing.s), rows = 2)
                     playlists.isEmpty() -> EmptyRow(stringResource(R.string.phone_src_tv_empty))
                     else -> playlists.forEachIndexed { i, p ->
                         if (i > 0) GroupDivider()
@@ -187,7 +189,7 @@ fun MediaSourcesScreen(state: MediaSourcesUiState, actions: MediaSourcesActions,
             SettingsGroup(stringResource(R.string.phone_src_folders_title)) {
                 val folders = state.folders
                 when {
-                    folders == null -> LoadingSkeleton(Modifier.padding(InnovaTheme.spacing.s), rows = 2)
+                    folders == null -> LoadingSkeleton(Modifier.padding(vertical = InnovaTheme.spacing.s), rows = 2)
                     folders.isEmpty() -> EmptyRow(stringResource(R.string.phone_src_folders_empty))
                     else -> folders.forEachIndexed { i, f ->
                         if (i > 0) GroupDivider()
@@ -226,7 +228,7 @@ fun MediaSourcesScreen(state: MediaSourcesUiState, actions: MediaSourcesActions,
             SettingsGroup(stringResource(R.string.phone_src_radio_title)) {
                 val favs = state.favorites
                 when {
-                    favs == null -> LoadingSkeleton(Modifier.padding(InnovaTheme.spacing.s), rows = 2)
+                    favs == null -> LoadingSkeleton(Modifier.padding(vertical = InnovaTheme.spacing.s), rows = 2)
                     favs.isEmpty() -> EmptyRow(stringResource(R.string.phone_src_radio_empty))
                     else -> favs.forEachIndexed { i, st ->
                         if (i > 0) GroupDivider()
@@ -290,15 +292,13 @@ private fun PlaylistRow(p: Playlist, busy: Set<String>, zone: java.time.ZoneId, 
         )
         // Secondary line aligned with the row text (row padding + 40 dp icon + gap): last update + refresh actions.
         Row(
-            Modifier.fillMaxWidth().padding(start = InnovaTheme.spacing.m * 2 + 40.dp, end = InnovaTheme.spacing.m),
+            Modifier.fillMaxWidth().padding(start = RowTextInset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 stringResource(R.string.phone_src_updated, formatDateTime(p.updatedAt, zone)),
-                style = InnovaTheme.typography.caption,
-                color = InnovaTheme.colors.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                style = PhoneTheme.typography.caption,
+                color = InnovaTheme.colors.textSecondary,
                 modifier = Modifier.weight(1f),
             )
             if (p.epgUrl != null) {
@@ -328,16 +328,16 @@ private fun BusyIconButton(busy: Boolean, button: @Composable () -> Unit) {
 private fun EmptyRow(text: String) {
     Text(
         text,
-        style = InnovaTheme.typography.bodySmall,
+        style = PhoneTheme.typography.bodySmall,
         color = InnovaTheme.colors.textSecondary,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = InnovaTheme.spacing.m, vertical = InnovaTheme.spacing.m),
+        modifier = Modifier.fillMaxWidth().padding(vertical = InnovaTheme.spacing.m),
     )
 }
 
 @Composable
 private fun ActionsRow(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(InnovaTheme.spacing.s),
+        Modifier.fillMaxWidth().padding(top = InnovaTheme.spacing.m),
         horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s),
         content = content,
     )
