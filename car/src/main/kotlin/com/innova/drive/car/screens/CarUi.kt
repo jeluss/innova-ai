@@ -201,15 +201,24 @@ internal const val DEFAULT_PANE_LIMIT = 4
  * ourselves. Shows a toast if the host refuses.
  */
 internal fun CarContext.navigateTo(target: NavigationTarget) {
-    try {
-        startCarApp(Intent(CarContext.ACTION_NAVIGATE, NavigationIntents.carNavigationUri(target)))
-    } catch (e: HostException) {
-        CarToast.makeText(this, R.string.car_navigation_failed, CarToast.LENGTH_LONG).show()
-    } catch (e: SecurityException) {
-        CarToast.makeText(this, R.string.car_navigation_failed, CarToast.LENGTH_LONG).show()
-    } catch (e: IllegalStateException) {
+    if (!startNavigation(target)) {
         CarToast.makeText(this, R.string.car_navigation_failed, CarToast.LENGTH_LONG).show()
     }
+}
+
+/**
+ * `startCarApp(ACTION_NAVIGATE, geo:…)` — the only way a car app may open the navigation app. False when the host
+ * refused (no navigation app, host error, call from the wrong state); never throws.
+ */
+internal fun CarContext.startNavigation(target: NavigationTarget): Boolean = try {
+    startCarApp(Intent(CarContext.ACTION_NAVIGATE, NavigationIntents.carNavigationUri(target)))
+    true
+} catch (e: HostException) {
+    false
+} catch (e: SecurityException) {
+    false
+} catch (e: IllegalStateException) {
+    false
 }
 
 /**

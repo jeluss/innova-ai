@@ -3,6 +3,7 @@ package com.innova.drive.car
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.res.Configuration
 import androidx.car.app.CarAppService
 import androidx.car.app.Screen
 import androidx.car.app.Session
@@ -74,11 +75,18 @@ internal class InnovaCarSession(
         })
     }
 
+    private var surfaceScreen: SurfaceScreen? = null
+
     override fun onCreateScreen(intent: Intent): Screen {
         if (surfaceMode) {
             val content = deps.surfaceContent.orElse(null)
-            if (content != null) return SurfaceScreen(carContext, deps, content)
+            if (content != null) return SurfaceScreen(carContext, deps, content).also { surfaceScreen = it }
         }
         return HomeScreen(carContext, deps)
+    }
+
+    /** Day/night switch of the head unit: the surface UI follows `CarContext.isDarkMode`. */
+    override fun onCarConfigurationChanged(newConfiguration: Configuration) {
+        surfaceScreen?.onCarConfigurationChanged()
     }
 }

@@ -3,13 +3,18 @@ package com.innova.drive.di
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.innova.drive.car.CarLocationSource
 import com.innova.drive.car.CarSurfaceContent
+import com.innova.drive.car.CarSurfaceNavigator
 import com.innova.drive.core.model.DataResult
 import com.innova.drive.core.model.GeoPoint
+import com.innova.drive.ui.car.CarNavigator
 import com.innova.drive.ui.car.CarUiLocationSource
 import com.innova.drive.ui.car.InnovaCarRoot
+import com.innova.drive.ui.car.LocalCarNavigator
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -29,12 +34,28 @@ import kotlinx.coroutines.flow.flow
 @InstallIn(SingletonComponent::class)
 object IntegrationModule {
 
-    /** Tier-3 surface host renders the full INNOVA car UI. */
+    /**
+     * Tier-3 surface host renders the full INNOVA car UI with the head unit's day/night, the host's stable insets
+     * and navigation through `CarContext.startCarApp` (the only route a car app may use to open Maps).
+     */
     @Provides
     fun carSurfaceContent(): CarSurfaceContent = object : CarSurfaceContent {
         @Composable
-        override fun Content(visibleInsets: PaddingValues, onRequestExit: () -> Unit) {
-            InnovaCarRoot(Modifier.fillMaxSize(), visibleInsets = visibleInsets, onRequestExit = onRequestExit)
+        override fun Content(
+            visibleInsets: PaddingValues,
+            carDarkMode: Boolean,
+            navigator: CarSurfaceNavigator,
+            onRequestExit: () -> Unit,
+        ) {
+            val carNavigator = remember(navigator) { CarNavigator { target -> navigator.navigate(target) } }
+            CompositionLocalProvider(LocalCarNavigator provides carNavigator) {
+                InnovaCarRoot(
+                    Modifier.fillMaxSize(),
+                    visibleInsets = visibleInsets,
+                    onRequestExit = onRequestExit,
+                    carDarkMode = carDarkMode,
+                )
+            }
         }
     }
 

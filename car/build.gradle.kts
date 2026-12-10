@@ -14,5 +14,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.service)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    // OnBackPressedDispatcherOwner for the surface view tree (content may use BackHandler).
+    implementation(libs.androidx.activity.compose)
     testImplementation(libs.car.app.testing)
 }

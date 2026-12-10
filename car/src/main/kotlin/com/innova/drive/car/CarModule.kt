@@ -6,6 +6,7 @@ import com.innova.drive.core.common.TimeSource
 import com.innova.drive.core.model.EarthquakeRepository
 import com.innova.drive.core.model.FavoriteLocationRepository
 import com.innova.drive.core.model.FuelRepository
+import com.innova.drive.core.model.NavigationTarget
 import com.innova.drive.core.model.PharmacyRepository
 import com.innova.drive.core.model.PlacesRepository
 import com.innova.drive.core.model.SafetyController
@@ -28,15 +29,36 @@ import javax.inject.Inject
  *
  * ```
  * @Provides fun carSurfaceContent(): CarSurfaceContent = object : CarSurfaceContent {
- *     @Composable override fun Content(visibleInsets: PaddingValues, onRequestExit: () -> Unit) =
- *         InnovaCarRoot(Modifier.fillMaxSize(), visibleInsets, onRequestExit)
+ *     @Composable override fun Content(visibleInsets, carDarkMode, navigator, onRequestExit) =
+ *         CompositionLocalProvider(LocalCarNavigator provides CarNavigator(navigator::navigate)) {
+ *             InnovaCarRoot(Modifier.fillMaxSize(), visibleInsets, onRequestExit = onRequestExit, carDarkMode = carDarkMode)
+ *         }
  * }
  * ```
  * When nothing is bound the surface service falls back to the template screens.
+ *
+ * The hosting view tree also provides an `OnBackPressedDispatcherOwner`, so content may use
+ * `androidx.activity.compose.BackHandler`: the car's back button reaches it before the template screen stack.
  */
 interface CarSurfaceContent {
+    /**
+     * @param visibleInsets part of the surface not covered by the host's own UI. The stable area is preferred (it does
+     *   not change when the action strip auto-hides, so the layout never jumps under the user's finger).
+     * @param carDarkMode `CarContext.isDarkMode`, updated on car configuration changes.
+     * @param navigator hands a destination to the car's navigation app (`CarContext.startCarApp` + `geo:`).
+     */
     @Composable
-    fun Content(visibleInsets: PaddingValues, onRequestExit: () -> Unit)
+    fun Content(
+        visibleInsets: PaddingValues,
+        carDarkMode: Boolean,
+        navigator: CarSurfaceNavigator,
+        onRequestExit: () -> Unit,
+    )
+}
+
+/** Starts navigation in the car's navigation app. Returns false when the host refused. */
+fun interface CarSurfaceNavigator {
+    fun navigate(target: NavigationTarget): Boolean
 }
 
 /** Everything the car sessions and screens need, injected once per service. */

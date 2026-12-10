@@ -65,7 +65,14 @@ Local: 507 unit tests, 0 failures; debug APK build.
 ## Open follow-ups
 - Orchestrator: ARCHITECTURE.md §3 ("missing key → 'Anahtar gerekli'") and DESIGN.md weather screen ("TomTom
   anahtarı gerekli" state) are outdated for traffic — traffic now renders the keyless view.
-- app/: surface host does not provide `LocalCarNavigator` (tier 3 navigation falls back to phone intents).
+- ✅ Tier 3 surface host: `LocalCarNavigator` → `CarContext.startCarApp(ACTION_NAVIGATE, geo:)`, `carDarkMode` from
+  `CarContext.isDarkMode` (session config changes), stable-area insets, back routed (content BackHandler → KEYCODE_BACK
+  → screen stack; Presentation never dismissed), rotary/touchpad only via pan mode (onScroll → D-pad focus keys,
+  onScale → next/previous, "Seç" map action → DPAD_CENTER). Robolectric only; not verified in DHU or a car.
+- ui/car: use `BackHandler` (host provides an OnBackPressedDispatcherOwner) so back works on touch screens, where no
+  Compose control has focus and KEYCODE_BACK never reaches CarFrame's key handler.
+- Orchestrator: ARCHITECTURE §5 still says the old `CarSurfaceContent` signature / visible area; host now prefers the
+  stable area.
 - Re-check the İBB "Trafik İndeksi Web Servisi" from a Turkish network before any adapter.
 - SpotifyController.canPlayOnDemand; subtitles for LocalMediaItem.subtitleUri in :media
 - Turkish text for AppError reasons; attribution strings (OSM, Open-Meteo, TomTom, Radio Browser) in UI
