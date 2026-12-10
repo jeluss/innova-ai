@@ -1,5 +1,6 @@
 package com.innova.drive.ui.car.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -239,6 +240,11 @@ internal fun CarFrame(
             val inRail = nav.section in railSections
             // Sections that left the rail (short screens) get a back arrow to Home.
             val back: (() -> Unit)? = subBack ?: if (!inRail) { { nav.open(CarSection.HOME) } } else null
+
+            // Touch screens have no focused control, so the host's back reaches us through the dispatcher.
+            BackHandler(enabled = back != null || nav.section != CarSection.HOME) {
+                (back ?: { nav.open(CarSection.HOME) }).invoke()
+            }
 
             fun popToRoot(section: CarSection) {
                 when (section) {

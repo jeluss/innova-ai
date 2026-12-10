@@ -160,6 +160,26 @@ class CarFocusTest {
     }
 
     @Test
+    fun systemBack_withoutFocus_goesUpThenHome_andIsFreeAtHome() {
+        val nav = CarNavState(CarSection.MEDIA, MediaTab.RADIO).apply { openNowPlaying() }
+        var owner: androidx.activity.OnBackPressedDispatcherOwner? = null
+        rule.setContent {
+            owner = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current
+            TestCarApp(fakeDeps(safety = FakeSafetyController(SafetyStates.moving)), nav, FakePlayback(samplePlaying()))
+        }
+        rule.waitForIdle()
+        val dispatcher = owner!!.onBackPressedDispatcher
+        rule.runOnUiThread { dispatcher.onBackPressed() }
+        rule.waitForIdle()
+        assertEquals(CarSection.MEDIA, nav.section)
+        assertEquals(false, nav.nowPlayingOpen)
+        rule.runOnUiThread { dispatcher.onBackPressed() }
+        rule.waitForIdle()
+        assertEquals(CarSection.HOME, nav.section)
+        assertEquals(false, dispatcher.hasEnabledCallbacks())
+    }
+
+    @Test
     fun backKey_goesUpThenHome() {
         val nav = CarNavState(CarSection.MEDIA, MediaTab.RADIO).apply { openNowPlaying() }
         setUp(nav)

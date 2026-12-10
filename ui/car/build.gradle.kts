@@ -7,6 +7,7 @@ dependencies {
     api(project(":core:design"))
     implementation(project(":core:common"))
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
     // No compile dependency on :media — the car UI talks to InnovaMediaService only through a
     // Media3 MediaController (SessionToken by component name), see CarMediaConnection.
     implementation(libs.media3.session)

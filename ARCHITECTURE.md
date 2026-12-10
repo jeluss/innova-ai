@@ -88,13 +88,21 @@ Rules (no debug flag may bypass them):
 
 ## 5. Car UI hosting contract (`:ui:car` ↔ `:car`)
 
-- `:ui:car` exposes `@Composable fun InnovaCarRoot(modifier: Modifier, visibleInsets: PaddingValues, onRequestExit: () -> Unit)`.
+- `:ui:car` exposes `@Composable fun InnovaCarRoot(modifier, visibleInsets: PaddingValues, onRequestExit, carDarkMode: Boolean? = null)`;
+  route actions go through the `LocalCarNavigator` CompositionLocal.
 - It obtains dependencies with `EntryPointAccessors.fromApplication(...)` (`CarUiEntryPoint`), creates
   plain state-holder classes in `remember { }` bound to `rememberCoroutineScope()`. No `hiltViewModel()`
   inside `:ui:car` (a `Presentation` is not a `ComponentActivity`).
 - `:car` hosts it in a `Presentation` on a `VirtualDisplay` sized to the AA surface, setting ViewTree
-  Lifecycle/ViewModelStore/SavedStateRegistry owners on the `ComposeView`, and passes
-  `SurfaceCallback.onVisibleAreaChanged` as `visibleInsets`.
+  Lifecycle/ViewModelStore/SavedStateRegistry/OnBackPressedDispatcher owners on the `ComposeView`.
+  `:car` → app glue contract: `CarSurfaceContent.Content(visibleInsets, carDarkMode, navigator: CarSurfaceNavigator, onRequestExit)`.
+  Insets: the stable area is preferred (falls back to the visible area) so controls do not move when AA
+  auto-hides its action strip. `carDarkMode` = `CarContext.isDarkMode`, refreshed on `onCarConfigurationChanged`.
+  The navigator launches `startCarApp(ACTION_NAVIGATE, geo:lat,lng)`.
+- Input: touch → synthetic touch events. Car apps never receive raw keys; in pan mode, rotary nudge / touchpad
+  `onScroll` is translated into D-pad focus keys, `onScale` into Tab/Shift+Tab (undocumented, best effort) and a
+  "Seç" action sends DPAD_CENTER. Car back goes to the content's `BackHandler` first (CarFrame: up, then Home),
+  then the screen stack; at Home the app stays open.
 - The phone app hosts the same root in `CarPreviewActivity` (landscape) for testing and screenshots.
 
 ## 6. Media
