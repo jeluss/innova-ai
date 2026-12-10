@@ -6,4 +6,8 @@
     <string name="quake_notification_distance">size ~%1$d km</string>
     <string name="quake_notification_disclaimer">Erken uyarı değildir; deprem olduktan sonra AFAD/Kandilli tarafından yayımlanan bilgidir.</string>
     <string name="quake_notification_source">AFAD · Kandilli Rasathanesi</string>
+    <string name="parking_channel_name">Park yeri</string>
+    <string name="parking_auto_note">Otomatik kaydedildi (Android Auto bağlantısı kesildi)</string>
+    <string name="parking_saved_title">Park yeri kaydedildi</string>
+    <string name="parking_saved_text">Arabanıza yürüyerek dönmek için dokunun.</string>
 </resources>
