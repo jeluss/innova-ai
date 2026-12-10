@@ -221,7 +221,7 @@ class PhoneV3ScreensTest {
         rule.onNodeWithTag("open_car_speed_permission").performClick()
         assertEquals(1, appSettings)
         rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("aa_play_note"))
-        rule.onNodeWithText("Araç ekranındaki diğer bölümler Google Play üzerinden kurulumda görünür.").assertIsDisplayed()
+        rule.onNodeWithText("Diğer araç ekranları için uygulamayı Google Play veya UnknownAuto ile kurun.").assertIsDisplayed()
     }
 
     @Test

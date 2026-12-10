@@ -217,6 +217,6 @@
     <string name="phone_src_attr_iptv_org_licence">Ücretsiz TV kanal listesi, github.com/iptv-org/iptv</string>
 
     <!-- Onboarding (short), settings, Hakkında › Veri kaynakları -->
-    <string name="phone_v3_aa_play_note">Araç ekranındaki diğer bölümler Google Play üzerinden kurulumda görünür.</string>
+    <string name="phone_v3_aa_play_note">Diğer araç ekranları için uygulamayı Google Play veya UnknownAuto ile kurun.</string>
     <string name="phone_v3_car_speed_permission">Araç hızı iznini yönet</string>
 </resources>

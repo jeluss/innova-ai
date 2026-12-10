@@ -38,7 +38,7 @@
     <string name="phone_traffic_coordinates_placeholder">41.0123, 29.0456</string>
     <string name="phone_traffic_coordinates_helper">Google Maps\'te yere uzun basın, üstte görünen koordinatı kopyalayıp buraya yapıştırın.</string>
     <string name="phone_traffic_coordinates_invalid">Geçerli bir koordinat girin (ör. 41.0123, 29.0456).</string>
-    <string name="phone_traffic_note_label">Not (isteğe bağlı)</string>
+    <string name="phone_traffic_note_label">Not</string>
     <string name="phone_traffic_remove">Sil</string>
     <string name="phone_traffic_saved_home">Ev konumu kaydedildi.</string>
     <string name="phone_traffic_saved_work">İş konumu kaydedildi.</string>

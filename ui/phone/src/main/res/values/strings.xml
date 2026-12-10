@@ -250,7 +250,7 @@
     <string name="phone_src_add_url">Adres ekle</string>
     <string name="phone_src_add_file">Dosyadan ekle</string>
     <string name="phone_src_add_url_title">M3U listesi ekle</string>
-    <string name="phone_src_add_url_body">Liste adresi ve isteğe bağlı XMLTV adresi.</string>
+    <string name="phone_src_add_url_body">Liste adresi ve XMLTV adresi.</string>
     <string name="phone_src_field_name">Liste adı</string>
     <string name="phone_src_field_url">M3U adresi</string>
     <string name="phone_src_field_epg">XMLTV (EPG) adresi</string>
