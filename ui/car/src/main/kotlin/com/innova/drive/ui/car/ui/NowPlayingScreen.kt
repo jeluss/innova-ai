@@ -102,9 +102,9 @@ internal fun NowPlayingScreen(holders: CarStateHolders, playback: CarPlayback) {
                     Spacer(Modifier.height(InnovaTheme.spacing.s))
                     InlineLoading(text = stringResource(R.string.car_np_buffering))
                 }
-                state.errorCode?.let {
+                state.error?.let { err ->
                     Spacer(Modifier.height(InnovaTheme.spacing.s))
-                    Text(stringResource(R.string.car_playback_error, it), style = type.caption, color = colors.warning)
+                    Text(streamErrorMessage(err), style = type.caption, color = colors.warning)
                 }
                 Spacer(Modifier.height(InnovaTheme.spacing.l))
                 if (!state.isLive) {

@@ -1,5 +1,7 @@
 package com.innova.drive.ui.car.playback
 
+import com.innova.drive.ui.car.ui.StreamErrors
+
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
@@ -99,6 +101,7 @@ class MediaControllerPlayback(
             canSkipPrevious = player.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS),
             canSkipNext = player.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT),
             errorCode = player.playerError?.errorCodeName,
+            error = player.playerError?.let { runCatching { StreamErrors.from(it) }.getOrNull() },
         )
         if (player.isPlaying) startPositionUpdates() else stopPositionUpdates()
     }

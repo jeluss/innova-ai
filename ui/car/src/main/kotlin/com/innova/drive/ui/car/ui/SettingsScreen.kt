@@ -80,6 +80,20 @@ internal fun SettingsScreen(state: SettingsScreenState, onRequestExit: () -> Uni
                 subtitle = stringResource(R.string.car_settings_reduce_motion_sub),
                 icon = InnovaIcons.ReduceMotion,
             )
+            SwitchRow(
+                stringResource(R.string.car_settings_speed_limit),
+                s.speedLimitEnabled,
+                state::setSpeedLimitEnabled,
+                subtitle = stringResource(R.string.car_settings_speed_limit_sub),
+                icon = InnovaIcons.SpeedLimit,
+            )
+            SwitchRow(
+                stringResource(R.string.car_settings_quake_alerts),
+                s.earthquakeAlertsEnabled,
+                state::setEarthquakeAlerts,
+                subtitle = stringResource(R.string.car_settings_quake_alerts_sub),
+                icon = InnovaIcons.Earthquake,
+            )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(InnovaIcons.Phone, null, tint = InnovaTheme.colors.textSecondary, modifier = Modifier.size(20.dp))

@@ -1,5 +1,8 @@
 package com.innova.drive.ui.car.ui
 
+import com.innova.drive.core.design.components.SourceAttribution
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,7 +49,13 @@ internal fun PlacesScreen(state: PlacesScreenState) {
         if (c == null) {
             val compact = LocalCarLayout.current.compact
             LazyVerticalGrid(
-                columns = GridCells.Fixed(if (compact) 4 else 6),
+                columns = GridCells.Fixed(
+                    when {
+                        LocalCarLayout.current.ultraWide -> 6
+                        compact -> 3
+                        else -> 4
+                    },
+                ),
                 horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
                 verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
                 modifier = Modifier.fillMaxSize(),
@@ -60,8 +69,11 @@ internal fun PlacesScreen(state: PlacesScreenState) {
                 if (list.isEmpty()) {
                     EmptyView(stringResource(R.string.car_place_none), icon = placeCategoryIcon(c))
                 } else {
-                    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        items(list, key = { it.id }) { place -> PlaceRow(place) { navigate(NavigationTarget(place.name, place.location, place.address)) } }
+                    Column(Modifier.fillMaxSize()) {
+                        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            items(list, key = { it.id }) { place -> PlaceRow(place) { navigate(NavigationTarget(place.name, place.location, place.address)) } }
+                        }
+                        SourceAttribution(stringResource(com.innova.drive.core.design.R.string.innova_attribution_osm), Modifier.padding(top = InnovaTheme.spacing.xs))
                     }
                 }
             }

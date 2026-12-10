@@ -1,7 +1,10 @@
 package com.innova.drive.ui.car
 
 import com.innova.drive.core.common.ConnectivityMonitor
+import com.innova.drive.core.model.EarthquakeRepository
 import com.innova.drive.core.model.FavoriteLocationRepository
+import com.innova.drive.core.model.PharmacyRepository
+import com.innova.drive.core.model.SpeedLimitRepository
 import com.innova.drive.core.model.ExternalMediaController
 import com.innova.drive.core.model.FuelRepository
 import com.innova.drive.core.model.GeoPoint
@@ -59,4 +62,10 @@ interface CarUiEntryPoint {
     fun carUiLocationSource(): CarUiLocationSource
     /** Bound by `:data:spotify` (system media sessions; keyless). */
     fun externalMediaController(): ExternalMediaController
+    /** Bound by `:data:pharmacy`. */
+    fun pharmacyRepository(): PharmacyRepository
+    /** Bound by `:data:earthquake`. */
+    fun earthquakeRepository(): EarthquakeRepository
+    /** Bound by `:data:speedlimit`. */
+    fun speedLimitRepository(): SpeedLimitRepository
 }

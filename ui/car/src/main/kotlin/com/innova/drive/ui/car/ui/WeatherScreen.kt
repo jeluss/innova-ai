@@ -1,5 +1,6 @@
 package com.innova.drive.ui.car.ui
 
+import com.innova.drive.core.design.components.SourceAttribution
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -84,6 +85,7 @@ internal fun WeatherScreen(state: WeatherScreenState, trip: TripScreenState) {
                     TripSummaryCard(activeTrip, Modifier.fillMaxWidth().weight(1f))
                 }
             }
+            SourceAttribution(stringResource(com.innova.drive.core.design.R.string.innova_attribution_open_meteo))
         }
     }
 }

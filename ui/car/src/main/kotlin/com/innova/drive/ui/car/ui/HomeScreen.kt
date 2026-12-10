@@ -17,6 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -32,7 +35,6 @@ import com.innova.drive.core.design.components.Panel
 import com.innova.drive.core.design.components.PrimaryButton
 import com.innova.drive.core.design.components.Seekbar
 import com.innova.drive.core.design.components.StaleDataCaption
-import com.innova.drive.core.design.components.Tile
 import com.innova.drive.core.design.components.TintedIconCircle
 import com.innova.drive.core.design.components.TransportControls
 import com.innova.drive.core.design.components.appErrorMessage
@@ -53,38 +55,71 @@ import com.innova.drive.ui.car.state.CarStateHolders
 import com.innova.drive.ui.car.state.MediaTab
 import kotlin.math.roundToInt
 
+/**
+ * Driving dashboard. Glanceable first: now playing (largest), weather + best fuel (+ OSM speed limit when known),
+ * then shortcut tiles to every section. Layout adapts to the panel:
+ * - regular (800×480 … 1280×720): cards row + one tile row (scrolls horizontally when tiles would get too narrow)
+ * - ultra-wide (1920×720): three columns, tiles as a 2-column grid
+ * - portrait-ish (~4:3): cards on top, tiles as a 4-column grid below
+ * - short (≤ 400 dp tall, high-dpi panels / big insets): the whole dashboard scrolls vertically
+ */
 @Composable
 internal fun HomeScreen(holders: CarStateHolders, playback: CarPlayback, nav: CarNavState) {
     val layout = LocalCarLayout.current
     val playbackState by playback.state.collectAsState()
     val weather by holders.weather.weather.collectAsState()
     val bestFuel by holders.home.bestFuel.collectAsState()
+    val signs = remember(holders) { holders.speedLimit.signs() }
+    val sign by signs.collectAsState(initial = null)
     val gutter = InnovaTheme.spacing.m
-    Column(Modifier.fillMaxSize().padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(gutter)) {
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gutter)) {
-            NowPlayingCard(
-                state = playbackState,
-                playback = playback,
-                onOpen = { nav.openNowPlaying() },
-                onOpenRadio = { nav.openMedia(MediaTab.RADIO) },
-                modifier = Modifier.weight(0.58f).fillMaxHeight(),
-            )
-            Column(Modifier.weight(0.42f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gutter)) {
-                WeatherMiniCard(weather, onClick = { nav.open(CarSection.WEATHER) }, onRetry = holders.weather::refresh, modifier = Modifier.weight(1f).fillMaxWidth())
-                BestFuelCard(bestFuel, onClick = { nav.open(CarSection.FUEL) }, onRetry = holders.home::refresh, modifier = Modifier.weight(1f).fillMaxWidth())
-            }
+    val shortcuts = homeShortcuts(nav)
+
+    val nowPlaying: @Composable (Modifier) -> Unit = { m ->
+        NowPlayingCard(
+            state = playbackState,
+            playback = playback,
+            onOpen = { nav.openNowPlaying() },
+            onOpenRadio = { nav.openMedia(MediaTab.RADIO) },
+            modifier = m,
+        )
+    }
+    val infoColumn: @Composable (Modifier) -> Unit = { m ->
+        Column(m, verticalArrangement = Arrangement.spacedBy(gutter)) {
+            sign?.let { SpeedLimitCard(it, Modifier.fillMaxWidth()) }
+            WeatherMiniCard(weather, onClick = { nav.open(CarSection.WEATHER) }, onRetry = holders.weather::refresh, modifier = Modifier.weight(1f).fillMaxWidth())
+            BestFuelCard(bestFuel, onClick = { nav.open(CarSection.FUEL) }, onRetry = holders.home::refresh, modifier = Modifier.weight(1f).fillMaxWidth())
         }
-        val compactTiles = layout.short || layout.compact
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gutter)) {
-            val tileModifier = Modifier.weight(1f)
-            Tile(InnovaIcons.Media, stringResource(R.string.car_tile_media), { nav.open(CarSection.MEDIA) }, tileModifier, stringResource(R.string.car_tile_media_sub), compact = compactTiles)
-            Tile(InnovaIcons.Fuel, stringResource(R.string.car_tile_fuel), { nav.open(CarSection.FUEL) }, tileModifier, stringResource(R.string.car_tile_fuel_sub), compact = compactTiles)
-            Tile(InnovaIcons.Weather, stringResource(R.string.car_tile_weather), { nav.open(CarSection.WEATHER) }, tileModifier, stringResource(R.string.car_tile_weather_sub), compact = compactTiles)
-            if (!layout.compact) {
-                Tile(InnovaIcons.Traffic, stringResource(R.string.car_tile_traffic), { nav.open(CarSection.WEATHER) }, tileModifier, stringResource(R.string.car_tile_traffic_sub), compact = compactTiles)
+    }
+
+    when {
+        layout.ultraWide -> Row(Modifier.fillMaxSize().padding(ScreenPadding), horizontalArrangement = Arrangement.spacedBy(gutter)) {
+            nowPlaying(Modifier.weight(0.42f).fillMaxHeight())
+            infoColumn(Modifier.weight(0.26f).fillMaxHeight())
+            ShortcutGrid(shortcuts, columns = 2, vertical = false, modifier = Modifier.weight(0.32f).fillMaxHeight())
+        }
+        layout.portraitish -> Column(Modifier.fillMaxSize().padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(gutter)) {
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gutter)) {
+                nowPlaying(Modifier.weight(0.58f).fillMaxHeight())
+                infoColumn(Modifier.weight(0.42f).fillMaxHeight())
             }
-            Tile(InnovaIcons.Trip, stringResource(R.string.car_tile_trip), { nav.open(CarSection.TRIP) }, tileModifier, stringResource(R.string.car_tile_trip_sub), compact = compactTiles)
-            Tile(InnovaIcons.Places, stringResource(R.string.car_tile_places), { nav.open(CarSection.PLACES) }, tileModifier, stringResource(R.string.car_tile_places_sub), compact = compactTiles)
+            ShortcutGrid(shortcuts, columns = 4, vertical = layout.tall, modifier = Modifier.fillMaxWidth())
+        }
+        layout.short -> Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(ScreenPadding),
+            verticalArrangement = Arrangement.spacedBy(gutter),
+        ) {
+            Row(Modifier.fillMaxWidth().height(320.dp), horizontalArrangement = Arrangement.spacedBy(gutter)) {
+                nowPlaying(Modifier.weight(0.58f).fillMaxHeight())
+                infoColumn(Modifier.weight(0.42f).fillMaxHeight())
+            }
+            ShortcutRow(shortcuts, vertical = false)
+        }
+        else -> Column(Modifier.fillMaxSize().padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(gutter)) {
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gutter)) {
+                nowPlaying(Modifier.weight(0.58f).fillMaxHeight())
+                infoColumn(Modifier.weight(0.42f).fillMaxHeight())
+            }
+            ShortcutRow(shortcuts, vertical = layout.tall)
         }
     }
 }
@@ -149,8 +184,8 @@ private fun NowPlayingCard(
                     Spacer(Modifier.height(InnovaTheme.spacing.xs))
                     InlineLoading(text = stringResource(R.string.car_np_buffering))
                 }
-                state.errorCode?.let {
-                    Text(stringResource(R.string.car_playback_error, it), style = type.caption, color = colors.warning, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                state.error?.let { err ->
+                    Text(streamErrorMessage(err), style = type.caption, color = colors.warning, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

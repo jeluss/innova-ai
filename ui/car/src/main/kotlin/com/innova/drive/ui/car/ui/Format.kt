@@ -1,6 +1,7 @@
 package com.innova.drive.ui.car.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -34,6 +35,21 @@ internal val LocalLowDataMode = staticCompositionLocalOf { false }
 private val HourMinute: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 internal fun formatClock(instant: Instant, zone: ZoneId): String = HourMinute.withZone(zone).format(instant)
+
+/** Current time of the car UI (the frame's minute ticker; tests pin it). Null → system clock. */
+internal val LocalCarNow = compositionLocalOf<Instant?> { null }
+
+private val DayMonth: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", TurkishLocale)
+
+/** "14:26" for today, "9 Ara 14:26" for any other day, so an old price/record never looks current. */
+internal fun formatUpdated(instant: Instant, zone: ZoneId, now: Instant): String {
+    val sameDay = instant.atZone(zone).toLocalDate() == now.atZone(zone).toLocalDate()
+    return if (sameDay) formatClock(instant, zone) else DayMonth.withZone(zone).format(instant) + " " + formatClock(instant, zone)
+}
+
+@Composable
+internal fun updatedText(instant: Instant): String =
+    formatUpdated(instant, LocalCarZone.current, LocalCarNow.current ?: Instant.now())
 
 /** "43,62" — 2 decimals, Turkish separators. */
 internal fun formatPriceNumber(price: BigDecimal): String {

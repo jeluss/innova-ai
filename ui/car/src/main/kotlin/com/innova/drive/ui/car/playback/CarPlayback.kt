@@ -1,5 +1,7 @@
 package com.innova.drive.ui.car.playback
 
+import com.innova.drive.ui.car.ui.StreamError
+
 import com.innova.drive.core.design.components.RepeatState
 import com.innova.drive.core.model.LocalMediaItem
 import com.innova.drive.core.model.RadioStation
@@ -48,8 +50,10 @@ data class PlaybackUiState(
     val repeat: RepeatState = RepeatState.OFF,
     val canSkipPrevious: Boolean = false,
     val canSkipNext: Boolean = false,
-    /** Media3 `PlaybackException.errorCodeName` of the last error, if any. */
+    /** Media3 `PlaybackException.errorCodeName` of the last error, if any (diagnostics only — never shown raw). */
     val errorCode: String? = null,
+    /** Classified last error, shown to the user as clear Turkish text (see `streamErrorMessage`). */
+    val error: StreamError? = null,
 ) {
     val hasMedia: Boolean get() = mediaId != null
     val isLive: Boolean get() = MediaIds.isRadio(mediaId) || durationMs <= 0

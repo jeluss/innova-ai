@@ -42,6 +42,9 @@ object StreamErrors {
         httpCode == 404 || httpCode == 410 -> StreamError(StreamFailure.NOT_FOUND, httpCode)
         tlsFailure -> StreamError(StreamFailure.TLS)
         httpCode != null -> StreamError(StreamFailure.OTHER, httpCode)
+        // Through a MediaController the cause chain is lost; the error code still tells 404 / permission apart.
+        errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> StreamError(StreamFailure.NOT_FOUND)
+        errorCode == PlaybackException.ERROR_CODE_IO_NO_PERMISSION -> StreamError(StreamFailure.FORBIDDEN)
         errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
             errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> StreamError(StreamFailure.NETWORK)
         errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ||
@@ -71,8 +74,11 @@ object StreamErrors {
 /** Clear Turkish explanation of a failed stream. */
 @Composable
 fun streamErrorMessage(error: StreamError?): String = when (error?.kind) {
-    StreamFailure.FORBIDDEN -> stringResource(R.string.car_stream_error_forbidden, error.httpCode ?: 403)
-    StreamFailure.NOT_FOUND -> stringResource(R.string.car_stream_error_not_found, error.httpCode ?: 404)
+    // Never invent an HTTP code: without one, the code-less wording is used.
+    StreamFailure.FORBIDDEN -> error.httpCode?.let { stringResource(R.string.car_stream_error_forbidden, it) }
+        ?: stringResource(R.string.car_stream_error_forbidden_nocode)
+    StreamFailure.NOT_FOUND -> error.httpCode?.let { stringResource(R.string.car_stream_error_not_found, it) }
+        ?: stringResource(R.string.car_stream_error_not_found_nocode)
     StreamFailure.TLS -> stringResource(R.string.car_stream_error_tls)
     StreamFailure.NETWORK -> stringResource(R.string.car_stream_error_network)
     StreamFailure.FORMAT -> stringResource(R.string.car_stream_error_format)

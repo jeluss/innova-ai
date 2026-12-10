@@ -48,12 +48,17 @@ internal fun MediaHubScreen(holders: CarStateHolders, playback: CarPlayback, nav
     }
     val safety by holders.safety.collectAsState()
     val lock = videoLockReason(safety, LocalDisplayTarget.current)
+    // Six tabs: icons only where there is room for them next to the label.
+    val withIcons = !LocalCarLayout.current.compact
+    fun icon(i: androidx.compose.ui.graphics.vector.ImageVector) = i.takeIf { withIcons }
+    val lockBadge = if (lock != null) InnovaIcons.Lock else null
     val tabs = listOf(
-        SegmentedTab(MediaTab.RADIO, stringResource(R.string.car_media_tab_radio), InnovaIcons.Radio),
-        SegmentedTab(MediaTab.SPOTIFY, stringResource(R.string.car_media_tab_spotify), InnovaIcons.Spotify),
-        SegmentedTab(MediaTab.LOCAL, stringResource(R.string.car_media_tab_local), InnovaIcons.Folder),
-        SegmentedTab(MediaTab.TV, stringResource(R.string.car_media_tab_tv), InnovaIcons.LiveTv, badge = if (lock != null) InnovaIcons.Lock else null),
-        SegmentedTab(MediaTab.YOUTUBE, stringResource(R.string.car_media_tab_youtube), InnovaIcons.YouTube, badge = if (lock != null) InnovaIcons.Lock else null),
+        SegmentedTab(MediaTab.RADIO, stringResource(R.string.car_media_tab_radio), icon(InnovaIcons.Radio)),
+        SegmentedTab(MediaTab.SPOTIFY, stringResource(R.string.car_media_tab_spotify), icon(InnovaIcons.Spotify)),
+        SegmentedTab(MediaTab.LOCAL, stringResource(R.string.car_media_tab_local), icon(InnovaIcons.Folder)),
+        SegmentedTab(MediaTab.TV, stringResource(R.string.car_media_tab_tv), icon(InnovaIcons.LiveTv), badge = lockBadge),
+        SegmentedTab(MediaTab.YOUTUBE, stringResource(R.string.car_media_tab_youtube), icon(InnovaIcons.YouTube), badge = lockBadge),
+        SegmentedTab(MediaTab.BROWSER, stringResource(R.string.car_media_tab_browser), icon(InnovaIcons.Browser), badge = lockBadge),
     )
     Column(Modifier.fillMaxSize().padding(ScreenPadding)) {
         SegmentedTabs(tabs, nav.mediaTab, onSelect = { nav.mediaTab = it })
@@ -64,7 +69,11 @@ internal fun MediaHubScreen(holders: CarStateHolders, playback: CarPlayback, nav
                 MediaTab.SPOTIFY -> SpotifyScreen(holders.spotify)
                 MediaTab.LOCAL -> LocalMediaScreen(holders.local, playback, holders.deps.safety)
                 MediaTab.TV -> TvScreen(holders.tv, holders.deps.safety, playback)
-                MediaTab.YOUTUBE -> YouTubeScreen(holders.youtube, holders.deps.safety, playback)
+                MediaTab.YOUTUBE -> YouTubeScreen(holders.youtube, holders.deps.safety, playback, onOpenHome = {
+                    holders.browser.open(com.innova.drive.ui.car.state.BrowserDefaults.YOUTUBE_HOME)
+                    nav.mediaTab = MediaTab.BROWSER
+                })
+                MediaTab.BROWSER -> BrowserScreen(holders.browser, holders.deps.safety)
             }
         }
     }

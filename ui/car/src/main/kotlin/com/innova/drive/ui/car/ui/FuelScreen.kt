@@ -114,7 +114,7 @@ internal fun StationRow(station: FuelStation, fuelType: FuelType, selected: Bool
         leading = { Monogram(station.brandDisplayName ?: station.name) },
         trailingValue = price?.let { priceText(it.pricePerLiter) },
         trailingCaption = if (price != null) {
-            stringResource(R.string.car_fuel_updated, priceKindLabel(price.kind), formatClock(price.updatedAt, zone))
+            stringResource(R.string.car_fuel_updated, priceKindLabel(price.kind), updatedText(price.updatedAt))
         } else {
             stringResource(R.string.car_fuel_no_price)
         },
@@ -171,7 +171,7 @@ private fun PriceLine(type: FuelType, price: FuelPrice?) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     InfoPill(priceKindLabel(price.kind))
                     Spacer(Modifier.width(InnovaTheme.spacing.xs))
-                    Text(formatClock(price.updatedAt, zone), style = typo.caption, color = colors.textTertiary)
+                    Text(updatedText(price.updatedAt), style = typo.caption, color = colors.textTertiary)
                 }
             }
         }
