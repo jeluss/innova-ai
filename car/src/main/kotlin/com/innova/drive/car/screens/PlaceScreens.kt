@@ -103,8 +103,8 @@ internal class PlaceListScreen(
     }
 
     private fun openLabel(place: Place): String? = when (place.isOpenNow) {
-        true -> carContext.getString(R.string.car_place_open)
-        false -> carContext.getString(R.string.car_place_closed)
+        true -> carContext.getString(R.string.car_tpl_place_open)
+        false -> carContext.getString(R.string.car_tpl_place_closed)
         null -> null // unknown hours are not guessed
     }
 }
@@ -124,7 +124,7 @@ internal class PlaceDetailScreen(
                     .build(),
             )
             place.isOpenNow?.let {
-                add(Row.Builder().setTitle(carContext.getString(if (it) R.string.car_place_open else R.string.car_place_closed)).build())
+                add(Row.Builder().setTitle(carContext.getString(if (it) R.string.car_tpl_place_open else R.string.car_tpl_place_closed)).build())
             }
             place.openingHours?.let { add(Row.Builder().setTitle(carContext.getString(R.string.car_opening_hours)).addText(it).build()) }
             place.phone?.let { add(Row.Builder().setTitle(carContext.getString(R.string.car_place_phone)).addText(it).build()) }

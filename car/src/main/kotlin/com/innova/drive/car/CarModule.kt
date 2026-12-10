@@ -3,11 +3,14 @@ package com.innova.drive.car
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import com.innova.drive.core.common.TimeSource
+import com.innova.drive.core.model.EarthquakeRepository
 import com.innova.drive.core.model.FavoriteLocationRepository
 import com.innova.drive.core.model.FuelRepository
+import com.innova.drive.core.model.PharmacyRepository
 import com.innova.drive.core.model.PlacesRepository
 import com.innova.drive.core.model.SafetyController
 import com.innova.drive.core.model.SettingsRepository
+import com.innova.drive.core.model.SpeedLimitRepository
 import com.innova.drive.core.model.TrafficRepository
 import com.innova.drive.core.model.TripRepository
 import com.innova.drive.core.model.WeatherRepository
@@ -52,6 +55,12 @@ class CarScreenDependencies @Inject constructor(
     val traffic: TrafficRepository,
     /** Ev / İş places for "Eve/İşe git" (Google Maps shows live traffic + ETA). */
     val favorites: FavoriteLocationRepository,
+    /** Nöbetçi eczane (İzmir/Ankara on-duty lists, else OSM pharmacies with unknown duty status). */
+    val pharmacy: PharmacyRepository,
+    /** Post-event earthquake list (AFAD + Kandilli). Not an early warning. */
+    val earthquake: EarthquakeRepository,
+    /** OSM speed limit of the current road. Speed cameras are never shown on the car screen. */
+    val speedLimit: SpeedLimitRepository,
 )
 
 @Module

@@ -6,18 +6,21 @@ import com.innova.drive.core.model.RadioCategory
  * Stable media ids of the browse tree (ARCHITECTURE §6). Ids are opaque strings for Android Auto;
  * they must survive process death because AA persists them (resumption, recents).
  *
- * Layout:
+ * Layout (Android Auto shows at most 4 browsable root children as tabs):
  * ```
  * innova:root
- * ├── radio                         Radyo
- * │   ├── radio:favorites           Favoriler
+ * ├── radio:favorites               Favoriler (tab 1)
+ * │    └── radio:station:<id>       playable
+ * ├── radio                         Radyo (tab 2)
  * │   ├── radio:recents             Son dinlenenler
  * │   └── radio:category:<ENUM>     categories from RadioCategory
  * │        └── radio:station:<id>   playable
- * ├── local                         Yerel müzik
+ * ├── history                       Son çalınanlar (tab 3; radio + local, kept by PlaybackHistoryStore)
+ * ├── local                         Yerel müzik (tab 4)
  * │   └── local:folder:<treeUri>
  * │        └── local:item:<uri>     playable
- * └── history                       Son çalınanlar (radio + local, kept by PlaybackHistoryStore)
+ * └── more                          Diğer — only when a host allows fewer than 4 root children
+ * info:<key>                        explanatory, neither browsable nor playable (empty states)
  * ```
  */
 sealed interface MediaId {
@@ -35,6 +38,10 @@ sealed interface MediaId {
     data class LocalFolder(val folderUri: String) : MediaId { override val raw = LOCAL_FOLDER_PREFIX + folderUri }
     data class LocalItem(val uri: String) : MediaId { override val raw = LOCAL_ITEM_PREFIX + uri }
     data object History : MediaId { override val raw = HISTORY }
+    /** Overflow node used when the host allows fewer root children than we have tabs. */
+    data object More : MediaId { override val raw = MORE }
+    /** Non-playable explanatory row (e.g. "Henüz favori yok"). */
+    data class Info(val key: String) : MediaId { override val raw = INFO_PREFIX + key }
 
     val isPlayable: Boolean get() = this is Station || this is LocalItem
 
@@ -49,6 +56,8 @@ sealed interface MediaId {
         const val LOCAL_FOLDER_PREFIX = "local:folder:"
         const val LOCAL_ITEM_PREFIX = "local:item:"
         const val HISTORY = "history"
+        const val MORE = "more"
+        const val INFO_PREFIX = "info:"
 
         fun parse(raw: String?): MediaId? {
             if (raw.isNullOrEmpty()) return null
@@ -59,6 +68,8 @@ sealed interface MediaId {
                 raw == RADIO_RECENTS -> RadioRecents
                 raw == LOCAL -> Local
                 raw == HISTORY -> History
+                raw == MORE -> More
+                raw.startsWith(INFO_PREFIX) -> raw.removePrefix(INFO_PREFIX).takeIf { it.isNotEmpty() }?.let(::Info)
                 raw.startsWith(RADIO_CATEGORY_PREFIX) ->
                     RadioCategory.entries.firstOrNull { it.name == raw.removePrefix(RADIO_CATEGORY_PREFIX) }
                         ?.let(::RadioCategoryNode)

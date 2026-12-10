@@ -3,10 +3,12 @@ package com.innova.drive.media
 import android.content.Context
 import android.os.Looper
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Metadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.extractor.metadata.icy.IcyInfo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.util.concurrent.Futures
@@ -73,6 +75,14 @@ internal class FakeStreamPlayer(mediaId: String) : SimpleBasePlayer(Looper.getMa
     }
 
     override fun handleRelease(): ListenableFuture<*> = Futures.immediateVoidFuture()
+
+    var seekCalls = 0
+    override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
+        seekCalls++
+        return Futures.immediateVoidFuture()
+    }
+
+    fun emitMetadata(metadata: Metadata) = update { setTimedMetadata(metadata) }
 }
 
 @UnstableApi
@@ -84,8 +94,12 @@ class ResilientPlayerTest {
 
     private fun idleFor(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(ms, TimeUnit.MILLISECONDS)
 
+    private var now = 0L
+    /** SimpleBasePlayer reports timed metadata only with a presentation time. */
+    private var metadataTimeUs = 0L
+
     private fun wrap(fake: FakeStreamPlayer, live: Boolean = true) =
-        ResilientPlayer.wrap(context, fake, isLive = { live }, backoff = fixedBackoff)
+        ResilientPlayer.wrap(context, fake, isLive = { live }, backoff = fixedBackoff, clock = { now })
 
     @Test
     fun liveErrorIsMaskedAsBufferingAndRetried() {
@@ -162,5 +176,50 @@ class ResilientPlayerTest {
         player.play()
         idleFor(0)
         assertEquals(1, fake.prepareCalls)
+    }
+
+    @Test
+    fun icyStreamTitleBecomesTheShownTitle() {
+        val fake = FakeStreamPlayer("radio:station:x")
+        val player = wrap(fake)
+        fake.becomeReady()
+        idleFor(0)
+        fake.emitMetadata(Metadata(++metadataTimeUs, IcyInfo(ByteArray(0), "Sezen Aksu - Gidiyorum", null)))
+        idleFor(0)
+        assertEquals("Sezen Aksu - Gidiyorum", player.streamTitle)
+        assertEquals("Sezen Aksu - Gidiyorum", player.mediaMetadata.title.toString())
+        // Placeholder titles are ignored and clear the previous song.
+        fake.emitMetadata(Metadata(++metadataTimeUs, IcyInfo(ByteArray(0), " - ", null)))
+        idleFor(0)
+        assertNull(player.streamTitle)
+    }
+
+    @Test
+    fun icyTitleIsIgnoredForLocalFiles() {
+        val fake = FakeStreamPlayer("local:item:content://x")
+        val player = wrap(fake, live = false)
+        fake.emitMetadata(Metadata(++metadataTimeUs, IcyInfo(ByteArray(0), "Something", null)))
+        idleFor(0)
+        assertNull(player.streamTitle)
+    }
+
+    @Test
+    fun longPauseResumesLiveStreamAtLiveEdge() {
+        val fake = FakeStreamPlayer("radio:station:x")
+        val player = wrap(fake)
+        fake.becomeReady()
+        idleFor(0)
+        player.pause()
+        idleFor(0)
+        now += 5_000
+        player.play()
+        idleFor(0)
+        assertEquals("short pause keeps the buffer", 0, fake.seekCalls)
+        player.pause()
+        idleFor(0)
+        now += ResilientPlayer.LIVE_EDGE_AFTER_PAUSE_MS + 1
+        player.play()
+        idleFor(0)
+        assertEquals(1, fake.seekCalls)
     }
 }

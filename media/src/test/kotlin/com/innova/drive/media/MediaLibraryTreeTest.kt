@@ -42,26 +42,62 @@ class MediaLibraryTreeTest {
         local = FakeLocalMediaRepository()
         history = PlaybackHistoryStore.create(context).also { it.clear() }
         artwork = true
-        tree = MediaLibraryTree(context, radio, local, history, artworkEnabled = { artwork }, clock = { 1_000L })
+        ArtworkUris.resetForTest(context)
+        tree = MediaLibraryTree(context, radio, local, history, artworkEnabled = { artwork }, clock = { 1_000L }, zone = { java.time.ZoneOffset.UTC })
     }
 
     private fun <T> TreeResult<T>.ok(): T = (this as? TreeResult.Ok<T>)?.value ?: error("expected Ok but was $this")
 
     @Test
-    fun rootHasRadioLocalAndHistory() = runTest {
+    fun rootHasFourBrowsableTabsWithMonochromeIcons() = runTest {
         val children = tree.children(MediaId.ROOT).ok()
-        assertEquals(listOf(MediaId.RADIO, MediaId.LOCAL, MediaId.HISTORY), children.map { it.mediaId })
-        assertEquals(listOf("Radyo", "Yerel müzik", "Son çalınanlar"), children.map { it.mediaMetadata.title.toString() })
+        assertEquals(listOf(MediaId.RADIO_FAVORITES, MediaId.RADIO, MediaId.HISTORY, MediaId.LOCAL), children.map { it.mediaId })
+        assertEquals(listOf("Favoriler", "Radyo", "Son çalınanlar", "Yerel müzik"), children.map { it.mediaMetadata.title.toString() })
         assertTrue(children.all { it.mediaMetadata.isBrowsable == true && it.mediaMetadata.isPlayable == false })
+        // Tab icons are local android.resource:// URIs (AA does not load remote artwork).
+        assertTrue(children.all { it.mediaMetadata.artworkUri?.scheme == "android.resource" })
+        assertTrue(tree.rootExtras().getBoolean(MediaLibraryTree.EXTRA_SEARCH_SUPPORTED))
     }
 
     @Test
-    fun radioNodeHasFavoritesRecentsAndAllCategories() = runTest {
+    fun hostWithFewerRootChildrenGetsOverflowNode() = runTest {
+        val two = tree.children(MediaId.ROOT, rootLimit = 2).ok()
+        assertEquals(listOf(MediaId.RADIO_FAVORITES, MediaId.MORE), two.map { it.mediaId })
+        assertEquals("Diğer", two[1].mediaMetadata.title.toString())
+        val more = tree.children(MediaId.MORE, rootLimit = 2).ok()
+        assertEquals(listOf(MediaId.RADIO, MediaId.HISTORY, MediaId.LOCAL), more.map { it.mediaId })
+        // A larger limit (or none) shows the four tabs unchanged.
+        assertEquals(4, tree.children(MediaId.ROOT, rootLimit = 10).ok().size)
+        assertEquals(4, tree.children(MediaId.ROOT, rootLimit = 0).ok().size)
+    }
+
+    @Test
+    fun radioNodeHasRecentsAndAllCategoriesInGroups() = runTest {
         val children = tree.children(MediaId.RADIO).ok()
-        assertEquals(2 + RadioCategory.entries.size, children.size)
-        assertEquals("Favoriler", children[0].mediaMetadata.title.toString())
-        assertEquals("Son dinlenenler", children[1].mediaMetadata.title.toString())
-        assertEquals(MediaId.RadioCategoryNode(RadioCategory.ROCK).raw, children[2 + RadioCategory.ROCK.ordinal].mediaId)
+        assertEquals(1 + RadioCategory.entries.size, children.size)
+        assertEquals("Son dinlenenler", children[0].mediaMetadata.title.toString())
+        assertEquals(MediaId.RadioCategoryNode(RadioCategory.ROCK).raw, children[1 + RadioCategory.ROCK.ordinal].mediaId)
+        val groups = children.map { it.mediaMetadata.extras!!.getString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE) }
+        assertEquals("Kısayollar", groups[0])
+        assertTrue(groups.drop(1).all { it == "Türler" })
+    }
+
+    @Test
+    fun emptyListsShowShortNonPlayableTitle() = runTest {
+        val favs = tree.children(MediaId.RADIO_FAVORITES).ok().single()
+        assertEquals("info:favorites", favs.mediaId)
+        assertEquals("Henüz favori yok", favs.mediaMetadata.title.toString())
+        assertNull("title only, no explanation", favs.mediaMetadata.subtitle)
+        assertNull(favs.mediaMetadata.artworkUri)
+        assertEquals(false, favs.mediaMetadata.isPlayable)
+        assertEquals(false, favs.mediaMetadata.isBrowsable)
+        assertEquals("info:local", tree.children(MediaId.LOCAL).ok().single().mediaId)
+        assertEquals("info:history", tree.children(MediaId.HISTORY).ok().single().mediaId)
+        radio.setCategory(RadioCategory.JAZZ, emptyList())
+        assertEquals("info:category", tree.children(MediaId.RadioCategoryNode(RadioCategory.JAZZ).raw).ok().single().mediaId)
+        // Info rows never resolve to something playable and are not part of a skip queue.
+        assertNull(tree.resolve(MediaItem.Builder().setMediaId("info:favorites").build()))
+        assertTrue(tree.item("info:favorites") is TreeResult.Failed)
     }
 
     @Test
@@ -96,7 +132,10 @@ class MediaLibraryTreeTest {
         assertEquals("Alpha FM", first.mediaMetadata.title.toString())
         assertEquals(true, first.mediaMetadata.isPlayable)
         assertEquals(MediaMetadata.MEDIA_TYPE_RADIO_STATION, first.mediaMetadata.mediaType)
-        assertEquals("https://img.example.test/a.png", first.mediaMetadata.artworkUri.toString())
+        val art = first.mediaMetadata.artworkUri!!
+        assertEquals("content", art.scheme)
+        assertEquals(context.packageName + ArtworkUris.AUTHORITY_SUFFIX, art.authority)
+        assertEquals("https://img.example.test/a.png", ArtworkUris.urlFor(context, art.lastPathSegment!!))
         assertEquals("https://stream.example.test/a", first.localConfiguration!!.uri.toString())
         assertEquals("pop, türkçe • 128 kbps", first.mediaMetadata.subtitle.toString())
     }
@@ -244,7 +283,7 @@ class MediaLibraryTreeTest {
 
     @Test
     fun historyNodeAndResumption() = runTest {
-        assertTrue(tree.children(MediaId.HISTORY).ok().isEmpty())
+        assertEquals(listOf("info:history"), tree.children(MediaId.HISTORY).ok().map { it.mediaId })
         assertNull(tree.resumptionItems())
 
         val folder = "content://tree/f"
@@ -255,6 +294,7 @@ class MediaLibraryTreeTest {
 
         val historyItems = tree.children(MediaId.HISTORY).ok()
         assertEquals(listOf(item.mediaId), historyItems.map { it.mediaId })
+        assertEquals("Bugün", historyItems.single().mediaMetadata.extras!!.getString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE))
         val resumption = tree.resumptionItems()!!
         assertEquals(item.mediaId, resumption.mediaItems.single().mediaId)
         assertEquals(5_000L, resumption.startPositionMs)
@@ -275,5 +315,92 @@ class MediaLibraryTreeTest {
         val id = MediaId.RadioCategoryNode(RadioCategory.POP).raw
         assertEquals(listOf("radio:station:p3", "radio:station:p4"), tree.children(id, page = 1, pageSize = 2).ok().map { it.mediaId })
         assertTrue(tree.children(id, page = 5, pageSize = 2).ok().isEmpty())
+    }
+
+    @Test
+    fun historyIsGroupedByDay() = runTest {
+        val day = 86_400_000L
+        val now = 10 * day + 3_600_000L
+        val t = MediaLibraryTree(context, radio, local, history, clock = { now }, zone = { java.time.ZoneOffset.UTC })
+        fun entry(id: String, at: Long) = HistoryEntry("radio:station:$id", id, null, null, "https://s/$id", true, null, null, 0, at)
+        history.record(entry("old", now - 5 * day))
+        history.record(entry("yesterday", now - day))
+        history.record(entry("today", now - 60_000))
+        val groups = t.children(MediaId.HISTORY).ok().map { it.mediaMetadata.extras!!.getString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE) }
+        assertEquals(listOf("Bugün", "Dün", "Daha önce"), groups)
+    }
+
+    @Test
+    fun searchResultsPutMatchingFavouritesFirstInGroups() = runTest {
+        radio.favorites.value = listOf(station("fav", "Kral FM"))
+        radio.searchResult = FakeRadioRepository.ok(listOf(station("fav", "Kral FM"), station("x", "Kral Pop")))
+        val results = tree.searchResults("kral").ok()
+        assertEquals(listOf("radio:station:fav", "radio:station:x"), results.map { it.mediaId })
+        val groups = results.map { it.mediaMetadata.extras!!.getString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE) }
+        assertEquals(listOf("Favorilerim", "İstasyonlar"), groups)
+    }
+
+    @Test
+    fun searchWithoutResultsShowsExplanation() = runTest {
+        val results = tree.searchResults("qwxyz").ok()
+        assertEquals("info:search", results.single().mediaId)
+        assertEquals("“qwxyz” için sonuç yok", results.single().mediaMetadata.title.toString())
+    }
+
+    @Test
+    fun voicePlayPrefersFavouriteByNameWithoutNetwork() = runTest {
+        radio.favorites.value = listOf(station("e", "Radyo Eksen"), station("k", "Kral FM"))
+        val item = tree.resolveSearchPlay("kral fm radyosunu aç")
+        assertEquals("radio:station:k", item!!.mediaId)
+        assertTrue(radio.searches.isEmpty())
+        // Queue = favourites so the steering wheel skips through them.
+        val expanded = tree.expandForPlayback(listOf(item), 0, C.TIME_UNSET)
+        assertEquals(listOf("radio:station:e", "radio:station:k"), expanded.mediaItems.map { it.mediaId })
+    }
+
+    @Test
+    fun voicePlayRetriesWithoutFillerWordsAndPrefersNameMatch() = runTest {
+        val repo = object : com.innova.drive.core.model.RadioRepository by radio {
+            override suspend fun search(query: String, limit: Int) = if (query == "power turk") {
+                FakeRadioRepository.ok(listOf(station("pop", "Power Pop"), station("pt", "Power Türk")))
+            } else {
+                FakeRadioRepository.ok(emptyList())
+            }
+        }
+        val t = MediaLibraryTree(context, repo, local, history)
+        assertEquals("radio:station:pt", t.resolveSearchPlay("Power Türk'ü çal")!!.mediaId)
+    }
+
+    @Test
+    fun voiceGenreWordPlaysCategory() = runTest {
+        radio.setCategory(RadioCategory.NEWS, listOf(station("n1", "Haber Radyo")))
+        assertEquals("radio:station:n1", tree.resolveSearchPlay("haber radyosu aç")!!.mediaId)
+        val extras = android.os.Bundle().apply {
+            putString(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, android.provider.MediaStore.Audio.Genres.ENTRY_CONTENT_TYPE)
+            putString(android.provider.MediaStore.EXTRA_MEDIA_GENRE, "Caz")
+        }
+        radio.setCategory(RadioCategory.JAZZ, listOf(station("j", "Jazz One")))
+        assertEquals("radio:station:j", tree.resolveSearchPlay("", extras)!!.mediaId)
+    }
+
+    @Test
+    fun favouriteToggleWorksForBrowsedAndHistoryOnlyStations() = runTest {
+        radio.setCategory(RadioCategory.POP, listOf(station("p", "Pop One")))
+        tree.children(MediaId.RadioCategoryNode(RadioCategory.POP).raw)
+        val toggler = FavoriteToggler(tree, radio)
+        assertEquals(true, toggler.toggle("radio:station:p"))
+        assertEquals(listOf("p"), radio.favorites.value.map { it.id })
+        assertEquals(false, toggler.toggle("radio:station:p"))
+        assertTrue(radio.favorites.value.isEmpty())
+        assertNull(toggler.toggle("local:item:content://x"))
+        assertNull(toggler.toggle(null))
+
+        // After process death only the history knows the station: it is rebuilt from what was played.
+        val item = tree.resolve(MediaItem.Builder().setMediaId("radio:station:p").build())!!
+        history.record(tree.historyEntryFor(item)!!)
+        val freshRadio = FakeRadioRepository()
+        val restored = FavoriteToggler(MediaLibraryTree(context, freshRadio, local, history), freshRadio)
+        assertEquals(true, restored.toggle("radio:station:p"))
+        assertEquals("https://stream.example.test/p", freshRadio.favorites.value.single().streamUrl)
     }
 }

@@ -13,6 +13,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CacheBitmapLoader
+import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import com.innova.drive.core.model.AppSettings
@@ -26,10 +27,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
+import okhttp3.Request
 
 /**
  * Tier 1 of ARCHITECTURE §1: the single Media3 [MediaLibraryService]. Appears in the Android Auto
@@ -51,6 +55,8 @@ class InnovaMediaService : MediaLibraryService() {
     private lateinit var tree: MediaLibraryTree
     private lateinit var history: PlaybackHistoryStore
     private var lastRecordedMediaId: String? = null
+    private var player: Player? = null
+    @Volatile private var favoriteButtons: List<CommandButton> = emptyList()
 
     override fun onCreate() {
         super.onCreate()
@@ -88,6 +94,7 @@ class InnovaMediaService : MediaLibraryService() {
         exo.addListener(PlaybackSideEffects(exo))
 
         val player = ResilientPlayer.wrap(this, exo, isLive = tree::isLive)
+        this.player = player
         val bitmapLoader = CacheBitmapLoader(
             DataSourceBitmapLoader(
                 DataSourceBitmapLoader.DEFAULT_EXECUTOR_SERVICE.get(),
@@ -97,13 +104,65 @@ class InnovaMediaService : MediaLibraryService() {
             ),
         )
 
-        val builder = MediaLibrarySession.Builder(this, player, InnovaLibraryCallback(this, tree, scope))
+        val playlistClient = okHttpClient.newBuilder()
+            .callTimeout(PLAYLIST_TIMEOUT_S, TimeUnit.SECONDS)
+            .build()
+        val callback = InnovaLibraryCallback(
+            context = this,
+            tree = tree,
+            scope = scope,
+            streamResolver = StreamUrlResolver { url -> fetchPlaylist(playlistClient, url) },
+            resumeAllowed = { currentSettings().resumePlaybackOnConnect },
+            favorites = FavoriteToggler(tree, radioRepository),
+            mediaButtons = { favoriteButtons },
+            onFavoriteChanged = { refreshFavoriteButtons() },
+        )
+        val builder = MediaLibrarySession.Builder(this, player, callback)
             .setBitmapLoader(bitmapLoader)
             .setLibraryErrorReplicationMode(MediaLibrarySession.LIBRARY_ERROR_REPLICATION_MODE_NON_FATAL)
         launchIntent()?.let(builder::setSessionActivity)
         session = builder.build()
 
         restoreLastPlayed(player)
+        observeFavorites()
+    }
+
+    /** Keeps the heart button and the "Favoriler" tab in sync with the favourites list (phone or car changes). */
+    private fun observeFavorites() {
+        scope.launch {
+            radioRepository.favorites
+                .catch { /* repository failure: keep the current buttons */ }
+                .collect { list ->
+                    refreshFavoriteButtons()
+                    session?.notifyChildrenChanged(MediaId.RADIO_FAVORITES, list.size.coerceAtLeast(1), null)
+                }
+        }
+    }
+
+    private fun refreshFavoriteButtons() {
+        scope.launch {
+            val station = MediaId.parse(player?.currentMediaItem?.mediaId) as? MediaId.Station
+            val favorite = station != null && runCatching { tree.isFavorite(station.stationId) }.getOrDefault(false)
+            val buttons = FavoriteAction.buttons(this@InnovaMediaService, isStation = station != null, isFavorite = favorite)
+            if (buttons == favoriteButtons) return@launch
+            favoriteButtons = buttons
+            session?.setMediaButtonPreferences(buttons)
+        }
+    }
+
+    /** Small playlist file (`.pls` / `.m3u`) behind a station link; null on any failure. */
+    private suspend fun fetchPlaylist(client: OkHttpClient, url: String): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                val body = response.body ?: return@use null
+                val type = body.contentType()?.toString()?.lowercase().orEmpty()
+                if (type.startsWith("audio/") && !type.contains("mpegurl") && !type.contains("scpls")) return@use null
+                val source = body.source()
+                source.request(StreamUrlResolver.MAX_PLAYLIST_BYTES + 1)
+                if (source.buffer.size > StreamUrlResolver.MAX_PLAYLIST_BYTES) null else source.buffer.readUtf8()
+            }
+        }.getOrNull()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
@@ -116,6 +175,7 @@ class InnovaMediaService : MediaLibraryService() {
         }
         session = null
         exoPlayer = null
+        player = null
         scope.cancel()
         super.onDestroy()
     }
@@ -160,6 +220,7 @@ class InnovaMediaService : MediaLibraryService() {
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (exo.isPlaying) recordCurrent()
+            refreshFavoriteButtons()
         }
 
         private fun recordCurrent() {
@@ -180,5 +241,6 @@ class InnovaMediaService : MediaLibraryService() {
         const val STREAM_READ_TIMEOUT_S = 20L
         const val SETTINGS_TIMEOUT_MS = 2_000L
         const val ARTWORK_MAX_PX = 512
+        const val PLAYLIST_TIMEOUT_S = 8L
     }
 }

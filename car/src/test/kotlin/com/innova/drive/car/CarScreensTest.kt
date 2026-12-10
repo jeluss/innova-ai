@@ -69,10 +69,11 @@ class CarScreensTest {
     private fun Row.texts(): List<String> = texts.map { it.toString() }
 
     @Test
-    fun homeGridHasTheSixFeatures() {
+    fun homeGridFitsHostLimitWithOverflowTile() {
         val grid = template(HomeScreen(carContext, t.deps)) as GridTemplate
         val titles = grid.singleList!!.items.map { (it as GridItem).title.toString() }
-        assertEquals(listOf("Yakıt", "Yakındaki yerler", "Hava & yol", "Trafik", "Yolculuk", "Park konumu"), titles)
+        // Default grid limit 6: five features + "Diğer" (nothing is silently dropped).
+        assertEquals(listOf("Yakıt", "Yakındaki yerler", "Nöbetçi eczane", "Hava & yol", "Trafik", "Diğer"), titles)
         assertEquals(Action.APP_ICON, grid.headerAction)
 
         (grid.singleList!!.items[0] as GridItem).onClickDelegate!!.sendClick(noopCallback)
@@ -202,7 +203,7 @@ class CarScreensTest {
         val rows = pane.pane.rows
         assertEquals("1° • Sisli", rows[0].title.toString())
         assertEquals("Hissedilen -2° • Rüzgâr 18 km/sa", rows[0].texts()[0])
-        assertEquals("Yol riski (tahmini)", rows[1].title.toString())
+        assertEquals("Yol riski", rows[1].title.toString())
         assertEquals("Buzlanma: Orta • Sis: Yüksek", rows[1].texts()[0])
         assertEquals(listOf("Saatlik", "Yenile"), pane.pane.actions.map { it.title.toString() })
     }
@@ -236,7 +237,7 @@ class CarScreensTest {
         assertEquals("Mesafe: 12,4 km", pane.pane.rows[0].title.toString())
         assertEquals(listOf("Süre: 25 dk", "Hareket halinde: 20 dk"), pane.pane.rows[0].texts())
         assertEquals("Ortalama 37 km/sa • En yüksek 92 km/sa", pane.pane.rows[1].title.toString())
-        assertEquals("Tahmini yakıt maliyeti: 85,40 ₺", pane.pane.rows[1].texts()[0])
+        assertEquals("Yakıt ≈ 85,40 ₺", pane.pane.rows[1].texts()[0])
     }
 
     @Test

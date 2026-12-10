@@ -133,7 +133,10 @@ internal class TrafficScreen(
             row.addText(carContext.getString(R.string.car_join_dot, speed, incidents))
             detail.provenance?.let {
                 val time = CarFormat.timestamp(it.fetchedAt, deps.time.nowMillis())
-                row.addText(carContext.getString(if (detail.stale) R.string.car_traffic_source_stale else R.string.car_traffic_source, time))
+                val updated = carContext.getString(R.string.car_updated_at, time)
+                row.addText(
+                    if (detail.stale) carContext.getString(R.string.car_title_with_stale, updated, carContext.getString(R.string.car_stale_suffix)) else updated,
+                )
             }
             row.build()
         }
