@@ -59,9 +59,11 @@ class CarScreensTest {
     private fun assertFuelLabels() {
         rule.waitForIdle()
         assertTrue("missing-price label", exists("Fiyat bilgisi yok"))
-        // Row caption: price kind + update time (14:26 Istanbul).
-        assertTrue("price kind label in row", exists("Dağıtıcı il/ilçe fiyatı • 14:26"))
-        assertTrue("station price kind label", exists("İstasyon fiyatı", substring = true))
+        // Row caption: update time for station prices, a two-word kind for averages (never passed off as the station's).
+        assertTrue("price kind label in row", exists("Dağıtıcı fiyatı"))
+        assertFalse("no narration for plain station prices", exists("İstasyon fiyatı", substring = true))
+        assertTrue("update stamp in detail", exists("Güncellendi", substring = true))
+        assertFalse("no source footer", exists("Kaynak", substring = true))
         assertTrue("price with ₺ suffix", exists("43,62 ₺"))
         rule.onNodeWithText("Google Maps ile rota").assertIsDisplayed()
     }
@@ -118,7 +120,7 @@ class CarScreensTest {
         rule.setContent { TestCarApp(fakeDeps(safety = safety), CarNavState(CarSection.MEDIA, MediaTab.TV)) }
         rule.waitForIdle()
         assertTrue(exists("Video yalnızca park halindeyken"))
-        assertTrue(exists("Araç hız bilgisi alınamıyor", substring = true))
+        assertTrue(exists("Araç hızı alınamıyor"))
     }
 
     @Test
@@ -163,7 +165,8 @@ class CarScreensTest {
         assertFalse(exists("API", substring = true))
         // Car screen: no "open the map on the phone" action while driving.
         assertFalse(exists("Haritada trafik"))
-        assertTrue(exists("tahmini"))
+        assertFalse(exists("tahmini", substring = true))
+        assertFalse(exists("Open-Meteo", substring = true))
     }
 
     @Test
@@ -203,7 +206,7 @@ class CarScreensTest {
         rule.setContent { TestCarApp(fakeDeps(traffic = traffic), CarNavState(CarSection.WEATHER)) }
         rule.waitForIdle()
         assertTrue(exists("Canlı trafik ve varış süresi Google Maps'te"))
-        assertTrue(exists("TomTom anahtarı geçersiz (isteğe bağlı)"))
+        assertTrue(exists("TomTom anahtarı geçersiz"))
     }
 
     @Test

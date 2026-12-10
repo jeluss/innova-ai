@@ -43,7 +43,6 @@ import com.innova.drive.core.design.components.InnovaChip
 import com.innova.drive.core.design.components.InnovaIconButton
 import com.innova.drive.core.design.components.ListRow
 import com.innova.drive.core.design.components.RowIcon
-import com.innova.drive.core.design.components.SourceAttribution
 import com.innova.drive.core.design.components.UiStateView
 import com.innova.drive.core.design.components.appErrorMessage
 import com.innova.drive.core.design.components.color
@@ -100,13 +99,8 @@ internal fun PharmacyScreen(state: PharmacyScreenState) {
     val toast = LocalCarToast.current
     val noLocation = stringResource(R.string.car_pharmacy_no_location)
     Column(Modifier.fillMaxSize().padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            NoticeBanner(InnovaIcons.Verify, stringResource(R.string.car_pharmacy_verify), AlertTone.WARNING, Modifier.weight(1f).testTag("pharmacy_verify"))
-            Spacer(Modifier.width(InnovaTheme.spacing.s))
-            InnovaIconButton(InnovaIcons.Refresh, stringResource(com.innova.drive.core.design.R.string.innova_retry), onClick = state::refresh, tint = InnovaTheme.colors.textSecondary)
-        }
         UiStateView(ui, Modifier.weight(1f).fillMaxWidth(), onRetry = state::refresh) { list, _ ->
-            PharmacyList(list, onNavigate = { p ->
+            PharmacyList(list, onRefresh = state::refresh, onNavigate = { p ->
                 val loc = p.location
                 if (loc == null) toast(noLocation) else navigate(NavigationTarget(p.name, loc, p.address))
             })
@@ -115,7 +109,7 @@ internal fun PharmacyScreen(state: PharmacyScreenState) {
 }
 
 @Composable
-private fun PharmacyList(list: PharmacyList, onNavigate: (Pharmacy) -> Unit) {
+private fun PharmacyList(list: PharmacyList, onRefresh: () -> Unit, onNavigate: (Pharmacy) -> Unit) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     val zone = LocalCarZone.current
@@ -127,15 +121,10 @@ private fun PharmacyList(list: PharmacyList, onNavigate: (Pharmacy) -> Unit) {
         } else {
             stringResource(R.string.car_pharmacy_header_unknown)
         }
-        Text(header, style = type.label, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        val dutyDate = list.dutyDate
-        when {
-            list.onDuty && dutyDate != null && dutyDate != today ->
-                Text(stringResource(R.string.car_pharmacy_date_stale, dutyDate.format(DayMonthYear)), style = type.caption, color = colors.warning, maxLines = 1)
-            list.noDutySourceHere ->
-                Text(stringResource(R.string.car_pharmacy_no_duty_here), style = type.caption, color = colors.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            list.dutyError != null ->
-                Text(stringResource(R.string.car_pharmacy_duty_failed, appErrorMessage(list.dutyError)), style = type.caption, color = colors.warning, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // The header carries the roster's own date, so an old list is visible as such without extra copy.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(header, style = type.label, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            InnovaIconButton(InnovaIcons.Refresh, stringResource(com.innova.drive.core.design.R.string.innova_retry), onClick = onRefresh, tint = colors.textSecondary)
         }
         if (list.pharmacies.isEmpty()) {
             EmptyView(stringResource(R.string.car_pharmacy_empty), icon = InnovaIcons.Pharmacy, modifier = Modifier.weight(1f))
@@ -144,10 +133,6 @@ private fun PharmacyList(list: PharmacyList, onNavigate: (Pharmacy) -> Unit) {
                 items(list.pharmacies, key = { it.id }) { p -> PharmacyRow(p) { onNavigate(p) } }
             }
         }
-        SourceAttribution(
-            if (list.onDuty && coverage != null) coverage.attribution else stringResource(com.innova.drive.core.design.R.string.innova_attribution_osm),
-            Modifier.testTag("pharmacy_attribution"),
-        )
     }
 }
 
@@ -155,12 +140,8 @@ private fun PharmacyList(list: PharmacyList, onNavigate: (Pharmacy) -> Unit) {
 private fun PharmacyRow(p: Pharmacy, onNavigate: () -> Unit) {
     val colors = InnovaTheme.colors
     val onDuty = p.dutyStatus == PharmacyDutyStatus.ON_DUTY
-    val subtitle = if (onDuty) {
-        listOfNotNull(p.district, p.phone?.let { stringResource(R.string.car_pharmacy_phone, it) }).joinToString(" • ").ifEmpty { null }
-    } else {
-        // OSM has no duty roster: every OSM row says so explicitly.
-        stringResource(R.string.car_pharmacy_unknown)
-    }
+    // Only roster entries get the "Nöbetçi" mark; OSM entries are plain pharmacies.
+    val subtitle = listOfNotNull(p.district ?: p.address, p.phone).joinToString(" • ").ifEmpty { null }
     ListRow(
         title = p.name,
         subtitle = subtitle,
@@ -190,8 +171,6 @@ internal fun EarthquakeScreen(state: EarthquakeScreenState) {
     val minMag by state.minMagnitude.collectAsState()
     val maxKm by state.maxDistanceKm.collectAsState()
     Column(Modifier.fillMaxSize().padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
-        // Always visible, whatever the loading state: this is not an early-warning system.
-        NoticeBanner(InnovaIcons.Info, stringResource(R.string.car_quake_disclaimer), AlertTone.WARNING, Modifier.testTag("quake_disclaimer"))
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s),
@@ -204,13 +183,6 @@ internal fun EarthquakeScreen(state: EarthquakeScreenState) {
         }
         UiStateView(feed, Modifier.weight(1f).fillMaxWidth(), onRetry = state::refresh) { data, _ ->
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xs)) {
-                val issues = buildList {
-                    data.failedSources.keys.sortedBy { it.ordinal }.forEach { add(stringResource(R.string.car_quake_source_failed, agencyName(it))) }
-                    data.cachedSources.sortedBy { it.ordinal }.forEach { add(stringResource(R.string.car_quake_cached, agencyName(it))) }
-                }
-                if (issues.isNotEmpty()) {
-                    Text(issues.joinToString(" • "), style = InnovaTheme.typography.caption, color = InnovaTheme.colors.warning, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
                 val visible = remember(data, filter, minMag, maxKm) { filterQuakes(data.events, filter, minMag, maxKm) }
                 if (visible.isEmpty()) {
                     EmptyView(stringResource(R.string.car_quake_none), icon = InnovaIcons.Earthquake, modifier = Modifier.weight(1f))
@@ -221,7 +193,6 @@ internal fun EarthquakeScreen(state: EarthquakeScreenState) {
                 }
             }
         }
-        SourceAttribution(stringResource(R.string.car_quake_attribution), Modifier.testTag("quake_attribution"))
     }
 }
 
@@ -240,17 +211,16 @@ private fun magnitudeTone(m: Double): AlertTone = when {
     else -> AlertTone.INFO
 }
 
-/** Relative time ("12 dk önce") + clock, from the frame clock (tests pin it). */
+/** Relative time ("12 dk önce"), from the frame clock (tests pin it). */
 @Composable
 private fun quakeTimeText(time: Instant): String {
     val now = LocalCarNow.current ?: Instant.now()
     val mins = Duration.between(time, now).toMinutes().coerceAtLeast(0)
-    val rel = when {
+    return when {
         mins < 1 -> stringResource(R.string.car_quake_just_now)
         mins < 60 -> stringResource(R.string.car_quake_minutes_ago, mins.toInt())
         else -> stringResource(R.string.car_quake_hours_ago, (mins / 60).toInt())
     }
-    return rel + " • " + updatedText(time)
 }
 
 /**
@@ -287,13 +257,12 @@ private fun QuakeRow(e: Earthquake) {
             verticalArrangement = Arrangement.Center,
         ) {
             Text(oneDecimal(e.magnitude), style = type.numeric.copy(fontWeight = FontWeight.Bold), color = tone.color(), maxLines = 1)
-            Text(e.magnitudeType, style = type.caption, color = colors.textSecondary, maxLines = 1)
         }
         Spacer(Modifier.width(InnovaTheme.spacing.m))
         Column(Modifier.weight(1f)) {
             Text(e.place, style = type.body.copy(fontWeight = FontWeight.Medium), color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                listOf(quakeTimeText(e.time), stringResource(R.string.car_quake_depth, oneDecimal(e.depthKm))).joinToString(" • "),
+                quakeTimeText(e.time),
                 style = type.caption,
                 color = colors.textSecondary,
                 maxLines = 1,

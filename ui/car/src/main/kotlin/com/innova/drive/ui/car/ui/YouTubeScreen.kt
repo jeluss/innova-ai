@@ -151,10 +151,7 @@ internal fun YouTubeScreen(state: YouTubeScreenState, safety: SafetyController, 
 
 private enum class YtSection { CHANNELS, FAVORITES, RECENTS }
 
-/**
- * Primary action: the real YouTube mobile site in the park-only browser. Followed channels / shared links below
- * stay as secondary sources. Google often blocks sign-in inside WebViews; we say so instead of working around it.
- */
+/** Primary action: the real YouTube mobile site in the park-only browser. Channels / shared links stay below. */
 @Composable
 private fun YouTubeHomeCard(locked: Boolean, onOpen: () -> Unit) {
     val colors = InnovaTheme.colors
@@ -168,8 +165,7 @@ private fun YouTubeHomeCard(locked: Boolean, onOpen: () -> Unit) {
             )
             Spacer(Modifier.width(InnovaTheme.spacing.m))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.car_yt_home_sub), style = InnovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(stringResource(R.string.car_browser_google_signin), style = InnovaTheme.typography.caption, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.car_yt_home_sub), style = InnovaTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

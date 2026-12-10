@@ -15,7 +15,6 @@
     <string name="car_home_nothing_playing_body">Radyo veya yerel müziği Medya bölümünden başlatın</string>
     <string name="car_home_open_radio">Radyoyu aç</string>
     <string name="car_home_best_fuel">En uygun %1$s</string>
-    <string name="car_home_weather">Hava</string>
     <string name="car_tile_media">Medya</string>
     <string name="car_tile_media_sub">Radyo • Spotify • Yerel</string>
     <string name="car_tile_fuel">Yakıt</string>
@@ -26,7 +25,6 @@
     <string name="car_tile_traffic_sub">Yol durumu</string>
     <string name="car_tile_trip">Yolculuk</string>
     <string name="car_tile_trip_sub">İstatistik • Mola</string>
-    <string name="car_tile_places">Yakın yerler</string>
     <string name="car_tile_places_sub">Yemek • Market • Otopark</string>
 
     <!-- Media hub -->
@@ -36,7 +34,6 @@
     <string name="car_media_tab_tv">TV</string>
     <string name="car_media_tab_youtube">YouTube</string>
     <string name="car_media_service_unavailable">Medya hizmetine bağlanılamadı</string>
-    <string name="car_playback_error">Yayın oynatılamadı (%1$s)</string>
 
     <!-- Radio -->
     <string name="car_radio_favorites">Favoriler</string>
@@ -57,7 +54,7 @@
     <string name="car_radio_search_hint">İstasyon adı veya tür</string>
     <string name="car_radio_search_results">\"%1$s\" için sonuçlar</string>
     <string name="car_radio_bitrate">%1$d kbps</string>
-    <string name="car_radio_offline_station">Son kontrolde yayın yanıt vermedi</string>
+    <string name="car_radio_offline_station">Son kontrolde yanıt yok</string>
     <string name="car_favorite_add">Favorilere ekle</string>
     <string name="car_favorite_remove">Favorilerden çıkar</string>
 
@@ -68,20 +65,18 @@
     <!-- Spotify -->
     <string name="car_spotify_open_app">Spotify uygulamasını aç</string>
     <string name="car_spotify_connect">Bağlan</string>
-    <string name="car_spotify_not_configured">Spotify bağlantısı ayarlanmadı</string>
-    <string name="car_spotify_not_configured_body">Telefonda Ayarlar &gt; Bağlantılar &gt; Spotify</string>
     <string name="car_spotify_not_installed">Spotify uygulaması yüklü değil</string>
     <string name="car_spotify_not_installed_body">Spotify\'ı telefona yükleyip oturum açın</string>
     <string name="car_spotify_disconnected">Spotify\'a bağlı değil</string>
-    <string name="car_spotify_disconnected_body">Bağlanmak için Spotify telefonda açık ve oturum açılmış olmalı</string>
+    <string name="car_spotify_disconnected_body">Spotify\'ı telefonda açın</string>
     <string name="car_spotify_connecting">Spotify\'a bağlanılıyor</string>
     <string name="car_spotify_auth_required">Spotify izni gerekli</string>
     <string name="car_spotify_auth_required_body">Telefonda Spotify\'ı açıp INNOVA Drive\'a izin verin</string>
     <string name="car_spotify_premium_required">Spotify Premium gerekli</string>
-    <string name="car_spotify_premium_required_body">Uzaktan kontrol yalnızca Premium hesaplarda çalışır</string>
+    <string name="car_spotify_premium_required_body">Uzaktan kontrol için Premium hesap</string>
     <string name="car_spotify_error">Spotify bağlantısında hata</string>
     <string name="car_spotify_idle">Spotify\'da çalan bir şey yok</string>
-    <string name="car_spotify_idle_body">Aşağıdan bir öneri seçin veya Spotify\'da çalmaya başlayın</string>
+    <string name="car_spotify_idle_body">Aşağıdan bir öneri seçin</string>
     <string name="car_spotify_for_you">Sizin için</string>
     <string name="car_spotify_save">Kitaplığa kaydet</string>
     <string name="car_spotify_open_failed">Spotify açılamadı</string>
@@ -97,7 +92,7 @@
     <!-- Video lock -->
     <string name="car_video_locked_title">Video yalnızca park halindeyken</string>
     <string name="car_video_reason_not_connected">Araç bağlantısı yok</string>
-    <string name="car_video_reason_no_speed">Araç hız bilgisi alınamıyor. Video yalnızca telefonda izlenebilir.</string>
+    <string name="car_video_reason_no_speed">Araç hızı alınamıyor</string>
     <string name="car_video_reason_moving">Araç hareket halinde</string>
     <string name="car_video_reason_confirm">Araç duruyor. Park ettiyseniz onaylayın.</string>
     <string name="car_video_reason_verifying">Park durumu doğrulanıyor</string>
@@ -122,7 +117,6 @@
     <string name="car_tv_now">Şimdi</string>
     <string name="car_tv_next">Sonra</string>
     <string name="car_tv_no_epg">Yayın akışı bilgisi yok</string>
-    <string name="car_tv_stream_error">Yayın açılamadı</string>
     <string name="car_tv_stream_retrying">Yayın yeniden deneniyor (%1$d/%2$d)</string>
 
     <!-- YouTube -->
@@ -153,10 +147,9 @@
     <string name="car_fuel_sort_balanced">Dengeli</string>
     <string name="car_fuel_no_price">Fiyat bilgisi yok</string>
     <string name="car_fuel_kind_station">İstasyon fiyatı</string>
-    <string name="car_fuel_kind_brand">Dağıtıcı il/ilçe fiyatı</string>
+    <string name="car_fuel_kind_brand">Dağıtıcı fiyatı</string>
     <string name="car_fuel_kind_regional">Bölge ortalaması</string>
-    <string name="car_fuel_updated">%1$s • %2$s</string>
-    <string name="car_fuel_source">Kaynak: %1$s</string>
+    <string name="car_fuel_updated">Güncellendi %1$s</string>
     <string name="car_fuel_route">Google Maps ile rota</string>
     <string name="car_fuel_no_stations">Yakında istasyon bulunamadı</string>
     <string name="car_fuel_select_station">Bir istasyon seçin</string>
@@ -166,11 +159,10 @@
     <string name="car_weather_feels">Hissedilen %1$s</string>
     <string name="car_weather_humidity">Nem %%%1$d</string>
     <string name="car_weather_wind">Rüzgâr %1$s km/sa</string>
-    <string name="car_weather_hourly">Saatlik tahmin</string>
+    <string name="car_weather_hourly">Saatlik</string>
     <string name="car_weather_sunrise">Gün doğumu</string>
     <string name="car_weather_sunset">Gün batımı</string>
     <string name="car_weather_road_risk">Yol riski</string>
-    <string name="car_weather_estimated">tahmini</string>
     <string name="car_weather_no_risk">Belirgin bir risk beklenmiyor</string>
     <string name="car_weather_risk_icing">Buzlanma: %1$s</string>
     <string name="car_weather_risk_fog">Sis: %1$s</string>
@@ -241,14 +233,12 @@
     <string name="car_trip_saved">Park yeri kaydedildi</string>
     <string name="car_trip_no_location">Konum alınamadı</string>
     <string name="car_trip_none">Etkin yolculuk yok</string>
-    <string name="car_trip_none_body">Sürüş başladığında istatistikler burada görünür</string>
+    <string name="car_trip_none_body">Sürüşle birlikte başlar</string>
     <string name="car_trip_start">Yolculuğu başlat</string>
     <string name="car_trip_stop">Yolculuğu bitir</string>
     <string name="car_trip_parked_name">Park yeri</string>
-    <string name="car_trip_estimated_cost">Tahmini yakıt</string>
     <string name="car_unit_km">km</string>
     <string name="car_unit_kmh">km/sa</string>
-    <string name="car_unit_m">m</string>
     <string name="car_dir_n">K</string>
     <string name="car_dir_ne">KD</string>
     <string name="car_dir_e">D</string>
@@ -265,9 +255,9 @@
     <string name="car_settings_theme_light">Açık</string>
     <string name="car_settings_fuel">Varsayılan yakıt</string>
     <string name="car_settings_low_data">Düşük veri modu</string>
-    <string name="car_settings_low_data_sub">Görselleri yüklemez, daha seyrek günceller</string>
+    <string name="car_settings_low_data_sub">Daha az görsel, daha seyrek güncelleme</string>
     <string name="car_settings_reduce_motion">Animasyonları azalt</string>
-    <string name="car_settings_reduce_motion_sub">Geçişleri kapatır, düşük güçlü ekranlar için</string>
+    <string name="car_settings_reduce_motion_sub">Geçişler kapalı</string>
     <string name="car_settings_phone_hint">Tüm ayarlar telefondaki INNOVA Drive uygulamasında</string>
     <string name="car_settings_exit">Araç ekranından çık</string>
 

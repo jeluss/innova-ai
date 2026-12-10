@@ -125,14 +125,6 @@ private fun BrowserContent(state: BrowserScreenState) {
                 modifier = Modifier.testTag("browser_bookmarks_toggle"),
             )
         }
-        Text(
-            stringResource(R.string.car_browser_google_signin),
-            style = InnovaTheme.typography.caption,
-            color = colors.textTertiary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = InnovaTheme.spacing.s),
-        )
         Box(Modifier.weight(1f).fillMaxWidth()) {
             // The WebView stays composed under the keyboard / bookmark overlays so the page is not reloaded.
             CarWebView(

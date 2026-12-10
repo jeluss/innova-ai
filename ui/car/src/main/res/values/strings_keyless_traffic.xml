@@ -10,6 +10,5 @@
     <string name="car_traffic_work_target">İş</string>
     <string name="car_traffic_show_map">Haritada trafik</string>
     <string name="car_traffic_map_failed">Google Maps açılamadı</string>
-    <string name="car_traffic_invalid_key_note">TomTom anahtarı geçersiz (isteğe bağlı)</string>
-    <string name="car_traffic_source">TomTom • %1$s</string>
+    <string name="car_traffic_invalid_key_note">TomTom anahtarı geçersiz</string>
 </resources>

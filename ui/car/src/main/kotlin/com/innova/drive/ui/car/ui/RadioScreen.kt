@@ -1,6 +1,5 @@
 package com.innova.drive.ui.car.ui
 
-import com.innova.drive.core.design.components.SourceAttribution
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -132,7 +131,6 @@ internal fun RadioScreen(state: RadioScreenState, playback: CarPlayback, searchA
                                 Box(Modifier.weight(1f)) {
                                     StationList(list, currentId, favoriteIds, onPlay = { play(it, list) }, onFavorite = state::toggleFavorite)
                                 }
-                                SourceAttribution(stringResource(com.innova.drive.core.design.R.string.innova_attribution_radio_browser), Modifier.padding(top = InnovaTheme.spacing.xs))
                             }
                         }
                     }

@@ -2,27 +2,26 @@
 <resources>
     <!-- ===== Stream errors (also used by the phone player) ===== -->
     <string name="car_stream_error_title">Yayın açılamadı</string>
-    <string name="car_stream_error_forbidden">Yayın sunucusu erişimi reddetti (HTTP %1$d). Kanal yalnızca Türkiye\'den izlenebiliyor ya da yayını kısıtlamış olabilir.</string>
-    <string name="car_stream_error_not_found">Yayın adresi artık çalışmıyor (HTTP %1$d). Kanal adresini değiştirmiş olabilir; liste günde bir güncellenir.</string>
-    <string name="car_stream_error_tls">Yayın sunucusuyla güvenli bağlantı kurulamadı (sertifika hatası).</string>
-    <string name="car_stream_error_network">Yayın sunucusuna ulaşılamıyor. İnternet bağlantınızı kontrol edin.</string>
-    <string name="car_stream_error_format">Bu yayının biçimi bu cihazda oynatılamıyor.</string>
-    <string name="car_stream_error_http">Yayın sunucusu hata verdi (HTTP %1$d).</string>
-    <string name="car_stream_error_generic">Yayın açılamadı. Kanal şu an yayında olmayabilir.</string>
+    <string name="car_stream_error_forbidden">Bu yayına erişim kapalı</string>
+    <string name="car_stream_error_not_found">Yayın adresi bulunamadı</string>
+    <string name="car_stream_error_tls">Güvenli bağlantı kurulamadı</string>
+    <string name="car_stream_error_network">Yayına ulaşılamıyor</string>
+    <string name="car_stream_error_format">Bu yayın biçimi desteklenmiyor</string>
+    <string name="car_stream_error_http">Yayın sunucusu yanıt vermiyor</string>
+    <string name="car_stream_error_generic">Daha sonra tekrar deneyin</string>
 
-    <!-- ===== TV: built-in community list ===== -->
-    <string name="car_tv_community_label">Topluluk listesi: iptv-org · yayınlar kanalların kendi sunucularından · bazıları çalışmayabilir</string>
+    <!-- ===== TV: built-in free list ===== -->
     <string name="car_tv_free_loading">Ücretsiz kanal listesi indiriliyor…</string>
     <string name="car_tv_free_failed">Ücretsiz kanal listesi indirilemedi</string>
 
     <!-- ===== YouTube without key ===== -->
     <string name="car_yt_channels">Kanallarım</string>
-    <string name="car_yt_keyless_hint">Telefonda YouTube › Paylaş › INNOVA Drive ile video gönderin ya da Medya › YouTube bölümünden kanal ekleyin. Uygulama içi arama isteğe bağlı API anahtarıyla açılır.</string>
+    <string name="car_yt_keyless_hint">Telefonda YouTube › Paylaş › INNOVA Drive</string>
     <string name="car_yt_keyless_empty">Henüz kanal ya da izlenen video yok</string>
 
     <!-- ===== Music without client id ===== -->
     <string name="car_ext_access_title">Telefonda bildirim erişimini açın</string>
-    <string name="car_ext_access_body">Spotify\'ı anahtarsız kontrol etmek için telefonda INNOVA Drive › Medya › Çalan müzik bölümünden \"Bildirim erişimi\" izni verin.</string>
+    <string name="car_ext_access_body">Telefonda INNOVA Drive › Medya › Bildirim erişimi</string>
     <string name="car_ext_idle">Şu an çalan müzik yok</string>
     <string name="car_ext_idle_body">Spotify\'da ya da başka bir müzik uygulamasında çalmaya başlayın.</string>
     <string name="car_ext_untitled">Başlık bildirilmedi</string>

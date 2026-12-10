@@ -268,16 +268,3 @@ fun appErrorMessage(error: AppError): String = when (error) {
         stringResource(t.resId, *t.args.toTypedArray())
     }
 }
-
-/**
- * Data-source attribution line ("Kaynak: …", "© OpenStreetMap katkıcıları"): `caption`, `textTertiary`.
- * Shown wherever third-party data is displayed.
- */
-@Composable
-fun SourceAttribution(text: String, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(InnovaIcons.Info, null, tint = InnovaTheme.colors.textTertiary, modifier = Modifier.size(14.dp))
-        Spacer(Modifier.width(InnovaTheme.spacing.xs))
-        Text(text, style = InnovaTheme.typography.caption, color = InnovaTheme.colors.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
-}

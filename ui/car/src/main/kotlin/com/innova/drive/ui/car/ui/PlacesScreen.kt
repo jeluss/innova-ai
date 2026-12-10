@@ -1,6 +1,5 @@
 package com.innova.drive.ui.car.ui
 
-import com.innova.drive.core.design.components.SourceAttribution
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
@@ -73,7 +72,6 @@ internal fun PlacesScreen(state: PlacesScreenState) {
                         LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             items(list, key = { it.id }) { place -> PlaceRow(place) { navigate(NavigationTarget(place.name, place.location, place.address)) } }
                         }
-                        SourceAttribution(stringResource(com.innova.drive.core.design.R.string.innova_attribution_osm), Modifier.padding(top = InnovaTheme.spacing.xs))
                     }
                 }
             }

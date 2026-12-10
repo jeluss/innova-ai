@@ -104,15 +104,19 @@ internal fun HomeScreen(holders: CarStateHolders, playback: CarPlayback, nav: Ca
             }
             ShortcutGrid(shortcuts, columns = 4, vertical = layout.tall, modifier = Modifier.fillMaxWidth())
         }
-        layout.short -> Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(ScreenPadding),
-            verticalArrangement = Arrangement.spacedBy(gutter),
-        ) {
-            Row(Modifier.fillMaxWidth().height(320.dp), horizontalArrangement = Arrangement.spacedBy(gutter)) {
-                nowPlaying(Modifier.weight(0.58f).fillMaxHeight())
-                infoColumn(Modifier.weight(0.42f).fillMaxHeight())
+        // Short screens: the dashboard fills the first viewport exactly; shortcuts are one scroll (or focus step) below.
+        layout.short -> androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            val firstRow = (maxHeight - 20.dp).coerceAtLeast(240.dp)
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(ScreenPadding),
+                verticalArrangement = Arrangement.spacedBy(gutter),
+            ) {
+                Row(Modifier.fillMaxWidth().height(firstRow), horizontalArrangement = Arrangement.spacedBy(gutter)) {
+                    nowPlaying(Modifier.weight(0.58f).fillMaxHeight())
+                    infoColumn(Modifier.weight(0.42f).fillMaxHeight())
+                }
+                ShortcutRow(shortcuts, vertical = false)
             }
-            ShortcutRow(shortcuts, vertical = false)
         }
         else -> Column(Modifier.fillMaxSize().padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(gutter)) {
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gutter)) {
@@ -219,9 +223,15 @@ private fun WeatherMiniCard(state: UiState<WeatherReport>, onClick: () -> Unit, 
             is UiState.Failed -> CardError(appErrorMessage(state.error), onRetry)
             is UiState.Ready -> {
                 val report = state.data
+                val layout = LocalCarLayout.current
+                val risk = topRisk(report.risk, short = layout.short)
+                // Short screens: the road-risk pill replaces icon + condition on one line, so it is never clipped.
+                val riskInline = layout.short && risk != null
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(conditionIcon(report.current.condition, report.current.isDay), null, tint = colors.primary, modifier = Modifier.size(40.dp))
-                    Spacer(Modifier.width(InnovaTheme.spacing.m))
+                    if (!riskInline) {
+                        Icon(conditionIcon(report.current.condition, report.current.isDay), null, tint = colors.primary, modifier = Modifier.size(40.dp))
+                        Spacer(Modifier.width(InnovaTheme.spacing.m))
+                    }
                     Text(
                         stringResource(R.string.car_temp_c, report.current.temperatureC.roundToInt()),
                         style = type.headline.copy(fontSize = type.numericLarge.fontSize * 0.7f, lineHeight = type.numericLarge.lineHeight * 0.7f, fontFeatureSettings = "tnum"),
@@ -230,20 +240,18 @@ private fun WeatherMiniCard(state: UiState<WeatherReport>, onClick: () -> Unit, 
                     )
                     Spacer(Modifier.width(InnovaTheme.spacing.m))
                     Column(Modifier.weight(1f)) {
-                        Text(conditionLabel(report.current.condition), style = type.bodySmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        report.placeName?.let { Text(it, style = type.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        if (riskInline) {
+                            InfoPill(risk!!.first, color = risk.second.color())
+                        } else {
+                            Text(conditionLabel(report.current.condition), style = type.bodySmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            report.placeName?.let { Text(it, style = type.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
                     }
                 }
-                val risk = topRisk(report.risk)
-                if (risk != null) {
+                if (risk != null && !riskInline) {
                     Spacer(Modifier.height(InnovaTheme.spacing.s))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        InfoPill(risk.first, color = risk.second.color())
-                        Spacer(Modifier.width(InnovaTheme.spacing.xs))
-                        Text(stringResource(R.string.car_weather_estimated), style = type.caption, color = colors.textTertiary)
-                    }
+                    InfoPill(risk.first, color = risk.second.color())
                 }
-                val layout = LocalCarLayout.current
                 if (!layout.compact && !layout.short && report.hourly.isNotEmpty()) {
                     Spacer(Modifier.height(InnovaTheme.spacing.l))
                     HourlyStrip(report.hourly, count = 5)
@@ -259,17 +267,18 @@ private fun WeatherMiniCard(state: UiState<WeatherReport>, onClick: () -> Unit, 
 
 /** Highest estimated risk as (label, tone), or null when nothing is at least moderate. */
 @Composable
-internal fun topRisk(risk: RoadRiskEstimate): Pair<String, AlertTone>? {
+internal fun topRisk(risk: RoadRiskEstimate, short: Boolean = false): Pair<String, AlertTone>? {
     val candidates = listOf(
-        risk.icing to R.string.car_weather_risk_icing,
-        risk.fog to R.string.car_weather_risk_fog,
-        risk.heavyPrecipitation to R.string.car_weather_risk_precip,
-        risk.wind to R.string.car_weather_risk_wind,
+        Triple(risk.icing, R.string.car_weather_risk_icing, R.string.car_risk_name_icing),
+        Triple(risk.fog, R.string.car_weather_risk_fog, R.string.car_risk_name_fog),
+        Triple(risk.heavyPrecipitation, R.string.car_weather_risk_precip, R.string.car_risk_name_precip),
+        Triple(risk.wind, R.string.car_weather_risk_wind, R.string.car_risk_name_wind),
     )
-    val (level, res) = candidates.maxByOrNull { it.first.ordinal } ?: return null
+    val (level, res, shortRes) = candidates.maxByOrNull { it.first.ordinal } ?: return null
     if (level < RoadRiskLevel.MODERATE) return null
     val tone = if (level == RoadRiskLevel.HIGH) AlertTone.DANGER else AlertTone.WARNING
-    return stringResource(res, riskLabel(level)) to tone
+    // Short form: hazard name only; the pill colour carries the level.
+    return (if (short) stringResource(shortRes) else stringResource(res, riskLabel(level))) to tone
 }
 
 @Composable
@@ -307,7 +316,7 @@ private fun BestFuelCard(state: UiState<BestFuel>, onClick: () -> Unit, onRetry:
                         } else {
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(priceText(price.pricePerLiter), style = type.numeric.copy(fontSize = type.title.fontSize), color = colors.textPrimary, maxLines = 1)
-                                Text(priceKindLabel(price.kind), style = type.caption, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (price.kind == com.innova.drive.core.model.PriceKind.STATION) updatedText(price.updatedAt) else priceKindLabel(price.kind), style = type.caption, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }

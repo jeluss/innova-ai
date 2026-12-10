@@ -42,6 +42,7 @@ import com.innova.drive.core.model.FuelPrice
 import com.innova.drive.core.model.FuelSort
 import com.innova.drive.core.model.FuelStation
 import com.innova.drive.core.model.FuelType
+import com.innova.drive.core.model.PriceKind
 import com.innova.drive.core.model.NavigationTarget
 import com.innova.drive.ui.car.R
 import com.innova.drive.ui.car.state.FuelScreenState
@@ -113,8 +114,9 @@ internal fun StationRow(station: FuelStation, fuelType: FuelType, selected: Bool
         subtitle = subtitle,
         leading = { Monogram(station.brandDisplayName ?: station.name) },
         trailingValue = price?.let { priceText(it.pricePerLiter) },
+        // Station prices show their time; averages say so in two words (never passed off as this station's price).
         trailingCaption = if (price != null) {
-            stringResource(R.string.car_fuel_updated, priceKindLabel(price.kind), updatedText(price.updatedAt))
+            if (price.kind == PriceKind.STATION) updatedText(price.updatedAt) else priceKindLabel(price.kind)
         } else {
             stringResource(R.string.car_fuel_no_price)
         },
@@ -148,11 +150,6 @@ private fun StationDetail(station: FuelStation, onRoute: () -> Unit) {
                 if (i > 0) Hairline()
                 PriceLine(t, station.priceFor(t))
             }
-            val sources = station.prices.map { it.sourceName }.distinct()
-            if (sources.isNotEmpty()) {
-                Spacer(Modifier.height(InnovaTheme.spacing.s))
-                Text(stringResource(R.string.car_fuel_source, sources.joinToString(", ")), style = type.caption, color = colors.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
         }
         Spacer(Modifier.height(InnovaTheme.spacing.s))
         PrimaryButton(stringResource(R.string.car_fuel_route), onClick = onRoute, icon = InnovaIcons.Navigate, modifier = Modifier.fillMaxWidth())
@@ -166,13 +163,15 @@ private fun PriceLine(type: FuelType, price: FuelPrice?) {
     val zone = LocalCarZone.current
     Row(Modifier.fillMaxWidth().padding(vertical = InnovaTheme.spacing.s), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(fuelTypeLabel(type), style = typo.bodySmall, color = colors.textSecondary)
-            if (price != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    InfoPill(priceKindLabel(price.kind))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(fuelTypeLabel(type), style = typo.bodySmall, color = colors.textSecondary, maxLines = 1)
+                if (price != null && price.kind != PriceKind.STATION) {
                     Spacer(Modifier.width(InnovaTheme.spacing.xs))
-                    Text(updatedText(price.updatedAt), style = typo.caption, color = colors.textTertiary)
+                    InfoPill(priceKindLabel(price.kind))
                 }
+            }
+            if (price != null) {
+                Text(stringResource(R.string.car_fuel_updated, updatedText(price.updatedAt)), style = typo.caption, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         if (price != null) {

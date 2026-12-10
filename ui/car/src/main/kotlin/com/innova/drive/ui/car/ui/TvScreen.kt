@@ -150,7 +150,7 @@ internal fun TvScreen(state: TvScreenState, safety: SafetyController, playback: 
                     }
                 }
             }
-            if (ch != null) EpgPanel(ch, nowNext, community = ch.playlistId == communityId)
+            if (ch != null) EpgPanel(ch, nowNext)
         }
     }
 }
@@ -165,7 +165,7 @@ private fun ChannelLogo(ch: TvChannel, lowData: Boolean) {
 }
 
 @Composable
-private fun EpgPanel(channel: TvChannel, nowNext: Pair<EpgProgram?, EpgProgram?>?, community: Boolean) {
+private fun EpgPanel(channel: TvChannel, nowNext: Pair<EpgProgram?, EpgProgram?>?) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     val zone = LocalCarZone.current
@@ -182,16 +182,6 @@ private fun EpgPanel(channel: TvChannel, nowNext: Pair<EpgProgram?, EpgProgram?>
         } else {
             now?.let { EpgLine(stringResource(R.string.car_tv_now), stringResource(R.string.car_time_range, formatClock(it.start, zone), formatClock(it.end, zone)), it.title, highlight = true) }
             next?.let { EpgLine(stringResource(R.string.car_tv_next), formatClock(it.start, zone), it.title, highlight = false) }
-        }
-        if (community) {
-            Text(
-                stringResource(R.string.car_tv_community_label),
-                style = type.caption,
-                color = colors.textTertiary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testTag("tv_community_label"),
-            )
         }
     }
 }

@@ -94,10 +94,7 @@ private fun ShortcutTile(s: HomeShortcut, vertical: Boolean, modifier: Modifier)
     Tile(s.icon, s.title, s.onClick, modifier, subtitle = s.subtitle, compact = !vertical, accent = s.accent)
 }
 
-/**
- * OSM speed limit: regulatory roundel, "OSM · levhalar geçerlidir" and "varsayılan" for legal defaults.
- * Only composed when a limit is known; never shows speed cameras.
- */
+/** Speed limit roundel. Only composed when a limit is known; never shows speed cameras. */
 @Composable
 internal fun SpeedLimitCard(sign: SpeedSign, modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
@@ -108,12 +105,7 @@ internal fun SpeedLimitCard(sign: SpeedSign, modifier: Modifier = Modifier) {
             SpeedLimitSign(sign.kmh, size = if (compact) 52.dp else 60.dp)
             Spacer(Modifier.width(InnovaTheme.spacing.m))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.car_speed_title), style = type.label, color = colors.textPrimary, maxLines = 1)
-                Text(stringResource(R.string.car_speed_osm_label), style = type.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (sign.legalDefault) {
-                    Spacer(Modifier.height(2.dp))
-                    InfoPill(stringResource(R.string.car_speed_default))
-                }
+                Text(stringResource(R.string.car_speed_title), style = type.label, color = colors.textSecondary, maxLines = 1)
             }
         }
     }

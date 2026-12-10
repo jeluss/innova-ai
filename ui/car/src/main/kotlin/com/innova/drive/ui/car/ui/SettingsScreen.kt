@@ -84,7 +84,6 @@ internal fun SettingsScreen(state: SettingsScreenState, onRequestExit: () -> Uni
                 stringResource(R.string.car_settings_speed_limit),
                 s.speedLimitEnabled,
                 state::setSpeedLimitEnabled,
-                subtitle = stringResource(R.string.car_settings_speed_limit_sub),
                 icon = InnovaIcons.SpeedLimit,
             )
             SwitchRow(

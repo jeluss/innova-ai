@@ -18,10 +18,6 @@
     <string name="innova_error_parse_server">Sunucudan gelen veri okunamadı</string>
 
     <!-- Data source attribution -->
-    <string name="innova_attribution">Kaynak: %1$s</string>
-    <string name="innova_attribution_osm">© OpenStreetMap katkıcıları</string>
-    <string name="innova_attribution_open_meteo">Hava durumu: Open-Meteo.com</string>
-    <string name="innova_attribution_radio_browser">Radyo listesi: Radio Browser</string>
 
     <!-- Speed-limit sign -->
     <string name="innova_speed_limit_cd">Hız sınırı %1$d km/sa</string>

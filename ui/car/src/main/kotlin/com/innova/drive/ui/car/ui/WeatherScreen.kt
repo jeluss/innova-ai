@@ -1,6 +1,5 @@
 package com.innova.drive.ui.car.ui
 
-import com.innova.drive.core.design.components.SourceAttribution
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -85,7 +84,6 @@ internal fun WeatherScreen(state: WeatherScreenState, trip: TripScreenState) {
                     TripSummaryCard(activeTrip, Modifier.fillMaxWidth().weight(1f))
                 }
             }
-            SourceAttribution(stringResource(com.innova.drive.core.design.R.string.innova_attribution_open_meteo))
         }
     }
 }
@@ -143,7 +141,6 @@ private fun RiskCard(risk: RoadRiskEstimate, modifier: Modifier) {
         icon = if (risk.icing >= RoadRiskLevel.LOW) InnovaIcons.Snow else if (risk.fog >= RoadRiskLevel.LOW) InnovaIcons.Fog else InnovaIcons.Car,
         title = stringResource(R.string.car_weather_road_risk),
         tone = tone,
-        label = stringResource(R.string.car_weather_estimated),
         modifier = modifier,
     ) {
         if (lines.isEmpty()) {
@@ -213,14 +210,9 @@ private fun TrafficCard(
                     color = if (n == 0) colors.textSecondary else colors.warning,
                     maxLines = 1,
                 )
-                state.provenance?.let { p ->
-                    Text(
-                        stringResource(R.string.car_traffic_source, formatClock(p.fetchedAt, LocalCarZone.current)),
-                        style = type.caption,
-                        color = if (state.staleError != null) colors.warning else colors.textTertiary,
-                        maxLines = 1,
-                    )
-                }
+                // Time only when the figures are old (refresh failed): that is the one stamp a driver can use.
+                val p = state.provenance
+                if (state.staleError != null && p != null) StaleDataCaption(p.fetchedAt, zone = LocalCarZone.current)
             }
         }
     }

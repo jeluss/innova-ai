@@ -74,16 +74,13 @@ object StreamErrors {
 /** Clear Turkish explanation of a failed stream. */
 @Composable
 fun streamErrorMessage(error: StreamError?): String = when (error?.kind) {
-    // Never invent an HTTP code: without one, the code-less wording is used.
-    StreamFailure.FORBIDDEN -> error.httpCode?.let { stringResource(R.string.car_stream_error_forbidden, it) }
-        ?: stringResource(R.string.car_stream_error_forbidden_nocode)
-    StreamFailure.NOT_FOUND -> error.httpCode?.let { stringResource(R.string.car_stream_error_not_found, it) }
-        ?: stringResource(R.string.car_stream_error_not_found_nocode)
+    // One short line per failure kind; HTTP codes stay in StreamError for diagnostics, not on screen.
+    StreamFailure.FORBIDDEN -> stringResource(R.string.car_stream_error_forbidden)
+    StreamFailure.NOT_FOUND -> stringResource(R.string.car_stream_error_not_found)
     StreamFailure.TLS -> stringResource(R.string.car_stream_error_tls)
     StreamFailure.NETWORK -> stringResource(R.string.car_stream_error_network)
     StreamFailure.FORMAT -> stringResource(R.string.car_stream_error_format)
-    StreamFailure.OTHER, null -> error?.httpCode?.let { stringResource(R.string.car_stream_error_http, it) }
-        ?: stringResource(R.string.car_stream_error_generic)
+    StreamFailure.OTHER, null -> if (error?.httpCode != null) stringResource(R.string.car_stream_error_http) else stringResource(R.string.car_stream_error_generic)
 }
 
 /** Panel shown in place of the video when a stream failed (after retries, or at once for permanent failures). */
