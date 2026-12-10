@@ -258,6 +258,9 @@ implemented. Re-checked on 2026-12-09, see §9.3.
 | `:data:pharmacy` on duty | İzmir open data (35), Ankara Eczacı Odası (6); province via Nominatim | 30 min / 2 h per province **and day** | same day only (≤ 24 h, key contains the date) |
 | `:data:pharmacy` fallback | Overpass `amenity=pharmacy` (duty status UNKNOWN) | 6 h per ~500 m cell | ≤ 30 days |
 | `:data:speedlimit` | Overpass ways + `out geom`, per 0.01° tile (+55 m margin) | 7 days / 30 days per tile | ≤ 90 days |
+| `:data:toll` tariffs | bundled `assets/toll_tariffs.json` built from the KGM PDFs (§13) — no network | — | — |
+| `:data:toll` Avrasya | Avrasya Tüneli `api/toll/priceHtml` (§13.3) | 24 h / 72 h | ≤ 180 days, then the bundled value |
+| `:data:toll` new-tariff check | KGM tariff index page, list of linked PDFs (§13.1) | 7 days | — |
 
 Fuel price attachment rules: a station gets prices only if its OSM `brand`/`name`/`operator` maps to a brand
 key and a verified source has a row for the query point's region; stations whose own `addr:province`/`addr:city`
@@ -477,3 +480,88 @@ cihazın imal ve ithali ile araçlarda bulundurulması yasaktır."* The data lay
 nodes and `type=enforcement` relations (label "OSM verisi, eksik olabilir"), but whether displaying/announcing them is
 permissible is a decision for the user; the UI should keep camera display/announcements **off by default** (explicit
 opt-in) until the user decides.
+
+## 13. Toll tariffs — otoyol ve köprü geçiş ücretleri (research 2026-12-10)
+
+Scope: **vehicle class 1** only (otomobil: two axles, wheelbase < 3.20 m — the Elantra). Prices include VAT as
+published. Only official publishers were used: KGM and the operator's own site (Avrasya Tüneli). Nothing is
+interpolated; a station pair the document does not print has no fare.
+
+### 13.1 KGM index (official list of all tariff documents)
+
+| | |
+|---|---|
+| Entry page | `https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/Otoyollar/UcretlerAna.aspx` → "Otoyol ve Köprü Geçiş Ücretleri" |
+| Index | `https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/Otoyollar/UcretlerYeni.aspx` (SharePoint HTML, 200, ~100 KB) |
+| Documents | 20 PDFs under `https://www.kgm.gov.tr/SiteCollectionDocuments/KGMdocuments/Otoyollar/OtoyolKopruUcret/2026Gecis_Ucret/` |
+| Auth / format | none; one-page PDF tables (no JSON/CSV published). `Last-Modified: Mon, 02 Nov 2026` on all files |
+| Verified | ✅ 2026-12-10 (all 20 PDFs downloaded; the server resets ~1 in 5 connections — the build tool retries) |
+| Old URL | `…/Otoyollar/OtoyolveKopruUcretleri.aspx` → 404 |
+
+The PDF folder name contains the year, so a new tariff period means new URLs. The app therefore **does not parse PDFs
+at runtime**: `tools/toll/build_toll_tariffs.py` (pdfplumber) converts them at development time into
+`data/toll/src/main/assets/toll_tariffs.json` (schema 1, prices in kuruş, each document's URL, SHA-256 and effective
+date). At runtime `TollRepository.checkPublishedTariffs()` only fetches the index page (7-day cache) and reports
+whether KGM links a different set of PDFs than the bundled one (→ rebuild the asset).
+
+| Document | Operator | Effective ("… itibaren geçerlidir") | Class 1 |
+|---|---|---|---|
+| 1-15Temmuz-FSM.pdf (15 Temmuz Şehitler + FSM, both directions charged) | KGM | 01.01.2026 | 59,00 TL each |
+| 2-Osmangazi.pdf | YİD | 01.07.2026 | 1.170,00 TL |
+| 3-YSSKoprusu.pdf (both directions charged) | YİD | 01.07.2026 | 110,00 TL |
+| 4-1915Canakkale.pdf | YİD | 01.07.2026 | 1.170,00 TL |
+| 5 Anadolu Otoyolu (Çamlıca–Akıncı), 37 stations | KGM | 01.01.2026 | matrix |
+| 6 İzmir–Çeşme, 7 İzmir–Aydın, 8/9/10 Çukurova (3 sections), 11 Avrupa (Mahmutbey–Edirne) | KGM | 01.01.2026 | matrix |
+| 12 Gebze–Orhangazi–İzmir (two tables: Gebze–Bursa, Bursa–İzmir) | YİD | 01.07.2026 | matrix |
+| 13 YSS Köprüsü ve Kuzey Çevre Otoyolu ("Köprü Geçiş Ücreti İçermektedir") | YİD | 01.07.2026 | matrix |
+| 14 Kuzey Marmara (Kınalı–Odayeri), 15 Kuzey Marmara (Kurtköy–Akyazı) | YİD | 01.07.2026 | matrix |
+| 16 Menemen–Aliağa–Çandarlı, 17 Ankara–Niğde, 18 Malkara–Çanakkale (1915 Köprüsü dahil), 19 Aydın–Denizli | YİD | 01.07.2026 | matrix |
+| 20 Çeşmeli–Kızkalesi | YİD | 19.10.2026 | matrix |
+
+Shapes (what the parser relies on, and fails loudly on if it changes):
+- **KGM motorways** (5–11): lower-triangular, symmetric. Each station row has 6 class lines; class 1 lists the fares to
+  the stations *before* it, then its own U-turn cell (skipped). Some stations are entry/exit in one direction only
+  (e.g. Anadolu "Gebze Org. San. Bölgeleri", "Batı İzmit", "Batı Hereke" are rows only; "Doğu Hereke",
+  Çukurova "Niğde Güney", "Pozantı (Güney)" are columns only), so the column list is given explicitly where it differs.
+- **YİD motorways** (12–20): full entry (GİRİŞ) × exit (ÇIKIŞ) matrices, directional (e.g. Kınalı→Silivri 65 TL,
+  Silivri→Kınalı 105 TL). Diagonal (same station = U-turn) skipped. 13/14/15 continue with "SGS" free-flow tables
+  (per-direction single passages, classes as columns) — **not imported** (open issue).
+- Bridge rules taken from the documents' notes:
+  Gebze–Bursa: İstanbul→İzmir pays the bridge at the bridge gate and the motorway part at the exit
+  (`separateCrossingIds = osmangazi` on fares from "Osmangazi Köprüsü (İzmir Yönü)"), İzmir→İstanbul pays both at the
+  bridge gate (`includedCrossingIds` on fares to "Osmangazi Köprüsü (İstanbul Yönü)", e.g. Bursa Kuzey → 1.540 TL =
+  1.170 + 370). Malkara–Çanakkale: every fare to/from "1915 Çanakkale Köprüsü G-5" includes the bridge (G-4→G-5 equals
+  the bridge tariff in all classes). YSS Kuzey Çevre: fares between the European (Fenertepe, Işıklar, Ağaçlı,
+  Odayeri, Uskumruköy) and Asian stations include the bridge.
+- Source typos normalised to the KGM form / column header spelling: "KÜÇÜKILIÇLI"→Küçükkılıçlı,
+  "YUMURTALIK SERBEST B."→Yumurtalık Serbest Bölge, "MERMECİLER"→Mermerciler, row "KURNAKÖY"→Kurnaköy 2.
+
+### 13.2 Cross-check with KGM's own fare query (KGM-operated motorways only)
+
+`https://vatandas.kgm.gov.tr/Toll` (linked from the KGM page as "Otoyol Ücret Sorgulama"): `POST /Toll/GetTolls`
+(`highwayId`) → JSON array of station names; the fare itself is an HTML form post with an anti-forgery token
+(`HighwayId, EntranceTollId, ExitTollId, SinifId`), answering e.g. *"URLA ile ÇEŞME arasındaki ücret 1. sınıf araçlar
+için 53 TL'dir. Bu iki gişe arası mesafe 46,9 km'dir."* It covers only the 7 KGM highways (ids 10, 20, 31, 36, 40, 50,
+60) and is a form, not an API → **used only as a build-time check**, never by the app. `--check-kgm 3` on 2026-12-10:
+**21/21 random pairs equal to the parsed table** (e.g. Abant→Doğu Hereke 242, Edirne→Çatalca 168, Çamtepe→Pozantı
+(Güney) 45, Kömürler→Toprakkale 65 TL).
+
+### 13.3 Avrasya Tüneli (operator; not on KGM's list)
+
+| | |
+|---|---|
+| Page | `https://www.avrasyatuneli.com/ucretlendirme/` (table filled by the page's script) |
+| Data | `GET https://www.avrasyatuneli.com/api/toll/priceHtml` with header `X-Bone-Language: TR` (without it: HTTP 500 `{"Message":"An error has occurred."}`; `EN` gives English labels) |
+| Shape | `{"EuropeToAsia":"<table>…</table>","IsTabForm":false}` — header row Otomobil / Minibüs / Motosiklet, rows "Gündüz 05:00 - 23:59" and "Gece 00:00 - 04:59" |
+| Verified | ✅ 2026-12-10: Otomobil **330,00 TL** (05:00–23:59), **165,00 TL** (00:00–04:59) |
+| Effective date | **not stated** by the operator → stored as `effectiveDate = null`, `retrievedOn = 2026-12-10` |
+
+Runtime: refreshed by `AvrasyaClient` (24 h TTL, 72 h low-data, last good ≤ 180 days, then the bundled value inside
+`DataResult.Error.cached`). If the operator ever shows different prices per direction (`IsTabForm` with two different
+tables) the response is rejected and the last good value is kept.
+
+### 13.4 Not used
+- **OSRM public demo** (`router.project-osrm.org`) for "tolls on my route": its wiki limits it to reasonable,
+  non-commercial use, ≤ 1 request/s, no uptime/data guarantees; and mapping OSM `toll=yes` ways to tariff stations
+  would be guesswork. Skipped — routes are built by the user from the official station lists.
+- Third-party toll calculators / news sites: not official publishers, not used.

@@ -62,6 +62,18 @@ Local: 507 unit tests, 0 failures; debug APK build.
   is no longer on the car screen
 - ⬜ Not tested in DHU or a car
 
+## Geçiş ücreti (backend agent, 2026-12-10, worktree branch, not yet merged)
+- ✅ `:data:toll` — official class-1 tariffs: 5 bridges (15 Temmuz, FSM, Osmangazi, YSS, 1915 Çanakkale) + Avrasya
+  Tüneli + 17 motorway matrices (all 20 KGM PDFs, effective 01.01 / 01.07 / 19.10.2026) bundled as
+  `assets/toll_tariffs.json` by `tools/toll/build_toll_tariffs.py`; KGM-run tables cross-checked 21/21 with KGM's fare
+  form. Avrasya refreshed at runtime from the operator. Calculator handles "bridge included / paid separately".
+  Saved routes (Ev → İş) in `files/toll_routes.json`. See docs/API_RESEARCH.md §13.
+- ✅ Car template "Geçiş ücreti" (home grid, behind "Diğer" on 6-tile hosts): saved-route totals, bridges/tunnels,
+  "Tarife: 01.07.2026" line.
+- ⬜ App: `implementation(project(":data:toll"))` (required for Hilt — `CarScreenDependencies` now needs `TollRepository`);
+  phone UI for building routes and the "Veri kaynakları" entries (`TollRepository.tariffInfo().sources`).
+- ⬜ SGS free-flow tables of the Kuzey Marmara / Kuzey Çevre PDFs not imported; 2027 tariffs → rerun the tool.
+
 ## Open follow-ups
 - Orchestrator: ARCHITECTURE.md §3 ("missing key → 'Anahtar gerekli'") and DESIGN.md weather screen ("TomTom
   anahtarı gerekli" state) are outdated for traffic — traffic now renders the keyless view.

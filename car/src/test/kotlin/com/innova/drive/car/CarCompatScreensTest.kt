@@ -107,7 +107,7 @@ class CarCompatScreensTest {
         (grid.singleList!!.items.last() as GridItem).onClickDelegate!!.sendClick(noop)
         val more = pushed().last() as MoreTilesScreen
         val titles = (template(more) as GridTemplate).singleList!!.items.map { (it as GridItem).title.toString() }
-        assertEquals(listOf("Hız sınırı", "Depremler", "Yolculuk", "Park konumu"), titles)
+        assertEquals(listOf("Geçiş ücreti", "Hız sınırı", "Depremler", "Yolculuk", "Park konumu"), titles)
         assertEquals(Action.BACK, (more.onGetTemplate() as GridTemplate).headerAction)
     }
 

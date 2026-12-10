@@ -32,6 +32,7 @@ internal fun homeTiles(carContext: CarContext, deps: CarScreenDependencies): Lis
     HomeTile(R.string.car_tile_pharmacy, R.drawable.ic_place_pharmacy) { PharmacyListScreen(carContext, deps) },
     HomeTile(R.string.car_tpl_tile_weather, R.drawable.ic_car_weather) { WeatherScreen(carContext, deps) },
     HomeTile(R.string.car_tile_traffic, R.drawable.ic_car_traffic) { TrafficScreen(carContext, deps) },
+    HomeTile(R.string.car_tile_toll, R.drawable.ic_car_toll) { TollScreen(carContext, deps) },
     HomeTile(R.string.car_tile_speed_limit, R.drawable.ic_car_speed_limit) { SpeedLimitScreen(carContext, deps) },
     HomeTile(R.string.car_tile_earthquake, R.drawable.ic_car_earthquake) { EarthquakeScreen(carContext, deps) },
     HomeTile(R.string.car_tile_trip, R.drawable.ic_car_trip) { TripScreen(carContext, deps) },

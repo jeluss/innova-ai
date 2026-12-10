@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Geçiş ücreti (otomobil, 1. sınıf) -->
+    <string name="car_tile_toll">Geçiş ücreti</string>
+    <string name="car_toll_title">Geçiş ücreti</string>
+    <string name="car_toll_crossings">Köprü ve tüneller</string>
+    <string name="car_toll_istanbul_bridges">15 Temmuz ve FSM köprüleri</string>
+    <!-- %1$s = price, e.g. 1.170,00 -->
+    <string name="car_toll_price">%1$s ₺</string>
+    <string name="car_toll_night">Gece %1$s ₺</string>
+    <!-- %1$s = effective date of the tariff, e.g. 01.07.2026 -->
+    <string name="car_toll_tariff_date">Tarife: %1$s</string>
+    <string name="car_toll_total">Toplam</string>
+    <!-- %1$s = entry, %2$s = exit -->
+    <string name="car_toll_segment">%1$s → %2$s</string>
+    <string name="car_toll_bridge_included">köprü dahil</string>
+    <string name="car_toll_route_outdated">Rotayı telefonda güncelleyin</string>
+    <string name="car_toll_empty">Ücret bilgisi yok.</string>
+</resources>
