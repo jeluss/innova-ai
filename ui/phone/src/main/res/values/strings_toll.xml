@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phone "Geçiş ücreti" (otomobil, 1. sınıf). Turkish (default). -->
+<resources>
+    <string name="phone_toll_title">Geçiş ücreti</string>
+    <string name="phone_toll_tile_sub">Köprü, tünel ve otoyol</string>
+
+    <!-- Overview -->
+    <string name="phone_toll_routes">Kayıtlı rotalar</string>
+    <string name="phone_toll_new_route">Yeni rota</string>
+    <string name="phone_toll_routes_empty">Kayıtlı rota yok</string>
+    <string name="phone_toll_routes_empty_body">Kaydettiğiniz rotalar araç ekranında da görünür.</string>
+    <string name="phone_toll_crossings">Köprü ve tüneller</string>
+    <!-- %1$s = from, %2$s = to, %3$s = price: "Gece 00:00–04:59 • 140,00 ₺" -->
+    <string name="phone_toll_night">Gece %1$s–%2$s • %3$s</string>
+    <!-- %1$s = effective date, e.g. 01.07.2026 -->
+    <string name="phone_toll_tariff_date">Tarife: %1$s</string>
+    <!-- %1$s = date, e.g. 10.12.2026 -->
+    <string name="phone_toll_stale">Son güncelleme %1$s</string>
+    <string name="phone_toll_route_outdated">Rotayı güncelleyin</string>
+    <string name="phone_toll_edit">Düzenle</string>
+    <string name="phone_toll_delete_title">Rota silinsin mi?</string>
+    <!-- %1$s = route name -->
+    <string name="phone_toll_delete_body">“%1$s” araç ekranından da kaldırılır.</string>
+    <string name="phone_toll_delete_failed">Rota silinemedi.</string>
+
+    <!-- Route builder -->
+    <string name="phone_toll_builder_new">Yeni rota</string>
+    <string name="phone_toll_builder_edit">Rotayı düzenle</string>
+    <string name="phone_toll_name_label">Rota adı</string>
+    <string name="phone_toll_name_placeholder">Ev → İş</string>
+    <string name="phone_toll_items">Geçişler</string>
+    <string name="phone_toll_items_empty">Köprü, tünel veya otoyol ekleyin.</string>
+    <string name="phone_toll_add_crossing">Köprü / tünel</string>
+    <string name="phone_toll_add_motorway">Otoyol</string>
+    <string name="phone_toll_remove">Kaldır</string>
+    <string name="phone_toll_bridge_included">köprü dahil</string>
+    <string name="phone_toll_bridge_separate">köprü ayrıca</string>
+    <string name="phone_toll_auto_added">Otomatik eklendi</string>
+    <string name="phone_toll_included_in_fare">Otoyol ücretine dahil</string>
+    <string name="phone_toll_not_in_tariff">Güncel tarifede yok</string>
+    <string name="phone_toll_total">Toplam</string>
+    <!-- %1$s = entry, %2$s = exit -->
+    <string name="phone_toll_segment">%1$s → %2$s</string>
+    <string name="phone_toll_save_failed">Rota kaydedilemedi.</string>
+    <string name="phone_toll_delete_route">Rotayı sil</string>
+    <string name="phone_toll_route_missing">Bu rota artık yok.</string>
+
+    <!-- Pickers -->
+    <string name="phone_toll_pick_crossing">Köprü veya tünel</string>
+    <string name="phone_toll_pick_motorway">Otoyol</string>
+    <string name="phone_toll_pick_entry">Giriş</string>
+    <string name="phone_toll_pick_exit">Çıkış</string>
+    <!-- %1$s = entry station -->
+    <string name="phone_toll_from_entry">Giriş: %1$s</string>
+    <string name="phone_toll_search">Gişe ara</string>
+    <string name="phone_toll_no_match">Sonuç yok</string>
+
+    <!-- Veri kaynakları -->
+    <string name="phone_src_toll_group">Geçiş ücretleri</string>
+    <string name="phone_src_attr_kgm">Karayolları Genel Müdürlüğü</string>
+    <string name="phone_src_attr_kgm_licence">Otoyol ve köprü geçiş ücretleri, kgm.gov.tr</string>
+    <string name="phone_src_attr_avrasya">Avrasya Tüneli</string>
+    <string name="phone_src_attr_avrasya_licence">Geçiş ücretleri, avrasyatuneli.com</string>
+    <!-- %1$s = effective date, %2$s = host -->
+    <string name="phone_src_toll_doc">Tarife %1$s • %2$s</string>
+    <!-- %1$s = date the table was built from the documents -->
+    <string name="phone_src_toll_retrieved">Alınma tarihi %1$s</string>
+</resources>

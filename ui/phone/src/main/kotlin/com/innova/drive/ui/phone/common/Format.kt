@@ -84,6 +84,19 @@ fun oneDecimal(value: Double): String = String.format(TurkishLocale, "%.1f", val
 fun formatPriceNumber(price: BigDecimal): String =
     DecimalFormat("0.00", DecimalFormatSymbols(TurkishLocale)).format(price.setScale(2, RoundingMode.HALF_UP))
 
+/** Turkish money amount with grouping: 1170 → "1.170,00". */
+fun formatMoney(amount: BigDecimal): String =
+    DecimalFormat("#,##0.00", DecimalFormatSymbols(TurkishLocale)).format(amount.setScale(2, RoundingMode.HALF_UP))
+
+/** "1.170,00 ₺". */
+@Composable
+fun moneyText(amount: BigDecimal): String = stringResource(R.string.phone_price_try, formatMoney(amount))
+
+private val NumericDate: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy", TurkishLocale)
+
+/** "01.07.2026" (tariff dates, as printed by the publishers). */
+fun formatNumericDate(date: LocalDate): String = NumericDate.format(date)
+
 @Composable
 fun priceText(price: BigDecimal): String = stringResource(R.string.phone_price_try, formatPriceNumber(price))
 

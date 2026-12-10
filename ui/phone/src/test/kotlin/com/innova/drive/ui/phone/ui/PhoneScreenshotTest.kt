@@ -17,6 +17,12 @@ import com.innova.drive.ui.phone.earthquake.EarthquakeScreen
 import com.innova.drive.ui.phone.earthquake.EarthquakeViewModel
 import com.innova.drive.ui.phone.fakes.FakeEarthquakeRepository
 import com.innova.drive.ui.phone.fakes.FakePharmacyRepository
+import com.innova.drive.ui.phone.fakes.FakeTollRepository
+import com.innova.drive.ui.phone.fakes.TollTestData
+import com.innova.drive.ui.phone.toll.TollRouteBuilderScreen
+import com.innova.drive.ui.phone.toll.TollRouteViewModel
+import com.innova.drive.ui.phone.toll.TollScreen
+import com.innova.drive.ui.phone.toll.TollViewModel
 import com.innova.drive.ui.phone.pharmacy.PharmacyActions
 import com.innova.drive.ui.phone.pharmacy.PharmacyScreen
 import com.innova.drive.ui.phone.pharmacy.PharmacyViewModel
@@ -214,5 +220,32 @@ class PhoneScreenshotTest {
         val actions = CompatActions({ AaSettingsOutcome.SETTINGS }, {}, {}, {}, {}, {})
         rule.setContent { PhoneTestTheme { CarCompatibilityScreen(state, {}, actions) } }
         capture("car_compat")
+    }
+
+    private fun toll(name: String) {
+        val repo = FakeTollRepository(routes = listOf(TollTestData.savedRoute))
+        val vm = TollViewModel(repo).also { it.loadIfNeeded() }
+        rule.setContent { PhoneTestTheme { TollScreen(vm.state.collectAsState().value, {}, {}, {}, {}, {}, {}) } }
+        capture(name)
+    }
+
+    @Test fun toll() = toll("toll")
+    @Test @Config(qualifiers = LANDSCAPE) fun toll_landscape() = toll("toll_landscape")
+
+    @Test
+    fun tollBuilder() {
+        val vm = TollRouteViewModel(FakeTollRepository(routes = listOf(TollTestData.savedRoute)), SavedStateHandle(mapOf(TollRouteViewModel.ARG_ID to "route-1")))
+        rule.setContent { PhoneTestTheme { TollRouteBuilderScreen(vm.state.collectAsState().value, vm, {}) } }
+        capture("toll_route_builder")
+    }
+
+    @Test
+    fun tollExitPicker() {
+        val vm = TollRouteViewModel(FakeTollRepository(), SavedStateHandle())
+        vm.openMotorwayPicker()
+        vm.pickMotorway(TollTestData.motorway)
+        vm.pickEntry("Örnek Giriş")
+        rule.setContent { PhoneTestTheme { TollRouteBuilderScreen(vm.state.collectAsState().value, vm, {}) } }
+        capture("toll_exit_picker")
     }
 }
