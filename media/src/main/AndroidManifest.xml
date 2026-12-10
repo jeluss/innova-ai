@@ -23,5 +23,26 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!--
+          Media buttons (steering wheel / Bluetooth play) after the process was killed: Media3 starts the service
+          and calls onPlaybackResumption, which only resumes when "Bağlanınca çalmaya devam et" is on.
+        -->
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+          Station logos as content:// URIs (Android Auto loads only local artwork URIs). Exported so the Android Auto
+          process can read them; read-only and serves only URLs registered by our own browse tree.
+        -->
+        <provider
+            android:name="com.innova.drive.media.ArtworkProvider"
+            android:authorities="${applicationId}.innova.artwork"
+            android:exported="true" />
     </application>
 </manifest>

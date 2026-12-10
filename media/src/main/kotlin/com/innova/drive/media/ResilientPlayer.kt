@@ -2,6 +2,7 @@ package com.innova.drive.media
 
 import android.content.Context
 import android.os.Handler
+import android.os.SystemClock
 import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -18,19 +19,31 @@ import com.innova.drive.core.common.Backoff
  * - a stream that buffers without data for [STALL_TIMEOUT_MS] is treated as failed and retried;
  * - after the last attempt a user-readable Turkish [PlaybackException] is surfaced — never an
  *   endless spinner;
- * - a paused live stream that drops goes quietly idle and reconnects on the next play.
+ * - a paused live stream that drops goes quietly idle and reconnects on the next play;
+ * - a live stream resumed after a pause of [LIVE_EDGE_AFTER_PAUSE_MS] or more jumps back to the live edge
+ *   (HLS) / reconnects (Icecast/Shoutcast) instead of playing minutes-old buffered audio;
+ * - the station's ICY `StreamTitle` ("Sanatçı - Şarkı") is shown as the title on the media card ([IcyTitleTracker]).
  */
 @UnstableApi
 class ResilientPlayer private constructor(
     private val exo: Player,
     private val recovery: StreamRecovery,
+    private val icy: IcyTitleTracker,
+    private val isLive: (MediaItem?) -> Boolean,
+    private val clock: () -> Long,
 ) : ForwardingSimpleBasePlayer(exo) {
+
+    private var pausedAtMs: Long? = null
 
     init {
         recovery.onModeChanged = { invalidateState() }
+        icy.onChanged = { invalidateState() }
     }
 
-    override fun getState(): State = recovery.transform(super.getState())
+    override fun getState(): State = icy.overlay(recovery.transform(super.getState()), exo.currentMediaItem)
+
+    /** Song title currently shown from the stream (ICY), or null. */
+    val streamTitle: String? get() = icy.title
 
     override fun handlePrepare(): ListenableFuture<*> {
         recovery.reset()
@@ -44,16 +57,26 @@ class ResilientPlayer private constructor(
 
     override fun handleSetMediaItems(mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<*> {
         recovery.reset()
+        pausedAtMs = null
         return super.handleSetMediaItems(mediaItems, startIndex, startPositionMs)
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
         if (playWhenReady) {
+            val pausedFor = pausedAtMs?.let { clock() - it }
+            pausedAtMs = null
             if (recovery.needsReconnectOnPlay()) {
                 recovery.reset()
                 exo.prepare()
+            } else if (pausedFor != null && pausedFor >= LIVE_EDGE_AFTER_PAUSE_MS && isLive(exo.currentMediaItem) &&
+                exo.playbackState != Player.STATE_IDLE
+            ) {
+                // Radio is "live": after a long pause play what is on air now, not the stale buffer.
+                icy.clear()
+                exo.seekToDefaultPosition()
             }
         } else {
+            if (isLive(exo.currentMediaItem)) pausedAtMs = clock()
             recovery.onPausedByUser()
         }
         return super.handleSetPlayWhenReady(playWhenReady)
@@ -61,12 +84,14 @@ class ResilientPlayer private constructor(
 
     override fun handleRelease(): ListenableFuture<*> {
         recovery.release()
+        exo.removeListener(icy)
         return super.handleRelease()
     }
 
     companion object {
         const val STALL_TIMEOUT_MS = 30_000L
         const val STABLE_PLAYBACK_MS = 30_000L
+        const val LIVE_EDGE_AFTER_PAUSE_MS = 30_000L
 
         /**
          * The recovery listener is registered on [exo] *before* the forwarding player subscribes, so
@@ -77,10 +102,13 @@ class ResilientPlayer private constructor(
             exo: Player,
             isLive: (MediaItem?) -> Boolean,
             backoff: Backoff = Backoff(baseDelayMs = 1_000, maxDelayMs = 15_000),
+            clock: () -> Long = SystemClock::elapsedRealtime,
         ): ResilientPlayer {
             val recovery = StreamRecovery(context.applicationContext, exo, isLive, backoff)
             exo.addListener(recovery)
-            return ResilientPlayer(exo, recovery)
+            val icy = IcyTitleTracker(isLive, currentItem = { exo.currentMediaItem })
+            exo.addListener(icy)
+            return ResilientPlayer(exo, recovery, icy, isLive, clock)
         }
     }
 }
