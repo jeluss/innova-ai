@@ -3,6 +3,18 @@ package com.innova.drive.ui.phone.components
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AppSettingsAlt
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.BatterySaver
+import androidx.compose.material.icons.outlined.Cable
+import androidx.compose.material.icons.outlined.LocalPhone
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.TipsAndUpdates
+import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.Waves
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Dashboard
@@ -52,4 +64,16 @@ object PhoneIcons {
     val ResumePlayback: ImageVector get() = Icons.Outlined.PlayCircle
     val AdvancedScreen: ImageVector get() = Icons.Outlined.Dashboard
     val Restart: ImageVector get() = Icons.Outlined.RestartAlt
+    val Earthquake: ImageVector get() = Icons.Outlined.Waves
+    val Call: ImageVector get() = Icons.Outlined.LocalPhone
+    val Tips: ImageVector get() = Icons.Outlined.TipsAndUpdates
+    val TouchApp: ImageVector get() = Icons.Outlined.TouchApp
+    val Cable: ImageVector get() = Icons.Outlined.Cable
+    val Wireless: ImageVector get() = Icons.Outlined.Wifi
+    val Apps: ImageVector get() = Icons.Outlined.Apps
+    val Verified: ImageVector get() = Icons.Outlined.VerifiedUser
+    val Compatibility: ImageVector get() = Icons.Outlined.AppSettingsAlt
+    val Web: ImageVector get() = Icons.Outlined.Public
+    val Battery: ImageVector get() = Icons.Outlined.BatterySaver
+    val Shield: ImageVector get() = Icons.Outlined.Shield
 }

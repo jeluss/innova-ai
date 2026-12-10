@@ -23,6 +23,7 @@ import com.innova.drive.ui.phone.platform.PhoneEnvironment
 import com.innova.drive.ui.phone.platform.PhonePermission
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -78,16 +79,19 @@ class HomeViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), data.value)
 
     private var loaded = false
+    private var job: Job? = null
 
     /** Loads once; the screen calls it on resume. */
     fun loadIfNeeded() {
         if (!loaded) refresh(force = false)
     }
 
+    /** Restarts loading; a previous, slower load is cancelled so it can never overwrite newer data. */
     fun refresh(force: Boolean = true) {
         loaded = true
+        job?.cancel()
         data.update { it.copy(fuel = UiState.Loading, weather = UiState.Loading) }
-        viewModelScope.launch {
+        job = viewModelScope.launch {
             val hasPermission = environment.isGranted(PhonePermission.FINE_LOCATION) || environment.isGranted(PhonePermission.COARSE_LOCATION)
             val here = if (hasPermission) environment.currentLocation() else null
             if (here == null) {

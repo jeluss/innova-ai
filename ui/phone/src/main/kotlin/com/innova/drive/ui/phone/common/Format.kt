@@ -18,8 +18,11 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -30,11 +33,51 @@ val TurkishLocale: Locale = Locale.forLanguageTag("tr-TR")
 /** Zone for every date/time label; tests pin it so screenshots are deterministic. */
 val LocalPhoneZone = staticCompositionLocalOf<ZoneId> { ZoneId.systemDefault() }
 
+/** "Now" for greetings and relative times ("12 dk önce"); tests pin it. */
+val LocalPhoneClock = staticCompositionLocalOf<Clock> { Clock.systemUTC() }
+
 private val DateTime: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", TurkishLocale)
 private val Time: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", TurkishLocale)
+private val DayMonth: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM", TurkishLocale)
+private val WeekdayDayMonth: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", TurkishLocale)
 
 fun formatDateTime(instant: Instant, zone: ZoneId): String = DateTime.withZone(zone).format(instant)
 fun formatTime(instant: Instant, zone: ZoneId): String = Time.withZone(zone).format(instant)
+fun formatDayMonth(date: LocalDate): String = DayMonth.format(date)
+fun formatClock(time: LocalTime): String = Time.format(time)
+fun formatWeekdayDate(instant: Instant, zone: ZoneId): String = WeekdayDayMonth.withZone(zone).format(instant)
+
+/** Part of the day for the home greeting, from the local hour. */
+enum class DayPart { MORNING, DAY, EVENING, NIGHT }
+
+fun dayPartOf(instant: Instant, zone: ZoneId): DayPart = when (instant.atZone(zone).hour) {
+    in 5..10 -> DayPart.MORNING
+    in 11..16 -> DayPart.DAY
+    in 17..21 -> DayPart.EVENING
+    else -> DayPart.NIGHT
+}
+
+@Composable
+fun greetingText(part: DayPart): String = stringResource(
+    when (part) {
+        DayPart.MORNING -> R.string.phone_v3_greeting_morning
+        DayPart.DAY -> R.string.phone_v3_greeting_day
+        DayPart.EVENING -> R.string.phone_v3_greeting_evening
+        DayPart.NIGHT -> R.string.phone_v3_greeting_night
+    },
+)
+
+/** "az önce", "12 dk önce", "3 sa önce", else the date + time. Future instants (clock skew) read "az önce". */
+@Composable
+fun relativeTimeText(instant: Instant, now: Instant, zone: ZoneId): String {
+    val minutes = Duration.between(instant, now).toMinutes()
+    return when {
+        minutes < 1 -> stringResource(R.string.phone_v3_time_just_now)
+        minutes < 60 -> stringResource(R.string.phone_v3_time_min_ago, minutes.toInt())
+        minutes < 24 * 60 -> stringResource(R.string.phone_v3_time_hours_ago, (minutes / 60).toInt())
+        else -> formatDateTime(instant, zone)
+    }
+}
 
 fun oneDecimal(value: Double): String = String.format(TurkishLocale, "%.1f", value)
 

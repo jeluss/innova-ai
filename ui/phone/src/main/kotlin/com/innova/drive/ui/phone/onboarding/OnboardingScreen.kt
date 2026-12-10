@@ -65,7 +65,13 @@ import com.innova.drive.core.model.FuelType
 import com.innova.drive.core.model.SecretKey
 import com.innova.drive.core.model.SpotifyConnectionState
 import com.innova.drive.ui.phone.R
+import com.innova.drive.ui.phone.common.AaSettingsOutcome
 import com.innova.drive.ui.phone.common.ActionState
+import com.innova.drive.ui.phone.compat.AllScreensExplainer
+import com.innova.drive.ui.phone.compat.InstallSourceNote
+import com.innova.drive.ui.phone.compat.UnknownSourcesCard
+import com.innova.drive.ui.phone.components.NoticeCard
+import com.innova.drive.ui.phone.components.enterMotion
 import com.innova.drive.ui.phone.common.PhoneIntents
 import com.innova.drive.ui.phone.common.fuelTypeLabel
 import com.innova.drive.ui.phone.common.oneDecimal
@@ -92,6 +98,7 @@ class OnboardingPlatformActions(
     val requestPermissions: (List<String>) -> Unit,
     val openAppSettings: () -> Unit,
     val openApp: (String) -> Unit,
+    val openAndroidAutoSettings: () -> AaSettingsOutcome = { AaSettingsOutcome.FAILED },
 )
 
 @Composable
@@ -110,6 +117,9 @@ fun OnboardingRoute(viewModel: OnboardingViewModel = hiltViewModel()) {
             requestPermissions = { perms -> if (perms.isNotEmpty()) launcher.launch(perms.toTypedArray()) },
             openAppSettings = { PhoneIntents.openAppSettings(context) },
             openApp = { pkg -> PhoneIntents.openApp(context, pkg) },
+            openAndroidAutoSettings = {
+                PhoneIntents.openAndroidAutoSettings(context, viewModel.state.value.environment.androidAuto != null)
+            },
         ),
     )
 }
@@ -135,6 +145,7 @@ fun OnboardingFlow(viewModel: OnboardingViewModel, platform: OnboardingPlatformA
                 when (step) {
                     OnboardingStep.LANGUAGE -> languageStep(state, viewModel)
                     OnboardingStep.ANDROID_AUTO -> androidAutoStep(state, platform)
+                    OnboardingStep.AA_ALL_SCREENS -> allScreensStep(state, platform)
                     OnboardingStep.PERMISSIONS -> permissionsStep(state, viewModel, platform)
                     OnboardingStep.SPOTIFY -> spotifyStep(state, viewModel)
                     OnboardingStep.LOCATION -> locationStep(state, viewModel, platform)
@@ -152,6 +163,7 @@ fun OnboardingFlow(viewModel: OnboardingViewModel, platform: OnboardingPlatformA
 private fun stepTitle(step: OnboardingStep): Int = when (step) {
     OnboardingStep.LANGUAGE -> R.string.phone_ob_language_title
     OnboardingStep.ANDROID_AUTO -> R.string.phone_ob_aa_title
+    OnboardingStep.AA_ALL_SCREENS -> R.string.phone_v3_ob_all_screens_title
     OnboardingStep.PERMISSIONS -> R.string.phone_ob_perm_title
     OnboardingStep.SPOTIFY -> R.string.phone_ob_spotify_title
     OnboardingStep.LOCATION -> R.string.phone_ob_location_title
@@ -164,6 +176,7 @@ private fun stepTitle(step: OnboardingStep): Int = when (step) {
 private fun stepSubtitle(step: OnboardingStep): Int = when (step) {
     OnboardingStep.LANGUAGE -> R.string.phone_ob_language_sub
     OnboardingStep.ANDROID_AUTO -> R.string.phone_ob_aa_sub
+    OnboardingStep.AA_ALL_SCREENS -> R.string.phone_v3_ob_all_screens_sub
     OnboardingStep.PERMISSIONS -> R.string.phone_ob_perm_sub
     OnboardingStep.SPOTIFY -> R.string.phone_ob_spotify_keyless_sub
     OnboardingStep.LOCATION -> R.string.phone_ob_location_sub
@@ -291,27 +304,27 @@ private fun LazyListScope.androidAutoStep(state: OnboardingUiState, platform: On
             AppStatusRow(PhoneIcons.Map, stringResource(R.string.phone_app_google_maps), state.environment.googleMaps) { platform.openApp(KnownPackages.GOOGLE_MAPS) }
         }
     }
-    item(key = "dev") {
-        Panel(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TintedIconCircle(PhoneIcons.DeveloperMode, AlertTone.WARNING)
-                Spacer(Modifier.width(InnovaTheme.spacing.m))
-                Text(stringResource(R.string.phone_ob_aa_unknown_sources), style = InnovaTheme.typography.titleSmall, color = InnovaTheme.colors.textPrimary)
-            }
-            Spacer(Modifier.height(InnovaTheme.spacing.m))
-            NumberedSteps(stringArrayResource(R.array.phone_steps_aa_dev).toList())
-            Spacer(Modifier.height(InnovaTheme.spacing.l))
-            SecondaryButton(
-                stringResource(R.string.phone_ob_aa_open),
-                { platform.openApp(KnownPackages.ANDROID_AUTO) },
-                icon = InnovaIcons.OpenExternal,
-                enabled = state.environment.androidAuto != null,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+    item(key = "next_hint") {
+        NoticeCard(
+            title = stringResource(R.string.phone_v3_ob_aa_two_parts_title),
+            body = stringResource(R.string.phone_v3_ob_aa_two_parts_body),
+            tone = AlertTone.INFO,
+            icon = InnovaIcons.Car,
+        )
     }
-    item(key = "why") {
-        Text(stringResource(R.string.phone_ob_aa_why), style = InnovaTheme.typography.caption, color = InnovaTheme.colors.textTertiary, modifier = Modifier.padding(horizontal = InnovaTheme.spacing.xs))
+}
+
+private fun LazyListScope.allScreensStep(state: OnboardingUiState, platform: OnboardingPlatformActions) {
+    item(key = "explainer") { AllScreensExplainer(Modifier.enterMotion(0)) }
+    item(key = "install_source") { InstallSourceNote(state.environment.installer) }
+    item(key = "steps") { UnknownSourcesCard(state.environment.androidAuto != null, platform.openAndroidAutoSettings) }
+    item(key = "after") {
+        NoticeCard(
+            title = stringResource(R.string.phone_v3_ob_all_screens_after_title),
+            body = stringResource(R.string.phone_v3_ob_all_screens_after_body),
+            tone = AlertTone.SUCCESS,
+            icon = PhoneIcons.Apps,
+        )
     }
 }
 
@@ -672,6 +685,7 @@ private fun LazyListScope.carTestStep(state: OnboardingUiState) {
 private fun summaryTitle(item: SummaryItem): Int = when (item) {
     SummaryItem.LANGUAGE -> R.string.phone_sum_language
     SummaryItem.ANDROID_AUTO -> R.string.phone_app_android_auto
+    SummaryItem.AA_ALL_SCREENS -> R.string.phone_v3_sum_all_screens
     SummaryItem.GOOGLE_MAPS -> R.string.phone_app_google_maps
     SummaryItem.NOTIFICATIONS -> R.string.phone_perm_notifications
     SummaryItem.LOCATION -> R.string.phone_perm_location
@@ -685,6 +699,7 @@ private fun summaryTitle(item: SummaryItem): Int = when (item) {
 private fun summaryIcon(item: SummaryItem): ImageVector = when (item) {
     SummaryItem.LANGUAGE -> PhoneIcons.Language
     SummaryItem.ANDROID_AUTO -> InnovaIcons.Car
+    SummaryItem.AA_ALL_SCREENS -> PhoneIcons.Apps
     SummaryItem.GOOGLE_MAPS -> PhoneIcons.Map
     SummaryItem.NOTIFICATIONS -> PhoneIcons.Notifications
     SummaryItem.LOCATION -> InnovaIcons.Places
@@ -699,6 +714,7 @@ private fun summaryHint(e: SummaryEntry): Int? = when {
     e.readiness == Readiness.READY -> null
     e.item == SummaryItem.ANDROID_AUTO || e.item == SummaryItem.GOOGLE_MAPS -> R.string.phone_sum_hint_install
     e.item == SummaryItem.LOCATION || e.item == SummaryItem.WEATHER -> R.string.phone_sum_hint_location
+    e.item == SummaryItem.AA_ALL_SCREENS -> R.string.phone_v3_sum_hint_all_screens
     e.item == SummaryItem.NOTIFICATIONS -> R.string.phone_sum_hint_notifications
     e.item == SummaryItem.SPOTIFY -> R.string.phone_sum_hint_optional
     e.item == SummaryItem.TRAFFIC -> R.string.phone_sum_hint_maps

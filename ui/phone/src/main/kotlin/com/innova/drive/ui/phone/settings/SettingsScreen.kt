@@ -56,6 +56,14 @@ import com.innova.drive.ui.phone.components.PhoneScreen
 import com.innova.drive.ui.phone.components.SettingsGroup
 import com.innova.drive.ui.phone.components.StatusPill
 import com.innova.drive.ui.phone.components.Stepper
+import com.innova.drive.ui.phone.components.PhoneRow
+import com.innova.drive.ui.phone.components.PhoneSwitchRow
+import com.innova.drive.ui.phone.components.enterMotion
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 
 /** Languages offered in the app. Turkish is complete; other languages fall back to Turkish strings. */
 val SupportedLanguages: List<Pair<String, Int>> = listOf("tr" to R.string.phone_lang_tr, "en" to R.string.phone_lang_en)
@@ -65,6 +73,8 @@ object SettingsLinks {
     const val SOURCES = "settings/sources"
     const val DIAGNOSTICS = "settings/diagnostics"
     const val TRAFFIC = "settings/traffic"
+    const val COMPAT = "settings/compat"
+    const val EARTHQUAKES = "home/earthquakes"
 }
 
 @Composable
@@ -85,13 +95,29 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
             return@PhoneScreen
         }
         val s = settings
+        item(key = "compat_hero") {
+            // The most common support question ("INNOVA only shows as a media app") gets its own entry on top.
+            PhoneRow(
+                stringResource(R.string.phone_v3_compat_title),
+                subtitle = stringResource(R.string.phone_v3_compat_row_sub),
+                icon = PhoneIcons.Compatibility,
+                showChevron = true,
+                onClick = { onNavigate(SettingsLinks.COMPAT) },
+                modifier = Modifier
+                    .enterMotion(0)
+                    .clip(RoundedCornerShape(InnovaTheme.shapes.large))
+                    .background(InnovaTheme.colors.surface)
+                    .border(1.dp, InnovaTheme.colors.primary.copy(alpha = 0.4f), RoundedCornerShape(InnovaTheme.shapes.large))
+                    .testTag("row_compat"),
+            )
+        }
         item(key = "links") {
             SettingsGroup(stringResource(R.string.phone_settings_connections)) {
-                ListRow(stringResource(R.string.phone_traffic_settings_title), subtitle = stringResource(R.string.phone_traffic_settings_row_sub), leading = { RowIcon(InnovaIcons.Traffic) }, showChevron = true, onClick = { onNavigate(SettingsLinks.TRAFFIC) }, modifier = Modifier.testTag("row_traffic"))
+                PhoneRow(stringResource(R.string.phone_traffic_settings_title), subtitle = stringResource(R.string.phone_traffic_settings_row_sub), icon = InnovaIcons.Traffic, showChevron = true, onClick = { onNavigate(SettingsLinks.TRAFFIC) }, modifier = Modifier.testTag("row_traffic"))
                 GroupDivider()
-                ListRow(stringResource(R.string.phone_sources_title), subtitle = stringResource(R.string.phone_home_sources_sub), leading = { RowIcon(PhoneIcons.VideoLibrary) }, showChevron = true, onClick = { onNavigate(SettingsLinks.SOURCES) })
+                PhoneRow(stringResource(R.string.phone_sources_title), subtitle = stringResource(R.string.phone_home_sources_sub), icon = PhoneIcons.VideoLibrary, showChevron = true, onClick = { onNavigate(SettingsLinks.SOURCES) })
                 GroupDivider()
-                ListRow(stringResource(R.string.phone_diag_title), subtitle = stringResource(R.string.phone_home_diag_sub), leading = { RowIcon(PhoneIcons.Diagnostics) }, showChevron = true, onClick = { onNavigate(SettingsLinks.DIAGNOSTICS) })
+                PhoneRow(stringResource(R.string.phone_diag_title), subtitle = stringResource(R.string.phone_home_diag_sub), icon = PhoneIcons.Diagnostics, showChevron = true, onClick = { onNavigate(SettingsLinks.DIAGNOSTICS) })
             }
         }
         item(key = "appearance") {
@@ -112,7 +138,7 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
                     )
                 }
                 GroupDivider()
-                SwitchRow(
+                PhoneSwitchRow(
                     stringResource(R.string.phone_settings_reduce_anim),
                     s.reduceAnimations,
                     vm::setReduceAnimations,
@@ -167,7 +193,7 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
         }
         item(key = "driving") {
             SettingsGroup(stringResource(R.string.phone_settings_driving)) {
-                SwitchRow(stringResource(R.string.phone_settings_trip_recording), s.tripRecordingEnabled, vm::setTripRecording, subtitle = stringResource(R.string.phone_settings_trip_recording_sub), icon = InnovaIcons.Trip, modifier = Modifier.testTag("switch_trip_recording"))
+                PhoneSwitchRow(stringResource(R.string.phone_settings_trip_recording), s.tripRecordingEnabled, vm::setTripRecording, subtitle = stringResource(R.string.phone_settings_trip_recording_sub), icon = InnovaIcons.Trip, modifier = Modifier.testTag("switch_trip_recording"))
                 GroupDivider()
                 StepperRow(
                     stringResource(R.string.phone_settings_break),
@@ -179,14 +205,23 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
                     canPlus = s.breakReminderMinutes < SettingsLimits.BREAK_MAX,
                 )
                 GroupDivider()
-                SwitchRow(stringResource(R.string.phone_settings_long_trip), s.longTripMode, vm::setLongTripMode, subtitle = stringResource(R.string.phone_settings_long_trip_sub), icon = InnovaIcons.Distance,modifier = Modifier.testTag("switch_long_trip"))
+                PhoneSwitchRow(stringResource(R.string.phone_settings_long_trip), s.longTripMode, vm::setLongTripMode, subtitle = stringResource(R.string.phone_settings_long_trip_sub), icon = InnovaIcons.Distance,modifier = Modifier.testTag("switch_long_trip"))
                 GroupDivider()
-                SwitchRow(stringResource(R.string.phone_settings_winter), s.winterMode, vm::setWinterMode, subtitle = stringResource(R.string.phone_settings_winter_sub), icon = InnovaIcons.Snow, modifier = Modifier.testTag("switch_winter"))
+                PhoneSwitchRow(stringResource(R.string.phone_settings_winter), s.winterMode, vm::setWinterMode, subtitle = stringResource(R.string.phone_settings_winter_sub), icon = InnovaIcons.Snow, modifier = Modifier.testTag("switch_winter"))
+                GroupDivider()
+                PhoneSwitchRow(
+                    stringResource(R.string.phone_v3_speed_limit),
+                    s.speedLimitEnabled,
+                    vm::setSpeedLimit,
+                    subtitle = stringResource(R.string.phone_v3_speed_limit_note),
+                    icon = InnovaIcons.Speed,
+                    modifier = Modifier.testTag("switch_speed_limit"),
+                )
             }
         }
         item(key = "alerts") {
             SettingsGroup(stringResource(R.string.phone_settings_alerts)) {
-                SwitchRow(stringResource(R.string.phone_settings_voice), s.voiceAlertsEnabled, vm::setVoiceAlerts, subtitle = stringResource(R.string.phone_settings_voice_sub), icon = PhoneIcons.Voice, modifier = Modifier.testTag("switch_voice"))
+                PhoneSwitchRow(stringResource(R.string.phone_settings_voice), s.voiceAlertsEnabled, vm::setVoiceAlerts, subtitle = stringResource(R.string.phone_settings_voice_sub), icon = PhoneIcons.Voice, modifier = Modifier.testTag("switch_voice"))
                 GroupDivider()
                 ControlBlock(PhoneIcons.Notifications, stringResource(R.string.phone_settings_alert_freq), null, enabled = s.voiceAlertsEnabled) {
                     SegmentedTabs(
@@ -195,22 +230,31 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
                         onSelect = { if (s.voiceAlertsEnabled) vm.setAlertFrequency(it) },
                     )
                 }
+                GroupDivider()
+                PhoneRow(
+                    stringResource(R.string.phone_v3_quake_alerts),
+                    subtitle = stringResource(if (s.earthquakeAlertsEnabled) R.string.phone_v3_quake_row_on else R.string.phone_v3_quake_row_off),
+                    icon = PhoneIcons.Earthquake,
+                    showChevron = true,
+                    onClick = { onNavigate(SettingsLinks.EARTHQUAKES) },
+                    modifier = Modifier.testTag("row_earthquakes"),
+                )
             }
         }
         item(key = "media") {
             SettingsGroup(stringResource(R.string.phone_settings_media_data)) {
-                SwitchRow(stringResource(R.string.phone_settings_resume), s.resumePlaybackOnConnect, vm::setResumePlayback, subtitle = stringResource(R.string.phone_settings_resume_sub), icon = PhoneIcons.ResumePlayback, modifier = Modifier.testTag("switch_resume"))
+                PhoneSwitchRow(stringResource(R.string.phone_settings_resume), s.resumePlaybackOnConnect, vm::setResumePlayback, subtitle = stringResource(R.string.phone_settings_resume_sub), icon = PhoneIcons.ResumePlayback, modifier = Modifier.testTag("switch_resume"))
                 GroupDivider()
-                SwitchRow(stringResource(R.string.phone_settings_low_data), s.lowDataMode, vm::setLowData, subtitle = stringResource(R.string.phone_settings_low_data_sub), icon = InnovaIcons.LowData, modifier = Modifier.testTag("switch_low_data"))
+                PhoneSwitchRow(stringResource(R.string.phone_settings_low_data), s.lowDataMode, vm::setLowData, subtitle = stringResource(R.string.phone_settings_low_data_sub), icon = InnovaIcons.LowData, modifier = Modifier.testTag("switch_low_data"))
             }
         }
         item(key = "aa") {
             SettingsGroup(stringResource(R.string.phone_settings_android_auto), footer = stringResource(R.string.phone_settings_advanced_footer)) {
-                ListRow(
+                PhoneRow(
                     title = stringResource(R.string.phone_settings_advanced),
                     subtitle = stringResource(if (s.advancedCarScreenEnabled) R.string.phone_settings_advanced_on else R.string.phone_settings_advanced_off),
-                    leading = { RowIcon(PhoneIcons.AdvancedScreen) },
-                    trailingContent = { StatusPill(stringResource(R.string.phone_experimental), AlertTone.WARNING) },
+                    icon = PhoneIcons.AdvancedScreen,
+                    trailing = { StatusPill(stringResource(R.string.phone_experimental), AlertTone.WARNING) },
                     onClick = { advancedTarget = !s.advancedCarScreenEnabled },
                     modifier = Modifier.testTag("row_advanced"),
                 )
@@ -219,10 +263,11 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
         item(key = "advanced_keys") {
             // API keys are an optional extra; the app never asks for them elsewhere.
             SettingsGroup(stringResource(R.string.phone_settings_advanced_group), footer = stringResource(R.string.phone_traffic_advanced_line)) {
-                ListRow(
+                PhoneRow(
                     stringResource(R.string.phone_keys_title),
                     subtitle = stringResource(R.string.phone_settings_keys_optional_sub),
-                    leading = { RowIcon(InnovaIcons.Key, tint = InnovaTheme.colors.textSecondary) },
+                    icon = InnovaIcons.Key,
+                    iconTint = InnovaTheme.colors.textSecondary,
                     showChevron = true,
                     onClick = { onNavigate(SettingsLinks.KEYS) },
                     modifier = Modifier.testTag("row_keys"),
@@ -231,10 +276,10 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
         }
         item(key = "setup") {
             SettingsGroup(stringResource(R.string.phone_settings_setup)) {
-                ListRow(
+                PhoneRow(
                     stringResource(R.string.phone_settings_restart_onboarding),
                     subtitle = stringResource(R.string.phone_settings_restart_onboarding_sub),
-                    leading = { RowIcon(PhoneIcons.Restart) },
+                    icon = PhoneIcons.Restart,
                     showChevron = true,
                     onClick = { confirmRestart = true },
                 )

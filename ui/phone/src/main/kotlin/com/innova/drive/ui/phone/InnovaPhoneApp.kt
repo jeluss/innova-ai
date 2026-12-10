@@ -28,7 +28,10 @@ import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.ThemeMode
 import com.innova.drive.ui.phone.components.BottomItem
 import com.innova.drive.ui.phone.components.PhoneBottomBar
+import com.innova.drive.ui.phone.compat.CarCompatibilityRoute
 import com.innova.drive.ui.phone.diagnostics.DiagnosticsRoute
+import com.innova.drive.ui.phone.earthquake.EarthquakeRoute
+import com.innova.drive.ui.phone.pharmacy.PharmacyRoute
 import com.innova.drive.ui.phone.home.HomeRoute
 import com.innova.drive.ui.phone.keys.ApiKeysRoute
 import com.innova.drive.ui.phone.media.MediaHubRoute
@@ -56,6 +59,9 @@ object PhoneRoutes {
     const val TV = "media/tv"
     const val YOUTUBE = "media/youtube"
     const val LOCAL_VIDEO = "media/local"
+    const val PHARMACY = "home/pharmacy"
+    const val EARTHQUAKES = "home/earthquakes"
+    const val COMPAT = "settings/compat"
 
     val tabs = listOf(HOME, MEDIA, TRIP, SETTINGS)
 
@@ -128,6 +134,9 @@ private fun PhoneMain(onOpenCarPreview: () -> Unit) {
             composable(PhoneRoutes.TRAFFIC) { TrafficSettingsRoute(onBack = { nav.popBackStack() }, onOpenKeys = { nav.go(PhoneRoutes.KEYS) }) }
             composable(PhoneRoutes.TV) { TvRoute(playback, onBack = { nav.popBackStack() }, onOpenSources = { nav.go(PhoneRoutes.SOURCES) }) }
             composable(PhoneRoutes.YOUTUBE) { YouTubeRoute(playback, onBack = { nav.popBackStack() }, onOpenKeys = { nav.go(PhoneRoutes.KEYS) }) }
+            composable(PhoneRoutes.PHARMACY) { PharmacyRoute(onBack = { nav.popBackStack() }) }
+            composable(PhoneRoutes.EARTHQUAKES) { EarthquakeRoute(onBack = { nav.popBackStack() }) }
+            composable(PhoneRoutes.COMPAT) { CarCompatibilityRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.LOCAL_VIDEO) { LocalVideoRoute(playback, onBack = { nav.popBackStack() }, onOpenSources = { nav.go(PhoneRoutes.SOURCES) }) }
         }
         PhoneBottomBar(

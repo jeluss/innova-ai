@@ -4,20 +4,74 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
+import com.innova.drive.ui.phone.platform.KnownPackages
+
+/** What [PhoneIntents.openAndroidAutoSettings] managed to open. */
+enum class AaSettingsOutcome {
+    /** Android Auto's own settings screen (APPLICATION_PREFERENCES entry point). */
+    SETTINGS,
+
+    /** Android's "App info" page of Android Auto; the user taps "Uygulamadaki ek ayarlar" from there. */
+    APP_INFO,
+
+    /** Android Auto is not installed; the Play Store page was opened instead. */
+    STORE,
+
+    /** Nothing could be opened. */
+    FAILED,
+}
 
 /** Platform intents used by the phone UI. All return false instead of crashing when nothing can handle them. */
 object PhoneIntents {
 
     /** App details page: where the user can grant a permission that was denied twice. */
-    fun openAppSettings(context: Context): Boolean = start(
+    fun openAppSettings(context: Context): Boolean = openAppDetails(context, context.packageName)
+
+    /** Android "App info" page of [packageName] (also hosts "Kısıtlanmış ayarlara izin ver" for sideloaded apps). */
+    fun openAppDetails(context: Context, packageName: String): Boolean = start(
         context,
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
     )
 
-    /** Opens an installed app's launcher activity (Android Auto settings live inside the AA app). */
+    /** Notification settings of this app (Android 8+), falling back to the app details page. */
+    fun openNotificationSettings(context: Context): Boolean {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        return start(context, intent) || openAppSettings(context)
+    }
+
+    /** System location settings ("Konum" switch). */
+    fun openLocationSettings(context: Context): Boolean = start(context, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+
+    /**
+     * Opens Android Auto's settings. Android Auto has no launcher icon on Android 10+, so the candidates are, in order:
+     * 1. the standard `APPLICATION_PREFERENCES` entry point (what "Uygulamadaki ek ayarlar" in App info launches),
+     * 2. Android Auto's launch intent, if this version has one,
+     * 3. Android Auto's App info page (the user continues with "Uygulamadaki ek ayarlar"),
+     * 4. the Play Store page when Android Auto is not installed.
+     * None of these is guaranteed on every Android Auto version; not verified on a real device.
+     */
+    fun openAndroidAutoSettings(context: Context, installed: Boolean): AaSettingsOutcome {
+        val pkg = KnownPackages.ANDROID_AUTO
+        if (!installed) return if (openStore(context, pkg)) AaSettingsOutcome.STORE else AaSettingsOutcome.FAILED
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            if (start(context, Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(pkg))) return AaSettingsOutcome.SETTINGS
+        }
+        val launch = runCatching { context.packageManager.getLaunchIntentForPackage(pkg) }.getOrNull()
+        if (launch != null && start(context, launch)) return AaSettingsOutcome.SETTINGS
+        if (openAppDetails(context, pkg)) return AaSettingsOutcome.APP_INFO
+        return AaSettingsOutcome.FAILED
+    }
+
+    /** Opens an installed app's launcher activity, else its Play Store page. */
     fun openApp(context: Context, packageName: String): Boolean {
-        val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return openStore(context, packageName)
+        if (packageName == KnownPackages.ANDROID_AUTO) {
+            val installed = runCatching { context.packageManager.getPackageInfo(packageName, 0) }.isSuccess
+            return openAndroidAutoSettings(context, installed) != AaSettingsOutcome.FAILED
+        }
+        val intent = runCatching { context.packageManager.getLaunchIntentForPackage(packageName) }.getOrNull()
+            ?: return openStore(context, packageName)
         return start(context, intent)
     }
 
@@ -25,6 +79,24 @@ object PhoneIntents {
     fun openStore(context: Context, packageName: String): Boolean =
         start(context, Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName"))) ||
             start(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$packageName")))
+
+    /** Opens the dialer with [phone] pre-filled (ACTION_DIAL: no CALL_PHONE permission, the user presses call). */
+    fun dial(context: Context, phone: String): Boolean {
+        val digits = phone.filter { it.isDigit() || it == '+' }
+        if (digits.isEmpty()) return false
+        return start(context, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", digits, null)))
+    }
+
+    /** Map search for an address (used only when the source gives no coordinates). */
+    fun mapSearch(context: Context, query: String): Boolean =
+        start(context, Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(query))))
+
+    /** Opens an http(s) link in the browser. Other schemes are refused. */
+    fun openUrl(context: Context, url: String): Boolean {
+        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return false
+        if (uri.scheme != "https" && uri.scheme != "http") return false
+        return start(context, Intent(Intent.ACTION_VIEW, uri))
+    }
 
     /** Plain-text share sheet. */
     fun shareText(context: Context, subject: String, text: String, chooserTitle: String): Boolean {
@@ -43,6 +115,8 @@ object PhoneIntents {
     } catch (_: ActivityNotFoundException) {
         false
     } catch (_: SecurityException) {
+        false
+    } catch (_: IllegalArgumentException) {
         false
     }
 }

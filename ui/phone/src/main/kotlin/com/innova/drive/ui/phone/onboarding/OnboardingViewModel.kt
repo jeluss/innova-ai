@@ -17,6 +17,7 @@ import com.innova.drive.ui.phone.common.safeCall
 import com.innova.drive.ui.phone.keys.KeyValidation
 import com.innova.drive.ui.phone.keys.KeyValidator
 import com.innova.drive.ui.phone.platform.InstalledApp
+import com.innova.drive.ui.phone.platform.KnownInstallers
 import com.innova.drive.ui.phone.platform.KnownPackages
 import com.innova.drive.ui.phone.platform.OnboardingStepStore
 import com.innova.drive.ui.phone.platform.PhoneEnvironment
@@ -34,7 +35,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class OnboardingStep { LANGUAGE, ANDROID_AUTO, PERMISSIONS, SPOTIFY, LOCATION, FUEL, WEATHER_TRAFFIC, CAR_TEST, SUMMARY }
+enum class OnboardingStep { LANGUAGE, ANDROID_AUTO, AA_ALL_SCREENS, PERMISSIONS, SPOTIFY, LOCATION, FUEL, WEATHER_TRAFFIC, CAR_TEST, SUMMARY }
 
 /** What the device currently looks like; re-read whenever the user comes back to the app. */
 data class EnvironmentSnapshot(
@@ -45,8 +46,11 @@ data class EnvironmentSnapshot(
     val notificationsGranted: Boolean = false,
     val fineLocation: Boolean = false,
     val coarseLocation: Boolean = false,
+    /** Installer package of INNOVA; null = sideloaded (Android Auto "Unknown sources" needed). */
+    val installer: String? = null,
 ) {
     val anyLocation: Boolean get() = fineLocation || coarseLocation
+    val fromPlayStore: Boolean get() = KnownInstallers.isPlayStore(installer)
 }
 
 sealed interface LocationCheck {
@@ -56,7 +60,7 @@ sealed interface LocationCheck {
     data object Unavailable : LocationCheck
 }
 
-enum class SummaryItem { LANGUAGE, ANDROID_AUTO, GOOGLE_MAPS, NOTIFICATIONS, LOCATION, SPOTIFY, FUEL, WEATHER, TRAFFIC, CAR_CONNECTION }
+enum class SummaryItem { LANGUAGE, ANDROID_AUTO, AA_ALL_SCREENS, GOOGLE_MAPS, NOTIFICATIONS, LOCATION, SPOTIFY, FUEL, WEATHER, TRAFFIC, CAR_CONNECTION }
 enum class Readiness { READY, OPTIONAL, ACTION_NEEDED }
 data class SummaryEntry(val item: SummaryItem, val readiness: Readiness)
 
@@ -82,6 +86,8 @@ data class OnboardingUiState(
 fun buildSummary(env: EnvironmentSnapshot, keys: Set<SecretKey>, carConnected: Boolean): List<SummaryEntry> = listOf(
     SummaryEntry(SummaryItem.LANGUAGE, Readiness.READY),
     SummaryEntry(SummaryItem.ANDROID_AUTO, if (env.androidAuto != null) Readiness.READY else Readiness.ACTION_NEEDED),
+    // "Unknown sources" cannot be read from the phone; Play Store installs do not need it.
+    SummaryEntry(SummaryItem.AA_ALL_SCREENS, if (env.fromPlayStore) Readiness.READY else Readiness.OPTIONAL),
     SummaryEntry(SummaryItem.GOOGLE_MAPS, if (env.googleMaps != null) Readiness.READY else Readiness.ACTION_NEEDED),
     SummaryEntry(SummaryItem.NOTIFICATIONS, if (!env.notificationsApply || env.notificationsGranted) Readiness.READY else Readiness.OPTIONAL),
     SummaryEntry(SummaryItem.LOCATION, if (env.anyLocation) Readiness.READY else Readiness.ACTION_NEEDED),
@@ -128,6 +134,7 @@ class OnboardingViewModel @Inject constructor(
         notificationsGranted = environment.isGranted(PhonePermission.NOTIFICATIONS),
         fineLocation = environment.isGranted(PhonePermission.FINE_LOCATION),
         coarseLocation = environment.isGranted(PhonePermission.COARSE_LOCATION),
+        installer = environment.installerPackage(),
     )
 
     // ---- navigation ----

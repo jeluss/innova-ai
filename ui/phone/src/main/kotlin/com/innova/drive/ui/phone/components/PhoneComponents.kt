@@ -108,7 +108,14 @@ fun PhoneTopBar(
             Spacer(Modifier.width(InnovaTheme.spacing.xs))
         }
         Column(Modifier.weight(1f).semantics { heading() }) {
-            Text(title, style = InnovaTheme.typography.title, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Top-level tabs get a large title; nested screens (with back) a compact one.
+            Text(
+                title,
+                style = if (onBack == null) InnovaTheme.typography.headline.copy(fontWeight = FontWeight.SemiBold) else InnovaTheme.typography.title,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (subtitle != null) {
                 Text(subtitle, style = InnovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -132,16 +139,18 @@ fun PhoneScreen(
     header: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
-    Column(modifier.fillMaxSize().background(InnovaTheme.colors.background)) {
-        if (header != null) header() else PhoneTopBar(title, onBack = onBack, subtitle = subtitle, actions = actions)
-        Box(Modifier.fillMaxWidth().weight(1f).imePadding(), contentAlignment = Alignment.TopCenter) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.widthIn(max = PhoneContentMaxWidth).fillMaxSize().testTag("phone_list"),
-                contentPadding = PaddingValues(start = InnovaTheme.spacing.l, end = InnovaTheme.spacing.l, top = InnovaTheme.spacing.xs, bottom = InnovaTheme.spacing.xl),
-                verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
-                content = content,
-            )
+    EntranceScope {
+        Column(modifier.fillMaxSize().background(InnovaTheme.colors.background)) {
+            if (header != null) header() else PhoneTopBar(title, onBack = onBack, subtitle = subtitle, actions = actions)
+            Box(Modifier.fillMaxWidth().weight(1f).imePadding(), contentAlignment = Alignment.TopCenter) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.widthIn(max = PhoneContentMaxWidth).fillMaxSize().testTag("phone_list"),
+                    contentPadding = PaddingValues(start = InnovaTheme.spacing.l, end = InnovaTheme.spacing.l, top = InnovaTheme.spacing.xs, bottom = InnovaTheme.spacing.xxl),
+                    verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -216,7 +225,16 @@ fun SettingsGroup(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxWidth()) {
-        if (title != null) SectionHeader(title, Modifier.padding(start = InnovaTheme.spacing.xs, top = InnovaTheme.spacing.s))
+        if (title != null) {
+            Text(
+                title,
+                style = InnovaTheme.typography.label.copy(fontWeight = FontWeight.SemiBold),
+                color = InnovaTheme.colors.textSecondary,
+                modifier = Modifier
+                    .padding(start = InnovaTheme.spacing.xs, top = InnovaTheme.spacing.m, bottom = InnovaTheme.spacing.s)
+                    .semantics { heading() },
+            )
+        }
         Panel(Modifier.fillMaxWidth(), contentPadding = PaddingValues(InnovaTheme.spacing.xs), content = content)
         if (footer != null) {
             Text(

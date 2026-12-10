@@ -21,6 +21,22 @@ object MediaIntents {
         return start(context, web)
     }
 
+    /** Where [openYouTubeHome] ended up. */
+    enum class YouTubeOpen { APP, WEB, FAILED }
+
+    /**
+     * Opens the official YouTube app on its home page (its launcher intent); without the app, m.youtube.com in the
+     * external browser. INNOVA never embeds YouTube's site in a phone WebView.
+     */
+    fun openYouTubeHome(context: Context): YouTubeOpen {
+        val launch = runCatching { context.packageManager.getLaunchIntentForPackage(YOUTUBE_PACKAGE) }.getOrNull()
+        if (launch != null && start(context, launch)) return YouTubeOpen.APP
+        if (start(context, Intent(Intent.ACTION_VIEW, Uri.parse(YOUTUBE_MOBILE_WEB)).addCategory(Intent.CATEGORY_BROWSABLE))) return YouTubeOpen.WEB
+        return YouTubeOpen.FAILED
+    }
+
+    const val YOUTUBE_MOBILE_WEB = "https://m.youtube.com"
+
     /** System screen where the user enables the media-session listener ("Bildirim erişimi"). */
     fun notificationAccessSettings(context: Context, listenerComponent: String?): Boolean {
         if (listenerComponent != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

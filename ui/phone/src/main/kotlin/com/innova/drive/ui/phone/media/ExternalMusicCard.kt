@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.components.AlertTone
 import com.innova.drive.core.design.components.Artwork
+import com.innova.drive.core.design.components.GhostButton
 import com.innova.drive.core.design.components.InlineLoading
 import com.innova.drive.core.design.components.Panel
 import com.innova.drive.core.design.components.PrimaryButton
@@ -50,6 +51,8 @@ fun ExternalMusicCard(
     onNext: () -> Unit,
     loadArtwork: suspend () -> ByteArray?,
     modifier: Modifier = Modifier,
+    /** App info page, where Android 13+ hides "Kısıtlanmış ayarlara izin ver" for sideloaded apps. */
+    onOpenAppInfo: (() -> Unit)? = null,
 ) {
     val colors = InnovaTheme.colors
     val granted = access == MediaSessionAccess.GRANTED
@@ -84,6 +87,14 @@ fun ExternalMusicCard(
                     color = colors.textTertiary,
                     modifier = Modifier.padding(top = InnovaTheme.spacing.s),
                 )
+                if (onOpenAppInfo != null) {
+                    GhostButton(
+                        stringResource(R.string.phone_v3_open_app_info),
+                        onOpenAppInfo,
+                        icon = InnovaIcons.Settings,
+                        modifier = Modifier.fillMaxWidth().testTag("ext_open_app_info"),
+                    )
+                }
             }
             playback == null -> {
                 Text(stringResource(R.string.phone_ext_idle), style = InnovaTheme.typography.body, color = colors.textPrimary)

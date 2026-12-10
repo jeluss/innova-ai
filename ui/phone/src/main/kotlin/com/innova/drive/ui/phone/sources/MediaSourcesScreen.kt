@@ -82,11 +82,12 @@ fun MediaSourcesRoute(onBack: () -> Unit, viewModel: MediaSourcesViewModel = hil
         actions = MediaSourcesActions(
             importUrl = viewModel::importUrl,
             // M3U files are often labelled with odd MIME types; the repository validates the content.
-            pickFile = { pickFile.launch(arrayOf("*/*")) },
+            // No document picker (rare OEM builds) must not crash the screen.
+            pickFile = { runCatching { pickFile.launch(arrayOf("*/*")) } },
             refresh = viewModel::refreshPlaylist,
             refreshEpg = viewModel::refreshEpg,
             delete = viewModel::deletePlaylist,
-            pickFolder = { pickFolder.launch(null) },
+            pickFolder = { runCatching { pickFolder.launch(null) } },
             removeFolder = viewModel::removeFolder,
             rescan = viewModel::rescan,
             removeFavorite = viewModel::removeFavorite,

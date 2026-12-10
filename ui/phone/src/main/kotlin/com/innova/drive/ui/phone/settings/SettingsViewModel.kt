@@ -75,6 +75,10 @@ class SettingsViewModel @Inject constructor(
     fun setReduceAnimations(v: Boolean) = update { it.copy(reduceAnimations = v) }
     fun setResumePlayback(v: Boolean) = update { it.copy(resumePlaybackOnConnect = v) }
 
+    /** OSM speed-limit display. Speed cameras are never shown (KTY md. 101). */
+    fun setSpeedLimit(v: Boolean) = update { it.copy(speedLimitEnabled = v) }
+    fun setEarthquakeAlerts(v: Boolean) = update { it.copy(earthquakeAlertsEnabled = v) }
+
     /**
      * Experimental car screen. The `:car` CarComponentSwitcher observes this setting and swaps the POI and
      * surface car-app services; Android Auto picks it up after the phone reconnects.

@@ -4,8 +4,10 @@ import android.Manifest
 import android.app.LocaleManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.os.Build
 import android.os.LocaleList
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.pm.PackageInfoCompat
 import com.innova.drive.core.common.ConnectivityMonitor
@@ -64,6 +66,24 @@ interface PhoneEnvironment {
      * per-app language support; the choice is still stored in settings.
      */
     fun applyLanguage(languageTag: String): Boolean
+
+    /**
+     * Package that installed INNOVA ("com.android.vending" = Play Store); null when sideloaded through a file
+     * manager/browser or when the platform does not say. Decides whether Android Auto's "Unknown sources" applies.
+     */
+    fun installerPackage(): String? = null
+
+    /** Whether the system location service (GPS/network) is switched on; null when it cannot be read. */
+    fun isLocationServiceEnabled(): Boolean? = null
+
+    /** App-level notification switch (false when POST_NOTIFICATIONS is denied on Android 13+ or notifications are off). */
+    fun notificationsEnabled(): Boolean = isGranted(PhonePermission.NOTIFICATIONS)
+}
+
+/** Installer packages of official stores. Anything else means Android Auto treats INNOVA as an "unknown source". */
+object KnownInstallers {
+    const val PLAY_STORE = "com.android.vending"
+    fun isPlayStore(installer: String?): Boolean = installer == PLAY_STORE
 }
 
 /** Remembers the onboarding step so the wizard can resume after the app is closed. */
@@ -110,6 +130,29 @@ class AndroidPhoneEnvironment @Inject constructor(
             context.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(languageTag)
         }.isSuccess
     }
+
+    override fun installerPackage(): String? = runCatching {
+        val pm = context.packageManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            pm.getInstallSourceInfo(context.packageName).installingPackageName
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getInstallerPackageName(context.packageName)
+        }
+    }.getOrNull()
+
+    override fun isLocationServiceEnabled(): Boolean? = runCatching {
+        val lm = context.getSystemService(LocationManager::class.java) ?: return@runCatching null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            lm.isLocationEnabled
+        } else {
+            lm.isProviderEnabled(LocationManager.GPS_PROVIDER) || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+        }
+    }.getOrNull()
+
+    override fun notificationsEnabled(): Boolean =
+        isGranted(PhonePermission.NOTIFICATIONS) &&
+            runCatching { NotificationManagerCompat.from(context).areNotificationsEnabled() }.getOrDefault(true)
 }
 
 @Singleton

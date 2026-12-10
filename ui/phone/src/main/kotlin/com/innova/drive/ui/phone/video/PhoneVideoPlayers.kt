@@ -15,6 +15,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -94,6 +96,8 @@ fun PhoneStreamPlayer(
             player.release()
         }
     }
+    // Leaving the app (home button, screen off) pauses the video instead of playing on unseen in the background.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
     var attempt by remember(url) { mutableIntStateOf(0) }
     var errored by remember(url) { mutableStateOf(false) }
     var failed by remember(url) { mutableStateOf(false) }
@@ -209,6 +213,7 @@ fun PhoneYouTubePlayer(
             view.release()
         }
     }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { ytPlayer?.pause() }
     LaunchedEffect(ytPlayer, videoId) {
         val p = ytPlayer ?: return@LaunchedEffect
         onStart()
