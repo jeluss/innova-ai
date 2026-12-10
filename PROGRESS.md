@@ -83,6 +83,14 @@ Local: 507 unit tests, 0 failures; debug APK build.
   UnknownAuto (Shizuku + system package installer) — unverified on the CN7; fallback Play internal test track.
 - Local: 801 unit tests, 0 failures; `:app:assembleDebug` OK.
 
+## Redesign after user feedback (merged 2026-12-10)
+- ✅ Car UI: flat HMI (no bordered cards), car type ≥16 sp (primary ≥24), single-word shortcuts + "Tümü" page,
+  media hero + glance column on Home, no truncation (`CarTextOverflowTest` at 914×411, 800×480, 700×480, 1280×720,
+  1920×720, 640×360). YouTube kiosk (m.youtube.com, no URL bar, park-only), TV full screen (park-only).
+- ✅ Phone UI: flat content-first layout (local PhoneDesign layer), 4×2 one-word shortcut grid, TV full screen
+  (landscape immersive, gate always wins).
+- ⬜ Not verified on the S21 or the CN7.
+
 ## Open follow-ups
 - Orchestrator: ARCHITECTURE.md §3 ("missing key → 'Anahtar gerekli'") and DESIGN.md weather screen ("TomTom
   anahtarı gerekli" state) are outdated for traffic — traffic now renders the keyless view.
