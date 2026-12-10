@@ -1,5 +1,6 @@
 package com.innova.drive.ui.phone.toll
 
+import com.innova.drive.ui.phone.components.PhoneTheme
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,15 +27,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.innova.drive.core.design.components.AlertTone
-import com.innova.drive.core.design.components.GhostButton
+import com.innova.drive.ui.phone.components.GhostButton
 import com.innova.drive.core.design.components.Hairline
-import com.innova.drive.core.design.components.InlineLoading
+import com.innova.drive.ui.phone.components.InlineLoading
 import com.innova.drive.core.design.components.InnovaIconButton
 import com.innova.drive.core.design.components.LoadingSkeleton
-import com.innova.drive.core.design.components.Panel
-import com.innova.drive.core.design.components.PrimaryButton
-import com.innova.drive.core.design.components.RowIcon
-import com.innova.drive.core.design.components.SecondaryButton
+import com.innova.drive.ui.phone.components.Panel
+import com.innova.drive.ui.phone.components.PrimaryButton
+import com.innova.drive.ui.phone.components.RowIcon
+import com.innova.drive.ui.phone.components.SecondaryButton
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.TollEstimate
@@ -113,7 +114,7 @@ private fun BuilderContent(state: TollRouteUiState, vm: TollRouteViewModel, onBa
         item(key = "items") {
             if (state.items.isEmpty()) {
                 Panel(Modifier.fillMaxWidth().testTag("toll_items_empty")) {
-                    Text(stringResource(R.string.phone_toll_items_empty), style = InnovaTheme.typography.bodySmall, color = InnovaTheme.colors.textSecondary)
+                    Text(stringResource(R.string.phone_toll_items_empty), style = PhoneTheme.typography.bodySmall, color = InnovaTheme.colors.textSecondary)
                 }
             } else {
                 SettingsGroup(null) {
@@ -186,14 +187,14 @@ private fun BuilderItemRow(item: TollBuilderItem, includedInFare: Boolean, onRem
             (if (t != null) stringResource(R.string.phone_toll_segment, i.entry, i.exit) else null)
     }
     Row(
-        Modifier.fillMaxWidth().padding(start = InnovaTheme.spacing.m, top = InnovaTheme.spacing.s, bottom = InnovaTheme.spacing.s).testTag("toll_item_${item.key}"),
+        Modifier.fillMaxWidth().padding(vertical = InnovaTheme.spacing.m).testTag("toll_item_${item.key}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RowIcon(if (item.item is TollRouteItem.Motorway) PhoneIcons.Motorway else PhoneIcons.Toll)
-        Spacer(Modifier.width(InnovaTheme.spacing.m))
+        Spacer(Modifier.width(InnovaTheme.spacing.l))
         Column(Modifier.weight(1f)) {
-            Text(title, style = InnovaTheme.typography.body.copy(fontWeight = FontWeight.Medium), color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) Text(subtitle, style = InnovaTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(title, style = PhoneTheme.typography.body, color = colors.textPrimary)
+            if (subtitle != null) Text(subtitle, style = PhoneTheme.typography.bodySmall, color = colors.textSecondary)
             when {
                 t == null -> StatusPill(stringResource(R.string.phone_toll_not_in_tariff), AlertTone.WARNING, Modifier.padding(top = InnovaTheme.spacing.xs).testTag("toll_unresolved_${item.key}"))
                 includedInFare -> StatusPill(stringResource(R.string.phone_toll_included_in_fare), AlertTone.SUCCESS, Modifier.padding(top = InnovaTheme.spacing.xs).testTag("toll_absorbed_${item.key}"))
@@ -217,11 +218,11 @@ private fun TotalCard(estimate: UiState<TollEstimate>, onRetry: () -> Unit) {
         is UiState.Failed -> PhoneErrorCard(estimate.error, Modifier.testTag("toll_total_error"), onRetry = onRetry)
         is UiState.Ready -> {
             val e = estimate.data
-            Panel(Modifier.fillMaxWidth().testTag("toll_total_card"), contentPadding = PaddingValues(InnovaTheme.spacing.l)) {
+            Panel(Modifier.fillMaxWidth().testTag("toll_total_card"), contentPadding = PaddingValues(vertical = InnovaTheme.spacing.s)) {
                 e.lines.forEachIndexed { i, line ->
                     Row(Modifier.fillMaxWidth().padding(vertical = InnovaTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(tariffTitle(line.tariff), style = InnovaTheme.typography.bodySmall, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(tariffTitle(line.tariff), style = PhoneTheme.typography.body, color = colors.textPrimary)
                             if (line.addedForRoute) {
                                 StatusPill(stringResource(R.string.phone_toll_auto_added), AlertTone.INFO, Modifier.padding(top = InnovaTheme.spacing.xxs).testTag("toll_line_auto_${line.tariff.id}"))
                             } else if (line.tariff.includedCrossingIds.isNotEmpty()) {
@@ -229,14 +230,14 @@ private fun TotalCard(estimate: UiState<TollEstimate>, onRetry: () -> Unit) {
                             }
                         }
                         Spacer(Modifier.width(InnovaTheme.spacing.s))
-                        Text(moneyText(line.priceTry), style = InnovaTheme.typography.numeric, color = colors.textSecondary, maxLines = 1, modifier = Modifier.testTag("toll_line_$i"))
+                        Text(moneyText(line.priceTry), style = PhoneTheme.typography.numeric, color = colors.textSecondary, maxLines = 1, modifier = Modifier.testTag("toll_line_$i"))
                     }
                 }
                 Hairline(Modifier.padding(vertical = InnovaTheme.spacing.s))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         stringResource(R.string.phone_toll_total),
-                        style = InnovaTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        style = PhoneTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = colors.textPrimary,
                         modifier = Modifier.weight(1f),
                     )
@@ -337,7 +338,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchField(size: Int
 private fun <T> StationGroup(shown: List<T>, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     if (shown.isEmpty()) {
         Panel(Modifier.fillMaxWidth().testTag("toll_no_match")) {
-            Text(stringResource(R.string.phone_toll_no_match), style = InnovaTheme.typography.bodySmall, color = InnovaTheme.colors.textSecondary)
+            Text(stringResource(R.string.phone_toll_no_match), style = PhoneTheme.typography.bodySmall, color = InnovaTheme.colors.textSecondary)
         }
     } else {
         SettingsGroup(null, content = content)

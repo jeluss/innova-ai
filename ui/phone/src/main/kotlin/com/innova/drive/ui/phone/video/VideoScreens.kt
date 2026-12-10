@@ -1,14 +1,15 @@
 package com.innova.drive.ui.phone.video
 
+import com.innova.drive.ui.phone.components.PhoneTheme
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.innova.drive.core.design.components.AlertTone
-import com.innova.drive.core.design.components.GhostButton
-import com.innova.drive.core.design.components.InlineLoading
-import com.innova.drive.core.design.components.MessageView
+import com.innova.drive.ui.phone.components.GhostButton
+import com.innova.drive.ui.phone.components.InlineLoading
+import com.innova.drive.ui.phone.components.MessageView
 import com.innova.drive.core.design.components.appErrorMessage
 import com.innova.drive.core.model.AppError
 import com.innova.drive.core.model.YouTubeLinks
@@ -39,6 +40,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -48,19 +51,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.innova.drive.core.design.components.EmptyView
-import com.innova.drive.core.design.components.ErrorView
-import com.innova.drive.core.design.components.InnovaChip
+import com.innova.drive.ui.phone.components.EmptyView
+import com.innova.drive.ui.phone.components.ErrorView
+import com.innova.drive.ui.phone.components.InnovaChip
 import com.innova.drive.core.design.components.InnovaIconButton
-import com.innova.drive.core.design.components.ListRow
+import com.innova.drive.ui.phone.components.ListRow
 import com.innova.drive.core.design.components.LiveBadge
 import com.innova.drive.core.design.components.LoadingSkeleton
 import com.innova.drive.core.design.components.Monogram
-import com.innova.drive.core.design.components.PrimaryButton
-import com.innova.drive.core.design.components.RowIcon
+import com.innova.drive.ui.phone.components.PrimaryButton
+import com.innova.drive.ui.phone.components.RowIcon
 import com.innova.drive.core.design.components.RowThumb
-import com.innova.drive.core.design.components.SecondaryButton
-import com.innova.drive.core.design.components.StaleDataCaption
+import com.innova.drive.ui.phone.components.SecondaryButton
+import com.innova.drive.ui.phone.components.StaleDataCaption
 import com.innova.drive.core.design.components.formatDuration
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
@@ -81,21 +84,32 @@ private fun VideoFrame(
     title: String,
     onBack: () -> Unit,
     player: (@Composable () -> Unit)?,
+    fullscreen: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(InnovaTheme.colors.background)) {
-        PhoneTopBar(title, onBack = onBack)
-        Box(Modifier.fillMaxWidth().weight(1f).imePadding(), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = PhoneContentMaxWidth).fillMaxSize()) {
+    // The player keeps the same position in the composition in both modes, so toggling fullscreen does not
+    // recreate (and rebuffer) it; only modifiers change and the surrounding chrome leaves composition.
+    Column(Modifier.fillMaxSize().background(if (fullscreen) VideoCanvas else InnovaTheme.colors.background)) {
+        if (!fullscreen) PhoneTopBar(title, onBack = onBack)
+        Box(Modifier.fillMaxWidth().weight(1f).then(if (fullscreen) Modifier else Modifier.imePadding()), contentAlignment = Alignment.TopCenter) {
+            Column((if (fullscreen) Modifier else Modifier.widthIn(max = PhoneContentMaxWidth)).fillMaxSize()) {
                 if (player != null) {
-                    Column(Modifier.padding(horizontal = InnovaTheme.spacing.l).padding(bottom = InnovaTheme.spacing.m)) { player() }
+                    Column(
+                        if (fullscreen) {
+                            Modifier.fillMaxSize().testTag("tv_fullscreen_frame")
+                        } else {
+                            Modifier.padding(horizontal = PhoneTheme.gutter).padding(bottom = InnovaTheme.spacing.m)
+                        },
+                    ) { player() }
                 }
-                LazyColumn(
-                    Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = InnovaTheme.spacing.l, end = InnovaTheme.spacing.l, bottom = InnovaTheme.spacing.xl),
-                    verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xs),
-                    content = content,
-                )
+                if (!fullscreen) {
+                    LazyColumn(
+                        Modifier.fillMaxSize().testTag("video_list"),
+                        contentPadding = PaddingValues(start = PhoneTheme.gutter, end = PhoneTheme.gutter, bottom = InnovaTheme.spacing.xxl),
+                        verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xs),
+                        content = content,
+                    )
+                }
             }
         }
     }
@@ -103,22 +117,79 @@ private fun VideoFrame(
 
 // ---------------- TV ----------------
 
+/** What the TV screen can ask for; the route binds these to [TvViewModel]. */
+class TvActions(
+    val select: (TvChannel?) -> Unit,
+    val setQuery: (String) -> Unit,
+    val setFavoritesOnly: (Boolean) -> Unit,
+    val toggleFavorite: (TvChannel) -> Unit,
+    val ensureDefaultSource: () -> Unit,
+)
+
+/** Draws the video for a channel; the route passes the ExoPlayer, tests a stand-in. */
+typealias TvPlayerSlot = @Composable (channel: TvChannel, fullscreen: Boolean, onToggleFullscreen: () -> Unit, modifier: Modifier) -> Unit
+
 @Composable
 fun TvRoute(playback: CarPlayback, onBack: () -> Unit, onOpenSources: () -> Unit, viewModel: TvViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    BackHandler(enabled = state.selected != null) { viewModel.select(null) }
+    var fullscreen by rememberSaveable { mutableStateOf(false) }
+    TvScreen(
+        state = state,
+        fullscreen = fullscreen,
+        onFullscreenChange = { fullscreen = it },
+        onBack = onBack,
+        onOpenSources = onOpenSources,
+        actions = TvActions(viewModel::select, viewModel::setQuery, viewModel::setFavoritesOnly, viewModel::toggleFavorite, viewModel::ensureDefaultSource),
+        player = { ch, fs, toggle, modifier ->
+            PhoneStreamPlayer(
+                url = ch.streamUrl,
+                headers = ch.httpHeaders,
+                live = true,
+                onStart = playback::pause,
+                fullscreen = fs,
+                onToggleFullscreen = toggle,
+                modifier = modifier,
+            )
+        },
+    )
+}
+
+/**
+ * Live TV: channel list with the player on top. The player has a fullscreen button: landscape, immersive (system
+ * bars and bottom navigation hidden), tap for exit + play/pause, back leaves fullscreen first. Fullscreen ends by
+ * itself when the video gate closes (connected car starts moving) or the channel is closed; the gate is never
+ * bypassed — while it is closed only [VideoLockedPanel] is composed.
+ */
+@Composable
+fun TvScreen(
+    state: TvUiState,
+    fullscreen: Boolean,
+    onFullscreenChange: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    onOpenSources: () -> Unit,
+    actions: TvActions,
+    player: TvPlayerSlot,
+) {
     val selected = state.selected
+    val isFullscreen = fullscreen && selected != null && state.gate.allowed
+    LaunchedEffect(fullscreen, selected, state.gate.allowed) {
+        if (fullscreen && (selected == null || !state.gate.allowed)) onFullscreenChange(false)
+    }
+    ImmersiveFullscreen(isFullscreen)
+    BackHandler(enabled = selected != null && !isFullscreen) { actions.select(null) }
+    BackHandler(enabled = isFullscreen) { onFullscreenChange(false) }
     VideoFrame(
         title = selected?.name ?: stringResource(R.string.phone_video_tv),
-        onBack = { if (selected != null) viewModel.select(null) else onBack() },
+        onBack = { if (selected != null) actions.select(null) else onBack() },
+        fullscreen = isFullscreen,
         player = selected?.let { ch ->
             {
                 if (state.gate.allowed) {
-                    PhoneStreamPlayer(url = ch.streamUrl, headers = ch.httpHeaders, live = true, onStart = playback::pause, modifier = Modifier.videoBox())
+                    player(ch, isFullscreen, { onFullscreenChange(!isFullscreen) }, if (isFullscreen) Modifier.fillMaxSize() else Modifier.videoBox())
                 } else {
                     VideoLockedPanel(Modifier.videoBox())
                 }
-                ChannelInfo(ch, state.nowNext, onToggleFavorite = { viewModel.toggleFavorite(ch) })
+                if (!isFullscreen) ChannelInfo(ch, state.nowNext, onToggleFavorite = { actions.toggleFavorite(ch) })
             }
         },
     ) {
@@ -127,7 +198,7 @@ fun TvRoute(playback: CarPlayback, onBack: () -> Unit, onOpenSources: () -> Unit
             item(key = "community") {
                 Text(
                     stringResource(R.string.phone_tv_free_failed_cached),
-                    style = InnovaTheme.typography.caption,
+                    style = PhoneTheme.typography.caption,
                     color = InnovaTheme.colors.warning,
                 )
             }
@@ -135,7 +206,7 @@ fun TvRoute(playback: CarPlayback, onBack: () -> Unit, onOpenSources: () -> Unit
         item(key = "search") {
             InnovaTextField(
                 state.query,
-                viewModel::setQuery,
+                actions.setQuery,
                 label = stringResource(R.string.phone_tv_search),
                 placeholder = stringResource(R.string.phone_tv_search_hint),
                 leadingIcon = InnovaIcons.Search,
@@ -144,8 +215,8 @@ fun TvRoute(playback: CarPlayback, onBack: () -> Unit, onOpenSources: () -> Unit
         }
         item(key = "filter") {
             Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
-                InnovaChip(stringResource(R.string.phone_tv_all), selected = !state.favoritesOnly, onClick = { viewModel.setFavoritesOnly(false) })
-                InnovaChip(stringResource(R.string.phone_tv_favorites), selected = state.favoritesOnly, onClick = { viewModel.setFavoritesOnly(true) }, icon = InnovaIcons.Star)
+                InnovaChip(stringResource(R.string.phone_tv_all), selected = !state.favoritesOnly, onClick = { actions.setFavoritesOnly(false) })
+                InnovaChip(stringResource(R.string.phone_tv_favorites), selected = state.favoritesOnly, onClick = { actions.setFavoritesOnly(true) }, icon = InnovaIcons.Star)
             }
         }
         val channels = state.channels
@@ -163,7 +234,7 @@ fun TvRoute(playback: CarPlayback, onBack: () -> Unit, onOpenSources: () -> Unit
                     body = appErrorMessage(defaultFailed.error),
                     tone = AlertTone.WARNING,
                     modifier = Modifier.height(260.dp),
-                    action = { SecondaryButton(stringResource(com.innova.drive.core.design.R.string.innova_retry), viewModel::ensureDefaultSource, icon = InnovaIcons.Refresh) },
+                    action = { SecondaryButton(stringResource(com.innova.drive.core.design.R.string.innova_retry), actions.ensureDefaultSource, icon = InnovaIcons.Refresh) },
                 )
             }
             !state.hasPlaylists -> item(key = "no_pl") {
@@ -192,7 +263,7 @@ fun TvRoute(playback: CarPlayback, onBack: () -> Unit, onOpenSources: () -> Unit
                         null
                     },
                     playing = ch.id == selected?.id,
-                    onClick = { viewModel.select(ch) },
+                    onClick = { actions.select(ch) },
                 )
             }
         }
@@ -208,23 +279,23 @@ private fun ChannelInfo(ch: TvChannel, nowNext: Pair<EpgProgram?, EpgProgram?>?,
             val now = nowNext?.first
             val next = nowNext?.second
             if (now == null && next == null) {
-                Text(stringResource(R.string.phone_tv_no_epg), style = InnovaTheme.typography.caption, color = colors.textTertiary)
+                Text(stringResource(R.string.phone_tv_no_epg), style = PhoneTheme.typography.caption, color = colors.textTertiary)
             }
             now?.let {
                 Text(
                     stringResource(R.string.phone_tv_now, formatTime(it.start, zone), it.title),
-                    style = InnovaTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    style = PhoneTheme.typography.body,
                     color = colors.textPrimary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             next?.let {
                 Text(
                     stringResource(R.string.phone_tv_next, formatTime(it.start, zone), it.title),
-                    style = InnovaTheme.typography.caption,
+                    style = PhoneTheme.typography.caption,
                     color = colors.textSecondary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -294,10 +365,10 @@ fun YouTubeRoute(playback: CarPlayback, onBack: () -> Unit, onOpenKeys: () -> Un
                 } else {
                     VideoLockedPanel(Modifier.videoBox())
                 }
-                Text(v.title, style = InnovaTheme.typography.titleSmall, color = InnovaTheme.colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = InnovaTheme.spacing.s))
-                Text(v.channelTitle, style = InnovaTheme.typography.caption, color = InnovaTheme.colors.textSecondary)
+                Text(v.title, style = PhoneTheme.typography.titleSmall, color = InnovaTheme.colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = InnovaTheme.spacing.s))
+                Text(v.channelTitle, style = PhoneTheme.typography.caption, color = InnovaTheme.colors.textSecondary)
                 if (playerError) {
-                    Text(stringResource(R.string.phone_yt_player_error), style = InnovaTheme.typography.caption, color = InnovaTheme.colors.warning)
+                    Text(stringResource(R.string.phone_yt_player_error), style = PhoneTheme.typography.caption, color = InnovaTheme.colors.warning)
                 }
             }
         },
@@ -328,7 +399,7 @@ fun YouTubeRoute(playback: CarPlayback, onBack: () -> Unit, onOpenKeys: () -> Un
                     )
                 }
                 if (linkError != null) {
-                    Text(linkErrorText(linkError), style = InnovaTheme.typography.caption, color = InnovaTheme.colors.warning, modifier = Modifier.padding(top = InnovaTheme.spacing.xs))
+                    Text(linkErrorText(linkError), style = PhoneTheme.typography.caption, color = InnovaTheme.colors.warning, modifier = Modifier.padding(top = InnovaTheme.spacing.xs))
                 }
             }
         }
@@ -361,7 +432,7 @@ fun YouTubeRoute(playback: CarPlayback, onBack: () -> Unit, onOpenKeys: () -> Un
                 if (!state.hasKey && searchFailed) {
                     Text(
                         stringResource(R.string.phone_yt_search_external_failed),
-                        style = InnovaTheme.typography.caption,
+                        style = PhoneTheme.typography.caption,
                         color = InnovaTheme.colors.warning,
                         modifier = Modifier.padding(top = InnovaTheme.spacing.xs),
                     )
@@ -388,9 +459,9 @@ fun YouTubeRoute(playback: CarPlayback, onBack: () -> Unit, onOpenKeys: () -> Un
                 if (state.subscriptions.isEmpty()) {
                     Text(
                         stringResource(R.string.phone_yt_channels_empty),
-                        style = InnovaTheme.typography.bodySmall,
+                        style = PhoneTheme.typography.bodySmall,
                         color = InnovaTheme.colors.textSecondary,
-                        modifier = Modifier.padding(InnovaTheme.spacing.m),
+                        modifier = Modifier.padding(vertical = InnovaTheme.spacing.s),
                     )
                 }
                 state.subscriptions.forEachIndexed { i, c ->
@@ -405,7 +476,7 @@ fun YouTubeRoute(playback: CarPlayback, onBack: () -> Unit, onOpenKeys: () -> Un
                 }
                 GroupDivider()
                 val channelError = (state.channelAction as? ActionState.Failed)?.error
-                Column(Modifier.padding(InnovaTheme.spacing.m)) {
+                Column(Modifier.padding(vertical = InnovaTheme.spacing.m)) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         InnovaTextField(
                             state.channelInput,
@@ -429,7 +500,7 @@ fun YouTubeRoute(playback: CarPlayback, onBack: () -> Unit, onOpenKeys: () -> Un
                     if (channelError != null || added != null) {
                         Text(
                             if (channelError != null) channelErrorText(channelError) else stringResource(R.string.phone_yt_channel_added, added!!),
-                            style = InnovaTheme.typography.caption,
+                            style = PhoneTheme.typography.caption,
                             color = if (channelError != null) InnovaTheme.colors.warning else InnovaTheme.colors.success,
                             modifier = Modifier.padding(top = InnovaTheme.spacing.xs),
                         )
@@ -463,7 +534,7 @@ fun YouTubeRoute(playback: CarPlayback, onBack: () -> Unit, onOpenKeys: () -> Un
             }
             is UiState.Ready -> {
                 item(key = "feed_h") {
-                    Text(stringResource(R.string.phone_yt_feed_title), style = InnovaTheme.typography.label, color = InnovaTheme.colors.textSecondary, modifier = Modifier.padding(top = InnovaTheme.spacing.s))
+                    com.innova.drive.ui.phone.components.SectionTitle(stringResource(R.string.phone_yt_feed_title))
                 }
                 val prov = f.provenance
                 if (f.staleError != null && prov != null) item(key = "feed_stale") { StaleDataCaption(prov.fetchedAt) }
@@ -475,7 +546,7 @@ fun YouTubeRoute(playback: CarPlayback, onBack: () -> Unit, onOpenKeys: () -> Un
         // ---- recents ----
         if (state.recents.isNotEmpty()) {
             item(key = "recent_h") {
-                Text(stringResource(R.string.phone_yt_recents_keyless), style = InnovaTheme.typography.label, color = InnovaTheme.colors.textSecondary, modifier = Modifier.padding(top = InnovaTheme.spacing.s))
+                com.innova.drive.ui.phone.components.SectionTitle(stringResource(R.string.phone_yt_recents_keyless))
             }
             items(state.recents, key = { "r_" + it.videoId }) { v -> VideoRow(v, state.lowData) { viewModel.select(v) } }
         }
@@ -530,7 +601,7 @@ fun LocalVideoRoute(playback: CarPlayback, onBack: () -> Unit, onOpenSources: ()
                 } else {
                     VideoLockedPanel(Modifier.videoBox())
                 }
-                Text(item.title, style = InnovaTheme.typography.titleSmall, color = InnovaTheme.colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = InnovaTheme.spacing.s))
+                Text(item.title, style = PhoneTheme.typography.titleSmall, color = InnovaTheme.colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = InnovaTheme.spacing.s))
             }
         },
     ) {

@@ -12,10 +12,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.innova.drive.core.design.components.AlertTone
-import com.innova.drive.core.design.components.GhostButton
-import com.innova.drive.core.design.components.ListRow
-import com.innova.drive.core.design.components.RowIcon
-import com.innova.drive.core.design.components.SectionHeader
+import com.innova.drive.ui.phone.components.GhostButton
+import com.innova.drive.ui.phone.components.ListRow
+import com.innova.drive.ui.phone.components.RowIcon
+import com.innova.drive.ui.phone.components.SectionHeader
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.SpotifyConnectionState
@@ -149,7 +149,7 @@ fun MediaHubScreen(
                         stringResource(R.string.phone_v3_youtube_open_failed),
                         AlertTone.WARNING,
                         { youTubeFailed = false },
-                        Modifier.padding(horizontal = InnovaTheme.spacing.s).testTag("youtube_open_failed"),
+                        Modifier.testTag("youtube_open_failed"),
                     )
                 }
                 GroupDivider()

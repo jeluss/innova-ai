@@ -1,5 +1,9 @@
 package com.innova.drive.ui.phone.toll
 
+import com.innova.drive.ui.phone.components.RowIcon
+import com.innova.drive.core.design.components.color
+import com.innova.drive.ui.phone.components.SoftIcon
+import com.innova.drive.ui.phone.components.PhoneTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -28,12 +32,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.innova.drive.core.design.components.AlertTone
-import com.innova.drive.core.design.components.InlineLoading
+import com.innova.drive.ui.phone.components.InlineLoading
 import com.innova.drive.core.design.components.InnovaIconButton
 import com.innova.drive.core.design.components.LoadingSkeleton
-import com.innova.drive.core.design.components.Panel
-import com.innova.drive.core.design.components.PrimaryButton
-import com.innova.drive.core.design.components.TintedIconCircle
+import com.innova.drive.ui.phone.components.Panel
+import com.innova.drive.ui.phone.components.PrimaryButton
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.DataProvenance
@@ -203,9 +206,9 @@ internal fun PriceText(text: String, modifier: Modifier = Modifier, large: Boole
     Text(
         text,
         style = if (large) {
-            InnovaTheme.typography.headline.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold)
+            PhoneTheme.typography.headline.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold)
         } else {
-            InnovaTheme.typography.numeric.copy(fontWeight = FontWeight.SemiBold)
+            PhoneTheme.typography.numeric.copy(fontWeight = FontWeight.SemiBold)
         },
         color = InnovaTheme.colors.textPrimary,
         maxLines = 1,
@@ -218,9 +221,9 @@ internal fun PriceText(text: String, modifier: Modifier = Modifier, large: Boole
 internal fun TariffDateLine(date: java.time.LocalDate, modifier: Modifier = Modifier) {
     Text(
         stringResource(R.string.phone_toll_tariff_date, formatNumericDate(date)),
-        style = InnovaTheme.typography.caption,
+        style = PhoneTheme.typography.caption,
         color = InnovaTheme.colors.textTertiary,
-        modifier = modifier.padding(start = InnovaTheme.spacing.xs).testTag("toll_tariff_date"),
+        modifier = modifier.testTag("toll_tariff_date"),
     )
 }
 
@@ -231,7 +234,7 @@ internal fun TollStaleCaption(prov: DataProvenance, modifier: Modifier = Modifie
     Row(modifier.padding(start = InnovaTheme.spacing.xs).testTag("toll_stale"), verticalAlignment = Alignment.CenterVertically) {
         Icon(InnovaIcons.Offline, null, tint = InnovaTheme.colors.warning, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(InnovaTheme.spacing.xs))
-        Text(stringResource(R.string.phone_toll_stale, formatNumericDate(date)), style = InnovaTheme.typography.caption, color = InnovaTheme.colors.warning)
+        Text(stringResource(R.string.phone_toll_stale, formatNumericDate(date)), style = PhoneTheme.typography.caption, color = InnovaTheme.colors.warning)
     }
 }
 
@@ -269,18 +272,16 @@ private fun SavedRouteCard(summary: TollRouteSummary, modifier: Modifier, onEdit
         modifier.fillMaxWidth().testTag("toll_route_$id"),
         onClick = onEdit,
         onClickLabel = stringResource(R.string.phone_toll_edit),
-        contentPadding = PaddingValues(start = InnovaTheme.spacing.l, top = InnovaTheme.spacing.m, bottom = InnovaTheme.spacing.m, end = InnovaTheme.spacing.xs),
+        contentPadding = PaddingValues(vertical = InnovaTheme.spacing.m),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TintedIconCircle(PhoneIcons.SavedRoute, AlertTone.INFO, size = 40.dp)
-            Spacer(Modifier.width(InnovaTheme.spacing.m))
+        Row(verticalAlignment = Alignment.Top) {
+            RowIcon(PhoneIcons.SavedRoute, tint = colors.primary)
+            Spacer(Modifier.width(InnovaTheme.spacing.l))
             Column(Modifier.weight(1f)) {
                 Text(
                     summary.route.name,
-                    style = InnovaTheme.typography.body.copy(fontWeight = FontWeight.SemiBold),
+                    style = PhoneTheme.typography.body.copy(fontWeight = FontWeight.SemiBold),
                     color = colors.textPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 when (val e = summary.estimate) {
                     UiState.Loading -> InlineLoading(Modifier.padding(top = InnovaTheme.spacing.xs))
@@ -288,19 +289,19 @@ private fun SavedRouteCard(summary: TollRouteSummary, modifier: Modifier, onEdit
                     is UiState.Ready -> {
                         Text(
                             e.data.lines.map { tariffTitle(it.tariff) }.joinToString(" + "),
-                            style = InnovaTheme.typography.bodySmall,
+                            style = PhoneTheme.typography.bodySmall,
                             color = colors.textSecondary,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
                         )
                         if (e.data.isOutdated()) {
                             StatusPill(stringResource(R.string.phone_toll_route_outdated), AlertTone.WARNING, Modifier.padding(top = InnovaTheme.spacing.xs).testTag("toll_route_outdated_$id"))
                         }
                     }
                 }
+                (summary.estimate as? UiState.Ready<TollEstimate>)?.let {
+                    PriceText(moneyText(it.data.totalTry), Modifier.padding(top = InnovaTheme.spacing.s).testTag("toll_route_total_$id"))
+                }
             }
             Spacer(Modifier.width(InnovaTheme.spacing.s))
-            (summary.estimate as? UiState.Ready<TollEstimate>)?.let { PriceText(moneyText(it.data.totalTry), Modifier.testTag("toll_route_total_$id")) }
             InnovaIconButton(PhoneIcons.Delete, stringResource(R.string.phone_delete), onDelete, Modifier.testTag("toll_route_delete_$id"), iconSize = InnovaTheme.sizes.iconSmall)
         }
     }

@@ -1,5 +1,8 @@
 package com.innova.drive.ui.phone.trip
 
+import com.innova.drive.core.design.components.color
+import com.innova.drive.ui.phone.components.SoftIcon
+import com.innova.drive.ui.phone.components.PhoneTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,17 +25,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.innova.drive.core.common.NavigationIntents
-import com.innova.drive.core.design.components.AlertCard
+import com.innova.drive.ui.phone.components.AlertCard
 import com.innova.drive.core.design.components.AlertTone
-import com.innova.drive.core.design.components.EmptyView
-import com.innova.drive.core.design.components.ListRow
+import com.innova.drive.ui.phone.components.EmptyView
+import com.innova.drive.ui.phone.components.ListRow
 import com.innova.drive.core.design.components.LoadingSkeleton
-import com.innova.drive.core.design.components.Panel
-import com.innova.drive.core.design.components.PrimaryButton
-import com.innova.drive.core.design.components.RowIcon
-import com.innova.drive.core.design.components.SecondaryButton
-import com.innova.drive.core.design.components.SectionHeader
-import com.innova.drive.core.design.components.TintedIconCircle
+import com.innova.drive.ui.phone.components.Panel
+import com.innova.drive.ui.phone.components.PrimaryButton
+import com.innova.drive.ui.phone.components.RowIcon
+import com.innova.drive.ui.phone.components.SecondaryButton
+import com.innova.drive.ui.phone.components.SectionHeader
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.NavigationTarget
@@ -96,7 +98,7 @@ fun TripScreen(
         }
         val history = state.history
         item(key = "history_header") {
-            SectionHeader(stringResource(R.string.phone_trip_history), Modifier.padding(start = InnovaTheme.spacing.xs, top = InnovaTheme.spacing.s))
+            com.innova.drive.ui.phone.components.SectionTitle(stringResource(R.string.phone_trip_history))
         }
         when {
             history == null -> item(key = "loading") { LoadingSkeleton(rows = 4) }
@@ -130,7 +132,7 @@ fun TripScreen(
                     if (state.deleteFailed) {
                         Text(
                             stringResource(R.string.phone_trip_delete_failed),
-                            style = InnovaTheme.typography.caption,
+                            style = PhoneTheme.typography.caption,
                             color = InnovaTheme.colors.warning,
                             modifier = Modifier.padding(top = InnovaTheme.spacing.s),
                         )
@@ -156,32 +158,32 @@ fun TripScreen(
 @Composable
 private fun ParkedCard(parked: ParkedLocation?, zone: java.time.ZoneId, onOpen: (ParkedLocation) -> Unit) {
     val colors = InnovaTheme.colors
-    Panel(Modifier.fillMaxWidth().testTag("parked_card")) {
+    com.innova.drive.ui.phone.components.HeroPanel(Modifier.testTag("parked_card")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TintedIconCircle(InnovaIcons.Parking, AlertTone.INFO, size = 44.dp)
-            Spacer(Modifier.width(InnovaTheme.spacing.m))
+            SoftIcon(InnovaIcons.Parking, tint = (AlertTone.INFO).color(), size = 48.dp)
+            Spacer(Modifier.width(InnovaTheme.spacing.l))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.phone_trip_parked_title), style = InnovaTheme.typography.titleSmall, color = colors.textPrimary)
+                Text(stringResource(R.string.phone_trip_parked_title), style = PhoneTheme.typography.title, color = colors.textPrimary)
                 Text(
                     if (parked != null) formatDateTime(parked.savedAt, zone) else stringResource(R.string.phone_trip_parked_none),
-                    style = InnovaTheme.typography.caption,
+                    style = PhoneTheme.typography.bodySmall,
                     color = colors.textSecondary,
                 )
             }
         }
         if (parked != null) {
             Spacer(Modifier.height(InnovaTheme.spacing.s))
-            parked.note?.let { Text(it, style = InnovaTheme.typography.bodySmall, color = colors.textPrimary) }
+            parked.note?.let { Text(it, style = PhoneTheme.typography.body, color = colors.textPrimary) }
             Text(
                 String.format(Locale.US, "%.5f, %.5f", parked.location.latitude, parked.location.longitude),
-                style = InnovaTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
+                style = PhoneTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
                 color = colors.textTertiary,
             )
             Spacer(Modifier.height(InnovaTheme.spacing.m))
             PrimaryButton(stringResource(R.string.phone_trip_open_maps), { onOpen(parked) }, icon = PhoneIcons.Map, modifier = Modifier.fillMaxWidth().testTag("open_maps"))
         } else {
             Spacer(Modifier.height(InnovaTheme.spacing.s))
-            Text(stringResource(R.string.phone_trip_parked_hint), style = InnovaTheme.typography.bodySmall, color = colors.textSecondary)
+            Text(stringResource(R.string.phone_trip_parked_hint), style = PhoneTheme.typography.bodySmall, color = colors.textSecondary)
         }
     }
 }
@@ -191,7 +193,7 @@ private fun ActiveTripCard(t: TripStats) {
     val colors = InnovaTheme.colors
     Panel(Modifier.fillMaxWidth(), selected = true) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.phone_trip_active), style = InnovaTheme.typography.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.phone_trip_active), style = PhoneTheme.typography.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
             StatusPill(stringResource(R.string.phone_status_live), AlertTone.SUCCESS)
         }
         Spacer(Modifier.height(InnovaTheme.spacing.m))
@@ -206,8 +208,8 @@ private fun ActiveTripCard(t: TripStats) {
 @Composable
 private fun Metric(label: String, value: String, modifier: Modifier) {
     Column(modifier) {
-        Text(label, style = InnovaTheme.typography.caption, color = InnovaTheme.colors.textSecondary)
-        Text(value, style = InnovaTheme.typography.numeric, color = InnovaTheme.colors.textPrimary, maxLines = 1)
+        Text(label, style = PhoneTheme.typography.bodySmall, color = InnovaTheme.colors.textSecondary)
+        Text(value, style = PhoneTheme.typography.numeric, color = InnovaTheme.colors.textPrimary, maxLines = 1)
     }
 }
 

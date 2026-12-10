@@ -71,9 +71,6 @@ import com.innova.drive.core.design.components.AlertTone
 import com.innova.drive.core.design.components.DisabledAlpha
 import com.innova.drive.core.design.components.Hairline
 import com.innova.drive.core.design.components.InnovaIconButton
-import com.innova.drive.core.design.components.Panel
-import com.innova.drive.core.design.components.SecondaryButton
-import com.innova.drive.core.design.components.SectionHeader
 import com.innova.drive.core.design.components.color
 import com.innova.drive.core.design.components.focusRing
 import com.innova.drive.core.design.components.rememberInteractionVisuals
@@ -100,7 +97,11 @@ fun PhoneTopBar(
             .background(colors.background)
             .statusBarsPadding()
             .heightIn(min = 64.dp)
-            .padding(start = if (onBack != null) InnovaTheme.spacing.xs else InnovaTheme.spacing.l, end = InnovaTheme.spacing.xs),
+            .padding(
+                start = if (onBack != null) InnovaTheme.spacing.xs else PhoneTheme.gutter,
+                end = InnovaTheme.spacing.xs,
+                top = if (onBack == null) InnovaTheme.spacing.s else 0.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
@@ -111,13 +112,12 @@ fun PhoneTopBar(
             // Top-level tabs get a large title; nested screens (with back) a compact one.
             Text(
                 title,
-                style = if (onBack == null) InnovaTheme.typography.headline.copy(fontWeight = FontWeight.SemiBold) else InnovaTheme.typography.title,
+                style = if (onBack == null) PhoneTheme.typography.headline else PhoneTheme.typography.title,
                 color = colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = 2,
             )
             if (subtitle != null) {
-                Text(subtitle, style = InnovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = PhoneTheme.typography.bodySmall, color = colors.textSecondary)
             }
         }
         actions()
@@ -146,8 +146,8 @@ fun PhoneScreen(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.widthIn(max = PhoneContentMaxWidth).fillMaxSize().testTag("phone_list"),
-                    contentPadding = PaddingValues(start = InnovaTheme.spacing.l, end = InnovaTheme.spacing.l, top = InnovaTheme.spacing.xs, bottom = InnovaTheme.spacing.xxl),
-                    verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
+                    contentPadding = PaddingValues(start = PhoneTheme.gutter, end = PhoneTheme.gutter, top = InnovaTheme.spacing.s, bottom = InnovaTheme.spacing.xxxl),
+                    verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.l),
                     content = content,
                 )
             }
@@ -205,10 +205,9 @@ fun <K> PhoneBottomBar(items: List<BottomItem<K>>, selected: K?, onSelect: (K) -
                     Spacer(Modifier.height(InnovaTheme.spacing.xs))
                     Text(
                         item.label,
-                        style = InnovaTheme.typography.caption.copy(fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal),
-                        color = if (isSelected) colors.primary else colors.textSecondary,
+                        style = PhoneTheme.typography.caption.copy(fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal),
+                        color = if (isSelected) colors.textPrimary else colors.textSecondary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -216,7 +215,10 @@ fun <K> PhoneBottomBar(items: List<BottomItem<K>>, selected: K?, onSelect: (K) -
     }
 }
 
-/** Section label + panel holding rows. Rows are separated by hairlines by the caller via [GroupDivider]. */
+/**
+ * A group of rows under a section title. Flat: no panel, no stroke — the title, spacing and inset hairlines
+ * ([GroupDivider]) do the grouping. Rows align with the title on the screen gutter.
+ */
 @Composable
 fun SettingsGroup(
     title: String?,
@@ -228,27 +230,31 @@ fun SettingsGroup(
         if (title != null) {
             Text(
                 title,
-                style = InnovaTheme.typography.label.copy(fontWeight = FontWeight.SemiBold),
-                color = InnovaTheme.colors.textSecondary,
+                style = PhoneTheme.typography.titleSmall,
+                color = InnovaTheme.colors.textPrimary,
                 modifier = Modifier
-                    .padding(start = InnovaTheme.spacing.xs, top = InnovaTheme.spacing.m, bottom = InnovaTheme.spacing.s)
+                    .padding(top = InnovaTheme.spacing.l, bottom = InnovaTheme.spacing.xs)
                     .semantics { heading() },
             )
         }
-        Panel(Modifier.fillMaxWidth(), contentPadding = PaddingValues(InnovaTheme.spacing.xs), content = content)
+        Column(Modifier.fillMaxWidth(), content = content)
         if (footer != null) {
             Text(
                 footer,
-                style = InnovaTheme.typography.caption,
-                color = InnovaTheme.colors.textTertiary,
-                modifier = Modifier.padding(start = InnovaTheme.spacing.xs, end = InnovaTheme.spacing.xs, top = InnovaTheme.spacing.s),
+                style = PhoneTheme.typography.caption,
+                color = InnovaTheme.colors.textSecondary,
+                modifier = Modifier.padding(top = InnovaTheme.spacing.s),
             )
         }
     }
 }
 
+/** Hairline between rows, inset to the text column of rows with a leading icon. */
 @Composable
-fun GroupDivider() = Hairline(Modifier.padding(horizontal = InnovaTheme.spacing.m))
+fun GroupDivider() = Hairline(inset = RowTextInset)
+
+/** Start of a row's text when it has a 28 dp leading icon + 16 dp gap. */
+val RowTextInset: Dp = 44.dp
 
 /**
  * INNOVA text field: `surfaceElevated` fill, 1 dp `outline` border (2 dp `primary` when focused,
@@ -272,17 +278,17 @@ fun InnovaTextField(
     testTag: String? = null,
 ) {
     val colors = InnovaTheme.colors
-    val type = InnovaTheme.typography
+    val type = PhoneTheme.typography
     val shape = RoundedCornerShape(InnovaTheme.shapes.medium)
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val borderColor = when {
         error != null -> colors.danger
         focused -> colors.primary
-        else -> colors.outlineStrong
+        else -> colors.surfaceElevated
     }
     Column(modifier.fillMaxWidth().alpha(if (enabled) 1f else DisabledAlpha)) {
-        Text(label, style = type.label, color = colors.textSecondary, modifier = Modifier.padding(bottom = InnovaTheme.spacing.xs))
+        Text(label, style = type.bodySmall, color = colors.textSecondary, modifier = Modifier.padding(bottom = InnovaTheme.spacing.xs + 2.dp))
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
@@ -305,10 +311,10 @@ fun InnovaTextField(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = 56.dp)
+                        .defaultMinSize(minHeight = PhoneTheme.control + 4.dp)
                         .clip(shape)
                         .background(colors.surfaceElevated, shape)
-                        .border(if (focused || error != null) 2.dp else 1.dp, borderColor, shape)
+                        .then(if (focused || error != null) Modifier.border(2.dp, borderColor, shape) else Modifier)
                         .padding(horizontal = InnovaTheme.spacing.m, vertical = InnovaTheme.spacing.s),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -346,7 +352,7 @@ fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
     val visuals = rememberInteractionVisuals(source)
     Row(
         modifier
-            .defaultMinSize(minHeight = InnovaTheme.sizes.minTouch)
+            .defaultMinSize(minHeight = PhoneTheme.control)
             .alpha(if (enabled) 1f else DisabledAlpha)
             .clip(shape)
             .background(if (visuals.pressed) colors.danger.copy(alpha = 0.82f) else colors.danger, shape)
@@ -363,7 +369,7 @@ fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
             Icon(icon, null, tint = colors.onPrimary, modifier = Modifier.size(InnovaTheme.sizes.iconSmall + 2.dp))
             Spacer(Modifier.width(InnovaTheme.spacing.s))
         }
-        Text(text, style = InnovaTheme.typography.label, color = colors.onPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = PhoneTheme.typography.label, color = colors.onPrimary)
     }
 }
 
@@ -388,16 +394,15 @@ fun InnovaDialog(
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
                 .clip(shape)
-                .background(colors.surface, shape)
-                .border(1.dp, colors.outline, shape)
+                .background(heroFill, shape)
                 .padding(InnovaTheme.spacing.xl),
             verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
         ) {
             if (icon != null) {
                 com.innova.drive.core.design.components.TintedIconCircle(icon, tone, size = 44.dp)
             }
-            Text(title, style = InnovaTheme.typography.title, color = colors.textPrimary, modifier = Modifier.semantics { heading() })
-            if (body != null) Text(body, style = InnovaTheme.typography.bodySmall, color = colors.textSecondary)
+            Text(title, style = PhoneTheme.typography.title, color = colors.textPrimary, modifier = Modifier.semantics { heading() })
+            if (body != null) Text(body, style = PhoneTheme.typography.body, color = colors.textSecondary)
             content?.invoke(this)
             Row(
                 Modifier.fillMaxWidth().padding(top = InnovaTheme.spacing.s),
@@ -448,7 +453,7 @@ fun Stepper(
         InnovaIconButton(PhoneIcons.Remove, decrementLabel, onDecrement, enabled = canDecrement, iconSize = InnovaTheme.sizes.iconSmall)
         Text(
             value,
-            style = InnovaTheme.typography.numeric,
+            style = PhoneTheme.typography.numeric,
             color = colors.textPrimary,
             textAlign = TextAlign.Center,
             maxLines = 1,
@@ -488,20 +493,14 @@ fun StepProgress(current: Int, total: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** Small tone-coloured status pill ("Hazır", "Eksik"). */
+/** Status label ("Hazır", "Verilmedi"): a 8 dp tone dot and 16 sp text in the tone colour. No pill box. */
 @Composable
 fun StatusPill(text: String, tone: AlertTone, modifier: Modifier = Modifier) {
     val c = tone.color()
-    Row(
-        modifier
-            .clip(RoundedCornerShape(InnovaTheme.shapes.small))
-            .background(c.copy(alpha = 0.14f))
-            .padding(horizontal = InnovaTheme.spacing.s, vertical = InnovaTheme.spacing.xxs + 1.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(c))
-        Spacer(Modifier.width(InnovaTheme.spacing.xs + 2.dp))
-        Text(text, style = InnovaTheme.typography.caption.copy(fontWeight = FontWeight.Medium), color = c, maxLines = 1)
+    Row(modifier.heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(c))
+        Spacer(Modifier.width(InnovaTheme.spacing.s))
+        Text(text, style = PhoneTheme.typography.bodySmall, color = c, maxLines = 1)
     }
 }
 
@@ -513,13 +512,13 @@ fun NumberedSteps(steps: List<String>, modifier: Modifier = Modifier) {
         steps.forEachIndexed { i, s ->
             Row(verticalAlignment = Alignment.Top) {
                 Box(
-                    Modifier.size(24.dp).clip(CircleShape).background(colors.primaryMuted),
+                    Modifier.size(28.dp).clip(CircleShape).background(colors.primaryMuted),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("${i + 1}", style = InnovaTheme.typography.caption.copy(fontWeight = FontWeight.SemiBold), color = colors.primary)
+                    Text("${i + 1}", style = PhoneTheme.typography.caption.copy(fontWeight = FontWeight.SemiBold), color = colors.primary)
                 }
                 Spacer(Modifier.width(InnovaTheme.spacing.m))
-                Text(s, style = InnovaTheme.typography.bodySmall, color = colors.textPrimary, modifier = Modifier.weight(1f).padding(top = 2.dp))
+                Text(s, style = PhoneTheme.typography.body, color = colors.textPrimary, modifier = Modifier.weight(1f))
             }
         }
     }
@@ -535,8 +534,7 @@ fun MessageBanner(text: String, tone: AlertTone, onDismiss: () -> Unit, modifier
             .fillMaxWidth()
             .clip(shape)
             .background(c.copy(alpha = 0.12f), shape)
-            .border(1.dp, c.copy(alpha = 0.4f), shape)
-            .padding(start = InnovaTheme.spacing.m),
+            .padding(start = InnovaTheme.spacing.l),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -550,7 +548,7 @@ fun MessageBanner(text: String, tone: AlertTone, onDismiss: () -> Unit, modifier
             modifier = Modifier.size(InnovaTheme.sizes.iconSmall),
         )
         Spacer(Modifier.width(InnovaTheme.spacing.s))
-        Text(text, style = InnovaTheme.typography.bodySmall, color = InnovaTheme.colors.textPrimary, modifier = Modifier.weight(1f).padding(vertical = InnovaTheme.spacing.s))
+        Text(text, style = PhoneTheme.typography.body, color = InnovaTheme.colors.textPrimary, modifier = Modifier.weight(1f).padding(vertical = InnovaTheme.spacing.m))
         InnovaIconButton(InnovaIcons.Close, stringResource(R.string.phone_dismiss), onDismiss, iconSize = InnovaTheme.sizes.iconSmall)
     }
 }
@@ -559,14 +557,14 @@ fun MessageBanner(text: String, tone: AlertTone, onDismiss: () -> Unit, modifier
 @Composable
 fun InfoLine(label: String, value: String, modifier: Modifier = Modifier, valueColor: Color? = null) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = InnovaTheme.spacing.m, vertical = InnovaTheme.spacing.xs),
+        modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = InnovaTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = InnovaTheme.typography.bodySmall, color = InnovaTheme.colors.textSecondary, modifier = Modifier.weight(1f))
+        Text(label, style = PhoneTheme.typography.body, color = InnovaTheme.colors.textSecondary, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(InnovaTheme.spacing.m))
         Text(
             value,
-            style = InnovaTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+            style = PhoneTheme.typography.body,
             color = valueColor ?: InnovaTheme.colors.textPrimary,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),

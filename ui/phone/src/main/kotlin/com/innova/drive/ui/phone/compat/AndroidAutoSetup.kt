@@ -1,5 +1,6 @@
 package com.innova.drive.ui.phone.compat
 
+import com.innova.drive.ui.phone.components.PhoneTheme
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,8 +17,8 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import com.innova.drive.core.design.components.AlertTone
-import com.innova.drive.core.design.components.Panel
-import com.innova.drive.core.design.components.PrimaryButton
+import com.innova.drive.ui.phone.components.Panel
+import com.innova.drive.ui.phone.components.PrimaryButton
 import com.innova.drive.core.design.components.color
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
@@ -38,7 +39,7 @@ fun UnknownSourcesCard(aaInstalled: Boolean, onOpenSettings: () -> AaSettingsOut
     Panel(modifier.fillMaxWidth().testTag("unknown_sources_card")) {
         Text(
             stringResource(R.string.phone_v3_aa_steps_title),
-            style = InnovaTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            style = PhoneTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
             color = InnovaTheme.colors.textPrimary,
         )
         Spacer(Modifier.height(InnovaTheme.spacing.m))
@@ -60,7 +61,7 @@ fun UnknownSourcesCard(aaInstalled: Boolean, onOpenSettings: () -> AaSettingsOut
         if (hint != null) {
             Text(
                 stringResource(hint.first),
-                style = InnovaTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                style = PhoneTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                 color = hint.second.color(),
                 modifier = Modifier.padding(top = InnovaTheme.spacing.s).testTag("aa_outcome"),
             )
@@ -69,7 +70,7 @@ fun UnknownSourcesCard(aaInstalled: Boolean, onOpenSettings: () -> AaSettingsOut
         // need a Play install.
         Text(
             stringResource(R.string.phone_v3_aa_play_note),
-            style = InnovaTheme.typography.bodySmall,
+            style = PhoneTheme.typography.bodySmall,
             color = InnovaTheme.colors.textSecondary,
             modifier = Modifier.padding(top = InnovaTheme.spacing.m).testTag("aa_play_note"),
         )

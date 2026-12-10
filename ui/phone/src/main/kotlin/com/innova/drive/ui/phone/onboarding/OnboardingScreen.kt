@@ -1,5 +1,6 @@
 package com.innova.drive.ui.phone.onboarding
 
+import com.innova.drive.ui.phone.components.PhoneTheme
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,11 +45,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.innova.drive.core.design.components.AlertTone
-import com.innova.drive.core.design.components.GhostButton
+import com.innova.drive.ui.phone.components.GhostButton
 import com.innova.drive.core.design.components.InnovaWordmark
-import com.innova.drive.core.design.components.Panel
-import com.innova.drive.core.design.components.PrimaryButton
-import com.innova.drive.core.design.components.SecondaryButton
+import com.innova.drive.ui.phone.components.Panel
+import com.innova.drive.ui.phone.components.PrimaryButton
+import com.innova.drive.ui.phone.components.SecondaryButton
 import com.innova.drive.core.design.components.appErrorMessage
 import com.innova.drive.core.design.components.color
 import com.innova.drive.core.design.icons.InnovaIcons
@@ -127,7 +128,7 @@ fun OnboardingFlow(viewModel: OnboardingViewModel, platform: OnboardingPlatformA
             LazyColumn(
                 state = listState,
                 modifier = Modifier.widthIn(max = PhoneContentMaxWidth).fillMaxSize().testTag("onboarding_list"),
-                contentPadding = PaddingValues(start = InnovaTheme.spacing.l, end = InnovaTheme.spacing.l, bottom = InnovaTheme.spacing.xl),
+                contentPadding = PaddingValues(start = PhoneTheme.gutter, end = PhoneTheme.gutter, bottom = InnovaTheme.spacing.xl),
                 verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
             ) {
                 item(key = "header") { StepHeader(step, total) }
@@ -175,7 +176,7 @@ private fun StepHeader(step: OnboardingStep, total: Int) {
             InnovaWordmark(Modifier.weight(1f))
             Text(
                 stringResource(R.string.phone_onboarding_step_of, step.ordinal + 1, total),
-                style = InnovaTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
+                style = PhoneTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
                 color = colors.textSecondary,
                 modifier = Modifier.testTag("onboarding_step"),
             )
@@ -185,12 +186,12 @@ private fun StepHeader(step: OnboardingStep, total: Int) {
         Spacer(Modifier.height(InnovaTheme.spacing.xl))
         Text(
             stringResource(stepTitle(step)),
-            style = InnovaTheme.typography.headline.copy(fontWeight = FontWeight.SemiBold),
+            style = PhoneTheme.typography.headline.copy(fontWeight = FontWeight.SemiBold),
             color = colors.textPrimary,
             modifier = Modifier.semantics { heading() }.testTag("onboarding_title"),
         )
         Spacer(Modifier.height(InnovaTheme.spacing.xs))
-        Text(stringResource(stepSubtitle(step)), style = InnovaTheme.typography.body, color = colors.textSecondary)
+        Text(stringResource(stepSubtitle(step)), style = PhoneTheme.typography.body, color = colors.textSecondary)
         Spacer(Modifier.height(InnovaTheme.spacing.s))
     }
 }
@@ -202,7 +203,7 @@ private fun Footer(state: OnboardingUiState, onBack: () -> Unit, onNext: () -> U
         com.innova.drive.core.design.components.Hairline()
         Box(Modifier.fillMaxWidth().navigationBarsPadding(), contentAlignment = Alignment.Center) {
             Row(
-                Modifier.widthIn(max = PhoneContentMaxWidth).fillMaxWidth().padding(InnovaTheme.spacing.l),
+                Modifier.widthIn(max = PhoneContentMaxWidth).fillMaxWidth().padding(horizontal = PhoneTheme.gutter, vertical = InnovaTheme.spacing.l),
                 horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
             ) {
                 if (!state.isFirst) {
@@ -395,7 +396,7 @@ private fun SpotifyAdvancedEntry(state: OnboardingUiState, vm: OnboardingViewMod
         SpotifyEntryPanel(state, vm, configured)
         Spacer(Modifier.height(InnovaTheme.spacing.m))
         Panel(Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.phone_key_show_steps), style = InnovaTheme.typography.label, color = InnovaTheme.colors.textSecondary)
+            Text(stringResource(R.string.phone_key_show_steps), style = PhoneTheme.typography.label, color = InnovaTheme.colors.textSecondary)
             Spacer(Modifier.height(InnovaTheme.spacing.m))
             NumberedSteps(stringArrayResource(R.array.phone_steps_spotify).toList())
         }
@@ -405,7 +406,7 @@ private fun SpotifyAdvancedEntry(state: OnboardingUiState, vm: OnboardingViewMod
 @Composable
 private fun SpotifyEntryPanel(state: OnboardingUiState, vm: OnboardingViewModel, configured: Boolean) {
     Panel(Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.phone_key_spotify), style = InnovaTheme.typography.titleSmall, color = InnovaTheme.colors.textPrimary)
+        Text(stringResource(R.string.phone_key_spotify), style = PhoneTheme.typography.titleSmall, color = InnovaTheme.colors.textPrimary)
         Spacer(Modifier.height(InnovaTheme.spacing.m))
         SecretEntry(SecretKey.SPOTIFY_CLIENT_ID, configured, state.savedKey == SecretKey.SPOTIFY_CLIENT_ID) { vm.saveSecret(SecretKey.SPOTIFY_CLIENT_ID, it) }
         if (configured) {
@@ -441,7 +442,7 @@ private fun SecretEntry(key: SecretKey, configured: Boolean, saved: Boolean, onS
             Spacer(Modifier.weight(1f))
             GhostButton(stringResource(R.string.phone_key_change), { editing = true })
         }
-        if (saved) Text(stringResource(R.string.phone_ob_key_saved), style = InnovaTheme.typography.caption, color = InnovaTheme.colors.success)
+        if (saved) Text(stringResource(R.string.phone_ob_key_saved), style = PhoneTheme.typography.caption, color = InnovaTheme.colors.success)
     } else {
         InnovaTextField(
             input,
@@ -475,7 +476,7 @@ private fun SecretEntry(key: SecretKey, configured: Boolean, saved: Boolean, onS
 
 @Composable
 private fun ResultLine(text: String, tone: AlertTone) {
-    Text(text, style = InnovaTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium), color = tone.color(), modifier = Modifier.padding(top = InnovaTheme.spacing.s))
+    Text(text, style = PhoneTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = tone.color(), modifier = Modifier.padding(top = InnovaTheme.spacing.s))
 }
 
 private fun summaryTitle(item: SummaryItem): Int = when (item) {

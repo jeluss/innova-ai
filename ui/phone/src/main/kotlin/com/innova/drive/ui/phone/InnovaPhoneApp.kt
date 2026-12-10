@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import com.innova.drive.ui.phone.video.LocalPhoneChrome
+import com.innova.drive.ui.phone.video.PhoneChrome
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -124,7 +128,9 @@ private fun PhoneMain(onOpenCarPreview: () -> Unit) {
     val motion = InnovaTheme.motion
     val enter: EnterTransition = if (motion.enabled) fadeIn(tween(motion.medium)) else EnterTransition.None
     val exit: ExitTransition = if (motion.enabled) fadeOut(tween(motion.short)) else ExitTransition.None
+    val chrome = remember { PhoneChrome() }
 
+    CompositionLocalProvider(LocalPhoneChrome provides chrome) {
     Column(Modifier.fillMaxSize()) {
         NavHost(
             navController = nav,
@@ -158,7 +164,7 @@ private fun PhoneMain(onOpenCarPreview: () -> Unit) {
             ) { TollRouteBuilderRoute(onDone = { nav.popBackStack() }) }
             composable(PhoneRoutes.LOCAL_VIDEO) { LocalVideoRoute(playback, onBack = { nav.popBackStack() }, onOpenSources = { nav.go(PhoneRoutes.SOURCES) }) }
         }
-        PhoneBottomBar(
+        if (!chrome.immersive) PhoneBottomBar(
             items = listOf(
                 BottomItem(PhoneRoutes.HOME, stringResource(R.string.phone_tab_home), InnovaIcons.Home),
                 BottomItem(PhoneRoutes.MEDIA, stringResource(R.string.phone_tab_media), InnovaIcons.Media),
@@ -168,6 +174,7 @@ private fun PhoneMain(onOpenCarPreview: () -> Unit) {
             selected = currentTab,
             onSelect = { nav.selectTab(it) },
         )
+    }
     }
 }
 

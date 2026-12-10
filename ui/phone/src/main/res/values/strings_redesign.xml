@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home feature launcher: one word each, never truncated. -->
+    <string name="phone_feat_youtube">YouTube</string>
+    <string name="phone_feat_tv">TV</string>
+    <string name="phone_feat_pharmacy">Eczane</string>
+    <string name="phone_feat_quake">Deprem</string>
+    <string name="phone_feat_toll">Geçiş</string>
+    <string name="phone_feat_trip">Yolculuk</string>
+    <string name="phone_feat_sources">Kaynaklar</string>
+    <string name="phone_feat_diagnostics">Tanılama</string>
+    <string name="phone_home_features">Kısayollar</string>
+
+    <string name="phone_home_car_screen">Araç ekranı</string>
+    <string name="phone_home_compat_short">Uyumluluk</string>
+
+    <!-- Short traffic actions on Home. -->
+    <string name="phone_traffic_map_short">Harita</string>
+    <string name="phone_traffic_home_short">Eve</string>
+    <string name="phone_traffic_work_short">İşe</string>
+
+    <!-- TV fullscreen. -->
+    <string name="phone_tv_fullscreen">Tam ekran</string>
+    <string name="phone_tv_fullscreen_exit">Tam ekrandan çık</string>
+</resources>

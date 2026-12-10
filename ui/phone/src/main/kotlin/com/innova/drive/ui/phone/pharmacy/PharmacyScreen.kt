@@ -1,5 +1,6 @@
 package com.innova.drive.ui.phone.pharmacy
 
+import com.innova.drive.ui.phone.components.PhoneTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,10 +29,10 @@ import com.innova.drive.core.common.NavigationIntents
 import com.innova.drive.core.design.components.AlertTone
 import com.innova.drive.core.design.components.InnovaIconButton
 import com.innova.drive.core.design.components.LoadingSkeleton
-import com.innova.drive.core.design.components.Panel
-import com.innova.drive.core.design.components.PrimaryButton
-import com.innova.drive.core.design.components.SecondaryButton
-import com.innova.drive.core.design.components.StaleDataCaption
+import com.innova.drive.ui.phone.components.Panel
+import com.innova.drive.ui.phone.components.PrimaryButton
+import com.innova.drive.ui.phone.components.SecondaryButton
+import com.innova.drive.ui.phone.components.StaleDataCaption
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.NavigationTarget
@@ -191,9 +192,9 @@ private fun PharmacyCard(
     Panel(modifier.fillMaxWidth().testTag("pharmacy_${p.id}")) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                Text(p.name, style = InnovaTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(p.name, style = PhoneTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = colors.textPrimary)
                 val place = listOfNotNull(p.district, p.distanceMeters?.let { distanceText(it) }).joinToString(" • ")
-                if (place.isNotEmpty()) Text(place, style = InnovaTheme.typography.caption, color = colors.textSecondary)
+                if (place.isNotEmpty()) Text(place, style = PhoneTheme.typography.bodySmall, color = colors.textSecondary)
             }
             if (p.dutyStatus == PharmacyDutyStatus.ON_DUTY) {
                 Spacer(Modifier.width(InnovaTheme.spacing.s))
@@ -202,16 +203,16 @@ private fun PharmacyCard(
         }
         p.address?.let {
             Spacer(Modifier.height(InnovaTheme.spacing.s))
-            Text(it, style = InnovaTheme.typography.bodySmall, color = colors.textPrimary)
+            Text(it, style = PhoneTheme.typography.bodySmall, color = colors.textPrimary)
         }
         p.note?.let {
-            Text(it, style = InnovaTheme.typography.bodySmall, color = colors.textSecondary, modifier = Modifier.padding(top = InnovaTheme.spacing.xs))
+            Text(it, style = PhoneTheme.typography.bodySmall, color = colors.textSecondary, modifier = Modifier.padding(top = InnovaTheme.spacing.xs))
         }
         p.duty?.startsAt?.let { start ->
             Text(
                 // Source-local time, shown exactly as published (no zone conversion).
                 stringResource(R.string.phone_v3_pharmacy_duty_from, formatDayMonth(start.toLocalDate()), formatClock(start.toLocalTime())),
-                style = InnovaTheme.typography.caption,
+                style = PhoneTheme.typography.caption,
                 color = colors.textTertiary,
                 modifier = Modifier.padding(top = InnovaTheme.spacing.xs),
             )

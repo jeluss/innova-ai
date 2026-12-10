@@ -11,7 +11,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.innova.drive.core.design.components.PrimaryButton
+import com.innova.drive.ui.phone.components.PrimaryButton
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.MotionState
 import com.innova.drive.core.model.SecretKey

@@ -1,5 +1,6 @@
 package com.innova.drive.ui.phone.compat
 
+import com.innova.drive.ui.phone.components.PhoneTheme
 import android.os.Build
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,8 +18,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.innova.drive.core.design.components.AlertTone
-import com.innova.drive.core.design.components.Panel
-import com.innova.drive.core.design.components.SecondaryButton
+import com.innova.drive.ui.phone.components.Panel
+import com.innova.drive.ui.phone.components.SecondaryButton
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.ui.phone.R
@@ -120,7 +121,7 @@ fun CarCompatibilityScreen(state: CompatUiState, onBack: (() -> Unit)?, actions:
         }
         item(key = "troubleshoot") {
             Panel(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.phone_v3_troubleshoot_title), style = InnovaTheme.typography.titleSmall, color = InnovaTheme.colors.textPrimary)
+                Text(stringResource(R.string.phone_v3_troubleshoot_title), style = PhoneTheme.typography.titleSmall, color = InnovaTheme.colors.textPrimary)
                 Spacer(Modifier.height(InnovaTheme.spacing.m))
                 NumberedSteps(stringArrayResource(R.array.phone_v3_steps_troubleshoot).toList())
             }
