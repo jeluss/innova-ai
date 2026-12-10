@@ -69,10 +69,11 @@ class CarScreensTest {
     private fun Row.texts(): List<String> = texts.map { it.toString() }
 
     @Test
-    fun homeGridHasTheSixFeatures() {
+    fun homeGridFitsHostLimitWithOverflowTile() {
         val grid = template(HomeScreen(carContext, t.deps)) as GridTemplate
         val titles = grid.singleList!!.items.map { (it as GridItem).title.toString() }
-        assertEquals(listOf("Yakıt", "Yakındaki yerler", "Hava & yol", "Trafik", "Yolculuk", "Park konumu"), titles)
+        // Default grid limit 6: five features + "Diğer" (nothing is silently dropped).
+        assertEquals(listOf("Yakıt", "Yakındaki yerler", "Nöbetçi eczane", "Hava & yol", "Trafik", "Diğer"), titles)
         assertEquals(Action.APP_ICON, grid.headerAction)
 
         (grid.singleList!!.items[0] as GridItem).onClickDelegate!!.sendClick(noopCallback)
