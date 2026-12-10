@@ -5,6 +5,13 @@ Tüm sürümler gerçek araçta henüz doğrulanmadı; bkz. `TEST_REPORT.md`.
 ## [Yayınlanmadı] — 0.1.0 test sürümleri
 
 ### Eklendi
+- Geçiş ücreti: köprü/tünel ücretleri ve kayıtlı otoyol rotaları (KGM ve işletmeci tarifeleri, araç ekranında).
+- Nöbetçi eczane, deprem bildirimi, hız sınırı (hız kamerası gösterilmez).
+- "Arabam nerede?": Android Auto bağlantısı kesilince park yeri otomatik kaydı.
+- Yola çıkarken hava riski uyarısı (buzlanma, sis, rüzgâr, yoğun yağış).
+- Park halindeyken araç ekranında tarayıcı ve YouTube ana sayfa.
+- Yeni premium araç ve telefon arayüzü; 5 adımlı kurulum; Ayarlar › Hakkında › Veri kaynakları.
+- Anahtarsız trafik, ücretsiz TR TV kanalları, anahtarsız YouTube ve Spotify kontrolü.
 - Android Auto medya servisi (Media3): internet radyosu (Radio Browser), favoriler, son dinlenenler, yerel medya.
 - Android Auto araç uygulaması (POI şablonları): yakıt fiyatları ve istasyonlar, yakındaki yerler (OpenStreetMap),
   hava ve yol riski (Open-Meteo), yolculuk istatistikleri, Google Maps ile rota (yalnızca intent).

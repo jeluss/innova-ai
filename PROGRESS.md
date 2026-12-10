@@ -38,7 +38,7 @@ Local: 453 unit tests, 0 failures; debug + release APK build.
 - ✅ `:data:pharmacy` — on-duty: İzmir (open data, CC BY 4.0) + Ankara (Eczacı Odası); other provinces `Unsupported` → OSM fallback "nöbet durumu bilinmiyor".
 - ✅ `:data:speedlimit` — OSM maxspeed per tile via Overpass, TR implicit defaults from KTY md. 100 ("varsayılan"), OSM speed cameras.
 - ⬜ UI wiring, app dependencies, WorkManager worker, settings fields for the earthquake threshold; decision on speed-camera display (KTY md. 101, see docs/API_RESEARCH.md §11.4).
-## Keyless media (multimedia agent, branch worktree-agent-a218020ca80c71007, not yet merged)
+## Keyless media (merged)
 - ✅ TV: built-in "Türkiye ücretsiz kanallar" (iptv-org tr.m3u, FTA allowlist, daily refresh, offline cache, hideable)
 - ✅ YouTube without key: RSS channel follows, share target + paste link (oEmbed), search hands off to YouTube app
 - ✅ Spotify without client id: system media sessions via notification-listener access (now playing + controls)
@@ -47,7 +47,7 @@ Local: 453 unit tests, 0 failures; debug + release APK build.
 
 Local: 507 unit tests, 0 failures; debug APK build.
 
-## AA compatibility (Android Auto agent, branch worktree-agent-aa-compat, not yet merged)
+## AA compatibility (merged)
 - ✅ Root cause of "only media shows": sideloaded Car App Library apps are not shown on real cars even with
   Unknown sources (developer.android.com/training/cars/testing). Media is the only sideload-visible tier.
 - ✅ Media: 4-tab root + "Diğer" overflow, group titles, info rows for empty states, local content:// artwork,
@@ -58,11 +58,10 @@ Local: 507 unit tests, 0 failures; debug APK build.
   empty states are a short title only; "Nöbetçi" only with real duty info; default speed limit is just the number
 - ✅ Fixed string-name clashes between :car and :ui:car (e.g. car_trip_distance "Mesafe: %1$s" overrode ui:car's
   "Mesafe"); :car's copies renamed car_tpl_*
-- ⬜ Phone app needs a "Veri kaynakları" (data sources) section: OSM ODbL and İzmir CC BY 4.0 attribution
-  is no longer on the car screen
+- ✅ Phone "Veri kaynakları" page (Ayarlar › Hakkında) carries all licence attributions
 - ⬜ Not tested in DHU or a car
 
-## Geçiş ücreti (backend agent, 2026-12-10, worktree branch, not yet merged)
+## Geçiş ücreti (merged 2026-12-10)
 - ✅ `:data:toll` — official class-1 tariffs: 5 bridges (15 Temmuz, FSM, Osmangazi, YSS, 1915 Çanakkale) + Avrasya
   Tüneli + 17 motorway matrices (all 20 KGM PDFs, effective 01.01 / 01.07 / 19.10.2026) bundled as
   `assets/toll_tariffs.json` by `tools/toll/build_toll_tariffs.py`; KGM-run tables cross-checked 21/21 with KGM's fare
@@ -70,9 +69,19 @@ Local: 507 unit tests, 0 failures; debug APK build.
   Saved routes (Ev → İş) in `files/toll_routes.json`. See docs/API_RESEARCH.md §13.
 - ✅ Car template "Geçiş ücreti" (home grid, behind "Diğer" on 6-tile hosts): saved-route totals, bridges/tunnels,
   "Tarife: 01.07.2026" line.
-- ⬜ App: `implementation(project(":data:toll"))` (required for Hilt — `CarScreenDependencies` now needs `TollRepository`);
-  phone UI for building routes and the "Veri kaynakları" entries (`TollRepository.tariffInfo().sources`).
+- ✅ App depends on `:data:toll`.
+- ⬜ Phone route builder + toll entries in "Veri kaynakları" (UI agent running).
 - ⬜ SGS free-flow tables of the Kuzey Marmara / Kuzey Çevre PDFs not imported; 2027 tariffs → rerun the tool.
+
+## Wave 3 UI (merged 2026-12-10)
+- ✅ Car UI premium redesign (core/design tokens WCAG AA, 76 dp targets, focus ring, adaptive 800×480 … 1920×720),
+  pharmacy / earthquakes / speed-limit sections, park-only WebView browser with "YouTube ana sayfa", D-pad focus tests.
+- ✅ Phone UI: 5-step onboarding, "Arabam nerede?" card, YouTube tile → YouTube app, Veri kaynakları page, new toggles,
+  disclaimer/meta copy removed (CLAUDE.md UI copy rule). Unknown-sources card: media only; other car screens need a
+  Play or UnknownAuto install.
+- ✅ Sideload research: Car App Library screens need an install recorded as from Play. Phone-only route without root:
+  UnknownAuto (Shizuku + system package installer) — unverified on the CN7; fallback Play internal test track.
+- Local: 801 unit tests, 0 failures; `:app:assembleDebug` OK.
 
 ## Open follow-ups
 - Orchestrator: ARCHITECTURE.md §3 ("missing key → 'Anahtar gerekli'") and DESIGN.md weather screen ("TomTom
@@ -81,10 +90,7 @@ Local: 507 unit tests, 0 failures; debug APK build.
   `CarContext.isDarkMode` (session config changes), stable-area insets, back routed (content BackHandler → KEYCODE_BACK
   → screen stack; Presentation never dismissed), rotary/touchpad only via pan mode (onScroll → D-pad focus keys,
   onScale → next/previous, "Seç" map action → DPAD_CENTER). Robolectric only; not verified in DHU or a car.
-- ui/car: use `BackHandler` (host provides an OnBackPressedDispatcherOwner) so back works on touch screens, where no
-  Compose control has focus and KEYCODE_BACK never reaches CarFrame's key handler.
-- Orchestrator: ARCHITECTURE §5 still says the old `CarSurfaceContent` signature / visible area; host now prefers the
-  stable area.
+- ✅ ui/car `BackHandler` in CarFrame (touch-screen back: up, then Home; free at Home); ARCHITECTURE §5 updated.
 - Re-check the İBB "Trafik İndeksi Web Servisi" from a Turkish network before any adapter.
 - SpotifyController.canPlayOnDemand; subtitles for LocalMediaItem.subtitleUri in :media
 - Turkish text for AppError reasons; attribution strings (OSM, Open-Meteo, TomTom, Radio Browser) in UI
