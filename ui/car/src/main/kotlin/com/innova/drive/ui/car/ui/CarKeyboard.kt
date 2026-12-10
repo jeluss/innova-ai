@@ -1,6 +1,5 @@
 package com.innova.drive.ui.car.ui
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,12 +54,11 @@ internal fun CarSearchField(
         modifier
             .fillMaxWidth()
             .height(InnovaTheme.sizes.minTouch)
-            .border(1.dp, if (active) colors.primary else colors.outline, shape)
-            .innovaClickable(enabled = enabled, shape = shape, baseColor = colors.surface, onClick = onClick)
+            .innovaClickable(enabled = enabled, shape = shape, baseColor = if (active) colors.surfaceElevated else colors.surface, onClick = onClick)
             .padding(start = InnovaTheme.spacing.l, end = InnovaTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (enabled) InnovaIcons.Search else InnovaIcons.Lock, null, tint = colors.textSecondary, modifier = Modifier.size(22.dp))
+        Icon(if (enabled) InnovaIcons.Search else InnovaIcons.Lock, null, tint = if (active) colors.primary else colors.textSecondary, modifier = Modifier.size(InnovaTheme.sizes.iconSmall))
         Spacer(Modifier.width(InnovaTheme.spacing.m))
         val shown = when {
             !enabled && disabledHint != null -> disabledHint

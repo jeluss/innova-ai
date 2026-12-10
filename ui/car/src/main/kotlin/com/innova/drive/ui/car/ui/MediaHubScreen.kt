@@ -1,6 +1,5 @@
 package com.innova.drive.ui.car.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -24,7 +23,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.components.AlertTone
-import com.innova.drive.core.design.components.Panel
 import com.innova.drive.core.design.components.PrimaryButton
 import com.innova.drive.core.design.components.SegmentedTab
 import com.innova.drive.core.design.components.SegmentedTabs
@@ -48,7 +46,11 @@ internal fun MediaHubScreen(holders: CarStateHolders, playback: CarPlayback, nav
     }
     val safety by holders.safety.collectAsState()
     val lock = videoLockReason(safety, LocalDisplayTarget.current)
-    // Six tabs: icons only where there is room for them next to the label.
+    if (nav.youtubeKiosk) {
+        YouTubeKiosk(holders.youtubeKiosk, holders.deps.safety, onClose = { nav.youtubeKiosk = false })
+        return
+    }
+    val fullscreen = nav.tvFullscreen && nav.mediaTab == MediaTab.TV
     val withIcons = !LocalCarLayout.current.compact
     fun icon(i: androidx.compose.ui.graphics.vector.ImageVector) = i.takeIf { withIcons }
     val lockBadge = if (lock != null) InnovaIcons.Lock else null
@@ -60,24 +62,33 @@ internal fun MediaHubScreen(holders: CarStateHolders, playback: CarPlayback, nav
         SegmentedTab(MediaTab.YOUTUBE, stringResource(R.string.car_media_tab_youtube), icon(InnovaIcons.YouTube), badge = lockBadge),
         SegmentedTab(MediaTab.BROWSER, stringResource(R.string.car_media_tab_browser), icon(InnovaIcons.Browser), badge = lockBadge),
     )
-    Column(Modifier.fillMaxSize().padding(ScreenPadding)) {
-        SegmentedTabs(tabs, nav.mediaTab, onSelect = { nav.mediaTab = it })
-        Spacer(Modifier.height(InnovaTheme.spacing.m))
+    // Full-screen TV keeps the same tree (the stream is not restarted); only the chrome around it goes away.
+    Column(Modifier.fillMaxSize().padding(if (fullscreen) NoPadding else ScreenPadding)) {
+        if (!fullscreen) {
+            SegmentedTabs(
+                tabs,
+                nav.mediaTab,
+                onSelect = { tab ->
+                    // YouTube opens the full-screen mobile site directly while parked; otherwise its tab explains the lock.
+                    if (tab == MediaTab.YOUTUBE) nav.openYouTube(lock == null) else nav.mediaTab = tab
+                },
+            )
+            Spacer(Modifier.height(InnovaTheme.spacing.m))
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (nav.mediaTab) {
                 MediaTab.RADIO -> RadioScreen(holders.radio, playback, searchAllowed = lock == null)
                 MediaTab.SPOTIFY -> SpotifyScreen(holders.spotify)
                 MediaTab.LOCAL -> LocalMediaScreen(holders.local, playback, holders.deps.safety)
-                MediaTab.TV -> TvScreen(holders.tv, holders.deps.safety, playback)
-                MediaTab.YOUTUBE -> YouTubeScreen(holders.youtube, holders.deps.safety, playback, onOpenHome = {
-                    holders.browser.open(com.innova.drive.ui.car.state.BrowserDefaults.YOUTUBE_HOME)
-                    nav.mediaTab = MediaTab.BROWSER
-                })
+                MediaTab.TV -> TvScreen(holders.tv, holders.deps.safety, playback, fullscreen = fullscreen, onFullscreen = { nav.tvFullscreen = it })
+                MediaTab.YOUTUBE -> YouTubeScreen(holders.youtube, holders.deps.safety, playback, onOpenHome = { nav.openYouTube(lock == null) })
                 MediaTab.BROWSER -> BrowserScreen(holders.browser, holders.deps.safety)
             }
         }
     }
 }
+
+private val NoPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
 
 /**
  * Shows [content] only while video is allowed on the current display. When the safety state turns
@@ -94,17 +105,17 @@ internal fun VideoGate(safety: SafetyController, modifier: Modifier = Modifier, 
     }
 }
 
-/** Calm locked state: lock icon, "Video yalnızca park halindeyken", reason, optional confirm button. */
+/** Calm locked state, flat: lock icon, "Video yalnızca park halindeyken", one-line reason, optional confirm button. */
 @Composable
 internal fun LockedVideoPanel(reason: VideoLockReason, onConfirm: () -> Boolean, modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     var rejected by remember(reason) { mutableStateOf(false) }
     val title = stringResource(R.string.car_video_locked_title)
-    Panel(modifier.fillMaxSize().semantics { contentDescription = title }, verticalArrangement = Arrangement.Center) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            TintedIconCircle(InnovaIcons.Lock, AlertTone.INFO, size = 56.dp)
-            Spacer(Modifier.height(InnovaTheme.spacing.m))
+    Box(modifier.fillMaxSize().semantics { contentDescription = title }, contentAlignment = Alignment.Center) {
+        Column(Modifier.widthIn(max = 560.dp).padding(InnovaTheme.spacing.l), horizontalAlignment = Alignment.CenterHorizontally) {
+            TintedIconCircle(InnovaIcons.Lock, AlertTone.INFO, size = 64.dp)
+            Spacer(Modifier.height(InnovaTheme.spacing.l))
             Text(title, style = type.title, color = colors.textPrimary, textAlign = TextAlign.Center, maxLines = 2)
             Spacer(Modifier.height(InnovaTheme.spacing.xs))
             Text(
@@ -117,14 +128,13 @@ internal fun LockedVideoPanel(reason: VideoLockReason, onConfirm: () -> Boolean,
                         VideoLockReason.VERIFYING -> R.string.car_video_reason_verifying
                     },
                 ),
-                style = type.bodySmall,
+                style = type.body,
                 color = colors.textSecondary,
                 textAlign = TextAlign.Center,
                 maxLines = 3,
-                modifier = Modifier.widthIn(max = 380.dp),
             )
             if (reason.canConfirm) {
-                Spacer(Modifier.height(InnovaTheme.spacing.l))
+                Spacer(Modifier.height(InnovaTheme.spacing.xl))
                 PrimaryButton(
                     stringResource(R.string.car_video_confirm_parked),
                     onClick = { rejected = !onConfirm() },
@@ -132,7 +142,7 @@ internal fun LockedVideoPanel(reason: VideoLockReason, onConfirm: () -> Boolean,
                 )
                 if (rejected) {
                     Spacer(Modifier.height(InnovaTheme.spacing.s))
-                    Text(stringResource(R.string.car_video_confirm_rejected), style = type.caption, color = colors.warning)
+                    Text(stringResource(R.string.car_video_confirm_rejected), style = type.bodySmall, color = colors.warning, textAlign = TextAlign.Center)
                 }
             }
         }

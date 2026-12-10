@@ -3,7 +3,8 @@ package com.innova.drive.ui.car.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -62,6 +64,13 @@ internal fun StreamVideoPlayer(
     startPositionMs: Long = 0,
     onStart: () -> Unit = {},
     onPosition: (Long) -> Unit = {},
+    /** Picture shape: rounded in a pane, square corners full screen. */
+    rounded: Boolean = true,
+    /**
+     * Controls drawn over the whole player area. Null = default (play/pause bottom-start, LIVE top-end).
+     * Receives whether the stream is playing and a play/pause toggle.
+     */
+    overlay: (@Composable androidx.compose.foundation.layout.BoxScope.(playing: Boolean, togglePlay: () -> Unit) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val colors = InnovaTheme.colors
@@ -146,7 +155,8 @@ internal fun StreamVideoPlayer(
         }
     }
 
-    Box(modifier.clip(RoundedCornerShape(InnovaTheme.shapes.medium)).background(colors.background), contentAlignment = Alignment.Center) {
+    val shape = RoundedCornerShape(if (rounded) InnovaTheme.shapes.medium else 0.dp)
+    Box(modifier.clip(shape).background(colors.background), contentAlignment = Alignment.Center) {
         if (failed) {
             StreamErrorPanel(lastError, onRetry = {
                 failed = false
@@ -157,7 +167,12 @@ internal fun StreamVideoPlayer(
                 player.prepare()
             })
         } else {
-            PlayerSurface(player = player, modifier = Modifier.fillMaxSize(), surfaceType = SURFACE_TYPE_TEXTURE_VIEW)
+            // 16:9 picture centred in the area (letter-/pillar-boxed), never stretched.
+            PlayerSurface(
+                player = player,
+                modifier = Modifier.fillMaxHeight().aspectRatio(16f / 9f, matchHeightConstraintsFirst = true),
+                surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
+            )
             if (buffering || errored) {
                 InlineLoading(
                     text = if (errored || attempt > 0) {
@@ -171,13 +186,14 @@ internal fun StreamVideoPlayer(
                         .padding(InnovaTheme.spacing.s),
                 )
             }
-            if (live) LiveBadge(Modifier.align(Alignment.TopEnd).padding(InnovaTheme.spacing.m))
-            Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(InnovaTheme.spacing.s)) {
-                PlayPauseButton(
-                    isPlaying = playing,
-                    onClick = { if (player.isPlaying) player.pause() else player.play() },
-                    size = InnovaTheme.sizes.minTouch,
-                )
+            val toggle = { if (player.isPlaying) player.pause() else player.play() }
+            if (overlay != null) {
+                overlay(playing, toggle)
+            } else {
+                if (live) LiveBadge(Modifier.align(Alignment.TopEnd).padding(InnovaTheme.spacing.m))
+                Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(InnovaTheme.spacing.s)) {
+                    PlayPauseButton(isPlaying = playing, onClick = toggle, size = InnovaTheme.sizes.minTouch)
+                }
             }
         }
     }

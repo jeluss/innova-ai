@@ -188,6 +188,14 @@ class TvScreenState(
         }
     }
 
+    /** Next (+1) / previous (-1) channel of the current list, wrapping around. No-op without a list. */
+    fun step(delta: Int) {
+        val list = channels.value?.takeIf { it.isNotEmpty() } ?: return
+        val i = list.indexOfFirst { it.id == _selected.value?.id }
+        val next = if (i < 0) 0 else Math.floorMod(i + delta, list.size)
+        select(list[next])
+    }
+
     fun toggleFavorite(channel: TvChannel) {
         scope.launch { repository.setFavorite(channel.id, !channel.isFavorite) }
         if (_selected.value?.id == channel.id) _selected.value = channel.copy(isFavorite = !channel.isFavorite)

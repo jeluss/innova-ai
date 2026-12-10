@@ -2,7 +2,6 @@ package com.innova.drive.ui.car.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,9 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.components.LoadingSkeleton
-import com.innova.drive.core.design.components.Panel
 import com.innova.drive.core.design.components.SecondaryButton
 import com.innova.drive.core.design.components.SegmentedTab
 import com.innova.drive.core.design.components.SegmentedTabs
@@ -47,10 +44,11 @@ internal fun SettingsScreen(state: SettingsScreenState, onRequestExit: () -> Uni
     val wide = !LocalCarLayout.current.compact
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(ScreenPadding),
-        verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
+        verticalArrangement = Arrangement.spacedBy(GroupGap),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m)) {
-            LabeledPanel(stringResource(R.string.car_settings_theme), Modifier.weight(1f)) {
+        val theme: @Composable (Modifier) -> Unit = { m ->
+            Column(m) {
+                GroupLabel(stringResource(R.string.car_settings_theme))
                 SegmentedTabs(
                     listOf(
                         SegmentedTab(ThemeMode.AUTO, stringResource(R.string.car_settings_theme_auto), InnovaIcons.ThemeAuto.takeIf { wide }),
@@ -61,11 +59,23 @@ internal fun SettingsScreen(state: SettingsScreenState, onRequestExit: () -> Uni
                     state::setTheme,
                 )
             }
-            LabeledPanel(stringResource(R.string.car_settings_fuel), Modifier.weight(1f)) {
+        }
+        val fuel: @Composable (Modifier) -> Unit = { m ->
+            Column(m) {
+                GroupLabel(stringResource(R.string.car_settings_fuel))
                 SegmentedTabs(FuelType.entries.map { SegmentedTab(it, fuelTypeLabel(it)) }, s.defaultFuelType, state::setDefaultFuel)
             }
         }
-        Panel(Modifier.fillMaxWidth(), contentPadding = PaddingValues(InnovaTheme.spacing.xs)) {
+        if (wide) {
+            Row(horizontalArrangement = Arrangement.spacedBy(GroupGap * 2)) {
+                theme(Modifier.weight(1f))
+                fuel(Modifier.weight(1f))
+            }
+        } else {
+            theme(Modifier.fillMaxWidth())
+            fuel(Modifier.fillMaxWidth())
+        }
+        Column {
             SwitchRow(
                 stringResource(R.string.car_settings_low_data),
                 s.lowDataMode,
@@ -95,8 +105,8 @@ internal fun SettingsScreen(state: SettingsScreenState, onRequestExit: () -> Uni
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(InnovaIcons.Phone, null, tint = InnovaTheme.colors.textSecondary, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(InnovaTheme.spacing.s))
+            Icon(InnovaIcons.Phone, null, tint = InnovaTheme.colors.textSecondary, modifier = Modifier.size(InnovaTheme.sizes.iconSmall))
+            Spacer(Modifier.width(InnovaTheme.spacing.m))
             Text(
                 stringResource(R.string.car_settings_phone_hint),
                 style = InnovaTheme.typography.bodySmall,
@@ -105,16 +115,8 @@ internal fun SettingsScreen(state: SettingsScreenState, onRequestExit: () -> Uni
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.width(InnovaTheme.spacing.m))
+            Spacer(Modifier.width(InnovaTheme.spacing.l))
             SecondaryButton(stringResource(R.string.car_settings_exit), onClick = onRequestExit, icon = InnovaIcons.Exit)
         }
-    }
-}
-
-@Composable
-private fun LabeledPanel(label: String, modifier: Modifier, content: @Composable () -> Unit) {
-    Panel(modifier, contentPadding = PaddingValues(InnovaTheme.spacing.m)) {
-        Text(label, style = InnovaTheme.typography.label, color = InnovaTheme.colors.textSecondary, modifier = Modifier.padding(bottom = InnovaTheme.spacing.s))
-        Column(Modifier.fillMaxWidth()) { content() }
     }
 }

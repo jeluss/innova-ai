@@ -1,7 +1,6 @@
 package com.innova.drive.core.design.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,9 +37,10 @@ import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 
 /**
- * List row: `listRow` tall (76 dp car / 56 dp phone). Leading slot (use [RowThumb], [Monogram] or [RowIcon]),
- * title `body` medium, subtitle `caption` secondary, trailing value (`numeric`) + caption and/or chevron.
- * Selected/playing: `surfaceElevated` + 1 dp `primary` @ 40 % + equalizer glyph.
+ * List row: `listRow` tall (84 dp car / 56 dp phone), flat (no card, no stroke). Leading slot ([RowThumb],
+ * [Monogram] or [RowIcon]), title (car `titleSmall` 24 sp, wraps to two lines instead of truncating; phone `body`
+ * medium), subtitle (car `bodySmall` 18 sp, phone `caption`), trailing value (`numeric`) + caption and/or chevron.
+ * Selected = `surfaceElevated` fill; playing = `primary` title + equalizer glyph.
  */
 @Composable
 fun ListRow(
@@ -60,15 +60,15 @@ fun ListRow(
 ) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
-    val shape = RoundedCornerShape(InnovaTheme.shapes.small + 2.dp)
-    val highlighted = selected || playing
+    val car = isCarSurface()
+    val shape = RoundedCornerShape(if (car) InnovaTheme.shapes.medium else InnovaTheme.shapes.small)
+    val highlighted = selected
     val minHeight = InnovaTheme.sizes.listRow
     val base = modifier
         .fillMaxWidth()
         .defaultMinSize(minHeight = minHeight)
         .clip(shape)
-        .then(if (highlighted) Modifier.border(1.dp, colors.primary.copy(alpha = 0.4f), shape) else Modifier)
-        .semantics { this.selected = highlighted }
+        .semantics { this.selected = highlighted || playing }
     val clickable = if (onClick != null) {
         base.innovaClickable(
             enabled = enabled,
@@ -82,23 +82,23 @@ fun ListRow(
         base.background(if (highlighted) colors.surfaceElevated else Color.Transparent, shape)
     }
     Row(
-        clickable.padding(horizontal = InnovaTheme.spacing.m, vertical = InnovaTheme.spacing.s),
+        clickable.padding(horizontal = if (car) InnovaTheme.spacing.l else InnovaTheme.spacing.m, vertical = InnovaTheme.spacing.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
             leading()
-            Spacer(Modifier.width(InnovaTheme.spacing.m))
+            Spacer(Modifier.width(if (car) InnovaTheme.spacing.l else InnovaTheme.spacing.m))
         }
         Column(Modifier.weight(1f)) {
             Text(
                 title,
-                style = type.body.copy(fontWeight = FontWeight.Medium),
+                style = if (car) type.titleSmall else type.body.copy(fontWeight = FontWeight.Medium),
                 color = if (playing) colors.primary else colors.textPrimary,
-                maxLines = 1,
+                maxLines = if (car) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (subtitle != null) {
-                Text(subtitle, style = type.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = if (car) type.bodySmall else type.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         if (playing) {
@@ -134,34 +134,35 @@ fun ListRow(
         }
         if (showChevron) {
             Spacer(Modifier.width(InnovaTheme.spacing.s))
-            Icon(InnovaIcons.Chevron, null, tint = colors.textTertiary, modifier = Modifier.size(20.dp))
+            Icon(InnovaIcons.Chevron, null, tint = colors.textTertiary, modifier = Modifier.size(if (car) 28.dp else 20.dp))
         }
     }
 }
 
-/** 48 dp rounded (8 dp) thumbnail with artwork, falling back to [fallbackIcon]. */
+/** Rounded (8 dp) thumbnail with artwork (56 dp car, 48 dp phone), falling back to [fallbackIcon]. */
 @Composable
 fun RowThumb(model: Any?, fallbackIcon: ImageVector, modifier: Modifier = Modifier) {
     Artwork(
         model = model,
         contentDescription = null,
         fallbackIcon = fallbackIcon,
-        modifier = modifier.size(48.dp),
+        modifier = modifier.size(if (isCarSurface()) 56.dp else 48.dp),
         cornerRadius = InnovaTheme.shapes.small,
     )
 }
 
-/** 40 dp tinted circle holding an outline icon, for setting/category rows. */
+/** Filled rounded well (48 dp car, 40 dp phone) holding an outline icon, for setting/category rows. */
 @Composable
 fun RowIcon(icon: ImageVector, modifier: Modifier = Modifier, tint: Color = InnovaTheme.colors.primary) {
+    val car = isCarSurface()
     Box(
         modifier
-            .size(40.dp)
+            .size(if (car) 48.dp else 40.dp)
             .clip(RoundedCornerShape(InnovaTheme.shapes.medium))
             .background(InnovaTheme.colors.surfaceElevated),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(InnovaTheme.sizes.iconSmall + 2.dp))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(if (car) 26.dp else InnovaTheme.sizes.iconSmall + 2.dp))
     }
 }
 

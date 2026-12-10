@@ -7,7 +7,7 @@
     <string name="car_tile_pharmacy_sub">Nöbetçi • Yakındaki</string>
     <string name="car_tile_quake">Deprem</string>
     <string name="car_tile_quake_sub">Son 24 saat</string>
-    <string name="car_tile_places_short">Yakındakiler</string>
+    <string name="car_tile_places_short">Yakınımda</string>
 
     <!-- Speed limit. Speed cameras are never shown (KTY md. 101). -->
     <string name="car_speed_title">Hız sınırı</string>

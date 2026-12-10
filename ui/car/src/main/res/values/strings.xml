@@ -150,7 +150,7 @@
     <string name="car_fuel_kind_brand">Dağıtıcı fiyatı</string>
     <string name="car_fuel_kind_regional">Bölge ortalaması</string>
     <string name="car_fuel_updated">Güncellendi %1$s</string>
-    <string name="car_fuel_route">Google Maps ile rota</string>
+    <string name="car_fuel_route">Rota</string>
     <string name="car_fuel_no_stations">Yakında istasyon bulunamadı</string>
     <string name="car_fuel_select_station">Bir istasyon seçin</string>
     <string name="car_nav_failed">Navigasyon uygulaması açılamadı</string>

@@ -35,7 +35,7 @@ import java.util.Locale
  * Used instead of trademarked brand logos (fuel companies, TV channels without logo).
  */
 @Composable
-fun Monogram(text: String, modifier: Modifier = Modifier, size: Dp = 40.dp) {
+fun Monogram(text: String, modifier: Modifier = Modifier, size: Dp = if (isCarSurface()) 48.dp else 40.dp) {
     Box(
         modifier
             .size(size)
@@ -45,7 +45,7 @@ fun Monogram(text: String, modifier: Modifier = Modifier, size: Dp = 40.dp) {
     ) {
         Text(
             monogramOf(text),
-            style = InnovaTheme.typography.label.copy(fontWeight = FontWeight.SemiBold),
+            style = InnovaTheme.typography.label.copy(fontWeight = FontWeight.Medium),
             color = InnovaTheme.colors.textPrimary,
             maxLines = 1,
         )
@@ -75,7 +75,7 @@ fun LiveBadge(modifier: Modifier = Modifier) {
     ) {
         Text(
             stringResource(R.string.innova_live),
-            style = InnovaTheme.typography.caption.copy(fontWeight = FontWeight.Bold),
+            style = InnovaTheme.typography.caption.copy(fontWeight = FontWeight.Medium),
             color = InnovaTheme.colors.textPrimary,
             maxLines = 1,
         )

@@ -1,6 +1,5 @@
 package com.innova.drive.ui.car.ui
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box

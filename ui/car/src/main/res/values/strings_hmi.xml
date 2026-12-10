@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home launcher -->
+    <string name="car_tile_all">Tümü</string>
+    <string name="car_all_apps_title">Tüm uygulamalar</string>
+    <string name="car_home_station_line">%1$s · %2$s</string>
+
+    <!-- YouTube full screen -->
+    <string name="car_yt_open">YouTube\'u aç</string>
+    <string name="car_kiosk_close">YouTube\'u kapat</string>
+
+    <!-- TV full screen -->
+    <string name="car_tv_fullscreen">Tam ekran</string>
+    <string name="car_tv_fullscreen_exit">Tam ekrandan çık</string>
+    <string name="car_tv_channel_next">Sonraki kanal</string>
+    <string name="car_tv_channel_previous">Önceki kanal</string>
+
+    <!-- Fuel -->
+    <string name="car_fuel_sort_cd">Sıralama: %1$s</string>
+</resources>

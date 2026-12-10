@@ -1,10 +1,14 @@
 package com.innova.drive.ui.car.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -12,16 +16,24 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,15 +41,15 @@ import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.components.AlertTone
 import com.innova.drive.core.design.components.Artwork
 import com.innova.drive.core.design.components.EmptyView
-import com.innova.drive.core.design.components.InnovaChip
 import com.innova.drive.core.design.components.InlineLoading
+import com.innova.drive.core.design.components.InnovaChip
 import com.innova.drive.core.design.components.InnovaIconButton
 import com.innova.drive.core.design.components.ListRow
 import com.innova.drive.core.design.components.LiveBadge
 import com.innova.drive.core.design.components.LoadingSkeleton
 import com.innova.drive.core.design.components.MessageView
 import com.innova.drive.core.design.components.Monogram
-import com.innova.drive.core.design.components.Panel
+import com.innova.drive.core.design.components.PlayPauseButton
 import com.innova.drive.core.design.components.SecondaryButton
 import com.innova.drive.core.design.components.appErrorMessage
 import com.innova.drive.core.design.icons.InnovaIcons
@@ -50,6 +62,8 @@ import com.innova.drive.ui.car.R
 import com.innova.drive.ui.car.playback.CarPlayback
 import com.innova.drive.ui.car.state.TvFilter
 import com.innova.drive.ui.car.state.TvScreenState
+import com.innova.drive.ui.car.state.videoLockReason
+import kotlinx.coroutines.delay
 
 @Composable
 private fun groupLabel(g: ChannelGroup): String = stringResource(
@@ -64,18 +78,35 @@ private fun groupLabel(g: ChannelGroup): String = stringResource(
     },
 )
 
-/** TV: channel list 35 % left, player 65 % right with now/next EPG underneath. */
+/**
+ * TV: channel rows left, player right with now/next underneath (flat, no cards). [fullscreen] hides everything but
+ * the picture; a tap shows a minimal overlay (exit, channel down / up, play/pause) that hides itself after a few
+ * seconds. The player keeps its place in the tree, so switching to full screen does not restart the stream. When
+ * video stops being allowed the [VideoGate] removes the player at once and full screen is left.
+ */
 @Composable
-internal fun TvScreen(state: TvScreenState, safety: SafetyController, playback: CarPlayback) {
+internal fun TvScreen(
+    state: TvScreenState,
+    safety: SafetyController,
+    playback: CarPlayback,
+    fullscreen: Boolean = false,
+    onFullscreen: (Boolean) -> Unit = {},
+) {
     val playlists by state.playlists.collectAsState()
     val channels by state.channels.collectAsState()
     val filter by state.filter.collectAsState()
     val selected by state.selected.collectAsState()
     val nowNext by state.nowNext.collectAsState()
-    val communityId by state.communityPlaylistId.collectAsState()
     val defaultLoading by state.defaultLoading.collectAsState()
     val defaultError by state.defaultError.collectAsState()
+    val safetyState by safety.state.collectAsState()
+    val locked = videoLockReason(safetyState, LocalDisplayTarget.current) != null
     val lowData = LocalLowDataMode.current
+
+    // Full screen only while something may play.
+    LaunchedEffect(locked, selected, fullscreen) {
+        if (fullscreen && (locked || selected == null)) onFullscreen(false)
+    }
 
     if (playlists?.isEmpty() == true) {
         val err = defaultError
@@ -94,105 +125,210 @@ internal fun TvScreen(state: TvScreenState, safety: SafetyController, playback: 
         }
         return
     }
-    // 800 px screens need a wider list so channel names stay readable; 1280 px keeps the 35/65 board split.
-    val listWeight = if (LocalCarLayout.current.compact) 0.42f else 0.35f
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m)) {
-        Column(Modifier.weight(listWeight).fillMaxHeight()) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xs)) {
-                InnovaChip(stringResource(R.string.car_tv_all), filter == TvFilter.All, { state.setFilter(TvFilter.All) })
-                InnovaChip(stringResource(R.string.car_tv_favorites), filter == TvFilter.Favorites, { state.setFilter(TvFilter.Favorites) }, icon = InnovaIcons.Star)
-                ChannelGroup.entries.forEach { g ->
-                    InnovaChip(groupLabel(g), filter == TvFilter.Group(g), { state.setFilter(TvFilter.Group(g)) })
+    val listWeight = if (LocalCarLayout.current.compact) 0.44f else 0.36f
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 0.dp else GroupGap)) {
+        if (!fullscreen) {
+            Column(Modifier.weight(listWeight).fillMaxHeight()) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
+                    InnovaChip(stringResource(R.string.car_tv_all), filter == TvFilter.All, { state.setFilter(TvFilter.All) })
+                    InnovaChip(stringResource(R.string.car_tv_favorites), filter == TvFilter.Favorites, { state.setFilter(TvFilter.Favorites) }, icon = InnovaIcons.Star)
+                    ChannelGroup.entries.forEach { g ->
+                        InnovaChip(groupLabel(g), filter == TvFilter.Group(g), { state.setFilter(TvFilter.Group(g)) })
+                    }
                 }
-            }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                val list = channels
-                when {
-                    list == null || playlists == null -> LoadingSkeleton(rows = 5)
-                    list.isEmpty() -> EmptyView(stringResource(R.string.car_tv_no_channels), icon = InnovaIcons.Tv)
-                    else -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        items(list, key = { it.id }) { ch ->
-                            ListRow(
-                                title = ch.name,
-                                subtitle = ch.groupTitle,
-                                leading = { ChannelLogo(ch, lowData) },
-                                selected = selected?.id == ch.id,
-                                onClick = { state.select(ch) },
-                                trailingContent = {
-                                    InnovaIconButton(
-                                        icon = if (ch.isFavorite) InnovaIcons.Star else InnovaIcons.StarBorder,
-                                        contentDescription = stringResource(if (ch.isFavorite) R.string.car_favorite_remove else R.string.car_favorite_add),
-                                        onClick = { state.toggleFavorite(ch) },
-                                        selected = ch.isFavorite,
-                                        tint = if (ch.isFavorite) InnovaTheme.colors.primary else InnovaTheme.colors.textTertiary,
-                                    )
-                                },
-                            )
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    val list = channels
+                    when {
+                        list == null || playlists == null -> LoadingSkeleton(rows = 4)
+                        list.isEmpty() -> EmptyView(stringResource(R.string.car_tv_no_channels), icon = InnovaIcons.Tv)
+                        else -> LazyColumn(Modifier.fillMaxSize()) {
+                            items(list, key = { it.id }) { ch ->
+                                ListRow(
+                                    title = ch.name,
+                                    subtitle = ch.groupTitle,
+                                    leading = { ChannelLogo(ch, lowData) },
+                                    selected = selected?.id == ch.id,
+                                    onClick = { state.select(ch) },
+                                )
+                            }
                         }
                     }
                 }
             }
         }
-        Column(Modifier.weight(1f - listWeight).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m)) {
+        BoxWithConstraints(Modifier.weight(if (fullscreen) 1f else 1f - listWeight).fillMaxHeight()) {
+        // Short panels: when the programme lines would squeeze the 16:9 player below a useful size, the player wins
+        // and the favourite toggle moves onto the picture.
+        val epgRoom = maxHeight - 96.dp >= minOf(maxWidth * (9f / 16f), 260.dp)
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.l)) {
             val ch = selected
             VideoGate(safety, Modifier.fillMaxWidth().weight(1f, fill = true)) {
                 if (ch == null) {
                     EmptyView(stringResource(R.string.car_tv_pick_channel), icon = InnovaIcons.LiveTv)
                 } else {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxSize().testTag("tv_player"), contentAlignment = if (fullscreen) Alignment.Center else Alignment.TopStart) {
                         StreamVideoPlayer(
                             url = ch.streamUrl,
                             headers = ch.httpHeaders,
                             live = true,
                             onStart = playback::pause,
-                            modifier = Modifier.fillMaxHeight().aspectRatio(16f / 9f, matchHeightConstraintsFirst = true),
+                            rounded = !fullscreen,
+                            modifier = if (fullscreen) Modifier.fillMaxSize() else Modifier.fillMaxHeight().aspectRatio(16f / 9f, matchHeightConstraintsFirst = true),
+                            overlay = { playing, toggle ->
+                                if (fullscreen) {
+                                    FullscreenOverlay(
+                                        channelName = ch.name,
+                                        playing = playing,
+                                        onTogglePlay = toggle,
+                                        onExit = { onFullscreen(false) },
+                                        onPrevious = { state.step(-1) },
+                                        onNext = { state.step(1) },
+                                    )
+                                } else {
+                                    LiveBadge(Modifier.align(Alignment.TopEnd).padding(InnovaTheme.spacing.m))
+                                    if (!epgRoom) {
+                                        FloatingControl(
+                                            if (ch.isFavorite) InnovaIcons.Star else InnovaIcons.StarBorder,
+                                            stringResource(if (ch.isFavorite) R.string.car_favorite_remove else R.string.car_favorite_add),
+                                            onClick = { state.toggleFavorite(ch) },
+                                            modifier = Modifier.align(Alignment.TopStart),
+                                        )
+                                    }
+                                    PlayPauseButton(
+                                        isPlaying = playing,
+                                        onClick = toggle,
+                                        size = InnovaTheme.sizes.minTouch,
+                                        modifier = Modifier.align(Alignment.BottomStart).padding(InnovaTheme.spacing.s),
+                                    )
+                                    FloatingControl(
+                                        InnovaIcons.Fullscreen,
+                                        stringResource(R.string.car_tv_fullscreen),
+                                        onClick = { onFullscreen(true) },
+                                        modifier = Modifier.align(Alignment.BottomEnd).testTag("tv_fullscreen"),
+                                    )
+                                }
+                            },
                         )
                     }
                 }
             }
-            if (ch != null) EpgPanel(ch, nowNext)
+            if (ch != null && !fullscreen && epgRoom) EpgBlock(ch, nowNext, onToggleFavorite = { state.toggleFavorite(ch) })
+        }
         }
     }
 }
 
+/**
+ * Minimal full-screen controls, shown first and hidden after [AutoHideMs]; a tap anywhere toggles them. Back
+ * (handled by the frame) leaves full screen first.
+ */
+@Composable
+private fun BoxScope.FullscreenOverlay(
+    channelName: String,
+    playing: Boolean,
+    onTogglePlay: () -> Unit,
+    onExit: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+) {
+    var visible by remember { mutableStateOf(true) }
+    var touches by remember { mutableIntStateOf(0) }
+    LaunchedEffect(visible, touches) {
+        if (visible) {
+            delay(AutoHideMs)
+            visible = false
+        }
+    }
+    val source = remember { MutableInteractionSource() }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .clickable(interactionSource = source, indication = null, onClickLabel = stringResource(R.string.car_tv_fullscreen)) {
+                visible = !visible
+                touches++
+            }
+            .testTag("tv_fullscreen_surface"),
+    )
+    if (visible) {
+        val colors = InnovaTheme.colors
+        Row(
+            Modifier.align(Alignment.TopStart).fillMaxWidth().padding(InnovaTheme.spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FloatingControl(InnovaIcons.FullscreenExit, stringResource(R.string.car_tv_fullscreen_exit), onClick = onExit, modifier = Modifier.testTag("tv_fullscreen_exit"))
+            Spacer(Modifier.width(InnovaTheme.spacing.s))
+            Text(
+                channelName,
+                style = InnovaTheme.typography.titleSmall,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .clip(RoundedCornerShape(InnovaTheme.shapes.medium))
+                    .background(colors.surfaceElevated.copy(alpha = 0.88f))
+                    .padding(horizontal = InnovaTheme.spacing.l, vertical = InnovaTheme.spacing.s),
+            )
+            Spacer(Modifier.width(InnovaTheme.spacing.m))
+            LiveBadge()
+        }
+        Row(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = InnovaTheme.spacing.l),
+            horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.l),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FloatingControl(InnovaIcons.ChannelDown, stringResource(R.string.car_tv_channel_previous), onClick = { onPrevious(); touches++ })
+            PlayPauseButton(isPlaying = playing, onClick = { onTogglePlay(); touches++ }, size = InnovaTheme.sizes.minTouch)
+            FloatingControl(InnovaIcons.ChannelUp, stringResource(R.string.car_tv_channel_next), onClick = { onNext(); touches++ })
+        }
+    }
+}
+
+private const val AutoHideMs = 4_000L
+
 @Composable
 private fun ChannelLogo(ch: TvChannel, lowData: Boolean) {
     if (ch.logoUrl != null && !lowData) {
-        Artwork(ch.logoUrl, null, InnovaIcons.Tv, Modifier.width(48.dp).height(40.dp), cornerRadius = InnovaTheme.shapes.small, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+        Artwork(ch.logoUrl, null, InnovaIcons.Tv, Modifier.width(56.dp).height(48.dp), cornerRadius = InnovaTheme.shapes.small, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
     } else {
         Monogram(ch.name)
     }
 }
 
+/** Channel name (+ favourite toggle) and now / next, as plain text under the player. */
 @Composable
-private fun EpgPanel(channel: TvChannel, nowNext: Pair<EpgProgram?, EpgProgram?>?) {
+private fun EpgBlock(channel: TvChannel, nowNext: Pair<EpgProgram?, EpgProgram?>?, onToggleFavorite: () -> Unit) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     val zone = LocalCarZone.current
-    Panel(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = InnovaTheme.spacing.l, vertical = InnovaTheme.spacing.m)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xs)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(channel.name, style = type.titleSmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            Spacer(Modifier.width(InnovaTheme.spacing.s))
-            LiveBadge()
+            Text(channel.name, style = type.titleSmall, color = colors.textPrimary, maxLines = 2, modifier = Modifier.weight(1f))
+            InnovaIconButton(
+                icon = if (channel.isFavorite) InnovaIcons.Star else InnovaIcons.StarBorder,
+                contentDescription = stringResource(if (channel.isFavorite) R.string.car_favorite_remove else R.string.car_favorite_add),
+                onClick = onToggleFavorite,
+                selected = channel.isFavorite,
+                tint = if (channel.isFavorite) InnovaTheme.colors.primary else InnovaTheme.colors.textSecondary,
+            )
         }
         val now = nowNext?.first
         val next = nowNext?.second
         if (now == null && next == null) {
             Text(stringResource(R.string.car_tv_no_epg), style = type.bodySmall, color = colors.textTertiary)
         } else {
-            now?.let { EpgLine(stringResource(R.string.car_tv_now), stringResource(R.string.car_time_range, formatClock(it.start, zone), formatClock(it.end, zone)), it.title, highlight = true) }
-            next?.let { EpgLine(stringResource(R.string.car_tv_next), formatClock(it.start, zone), it.title, highlight = false) }
+            now?.let { EpgLine(formatClock(it.start, zone), it.title, highlight = true) }
+            next?.let { EpgLine(formatClock(it.start, zone), it.title, highlight = false) }
         }
     }
 }
 
 @Composable
-private fun EpgLine(label: String, time: String, title: String, highlight: Boolean) {
+private fun EpgLine(time: String, title: String, highlight: Boolean) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = type.caption, color = if (highlight) colors.primary else colors.textTertiary, modifier = Modifier.width(48.dp))
-        Text(time, style = type.caption.copy(fontFeatureSettings = "tnum"), color = colors.textSecondary, modifier = Modifier.width(92.dp))
+        Text(time, style = type.bodySmall.copy(fontFeatureSettings = "tnum"), color = if (highlight) colors.primary else colors.textTertiary, modifier = Modifier.width(64.dp))
         Text(title, style = type.bodySmall, color = if (highlight) colors.textPrimary else colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

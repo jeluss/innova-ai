@@ -4,7 +4,6 @@ import com.innova.drive.core.design.components.PrimaryButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -37,9 +36,8 @@ import com.innova.drive.core.design.components.InfoPill
 import com.innova.drive.core.design.components.InnovaChip
 import com.innova.drive.core.design.components.InnovaIconButton
 import com.innova.drive.core.design.components.LiveBadge
-import com.innova.drive.core.design.components.Panel
+import com.innova.drive.core.design.components.innovaClickable
 import com.innova.drive.core.design.components.SecondaryButton
-import com.innova.drive.core.design.components.SectionHeader
 import com.innova.drive.core.design.components.UiStateView
 import com.innova.drive.core.design.components.formatDuration
 import com.innova.drive.core.design.icons.InnovaIcons
@@ -64,7 +62,8 @@ internal fun YouTubeScreen(state: YouTubeScreenState, safety: SafetyController, 
         return
     }
     val safetyState by safety.state.collectAsState()
-    val searchAllowed = videoLockReason(safetyState, LocalDisplayTarget.current) == null
+    val lock = videoLockReason(safetyState, LocalDisplayTarget.current)
+    val searchAllowed = lock == null
     val hasKey by state.hasKey.collectAsState()
     val query by state.query.collectAsState()
     val results by state.results.collectAsState()
@@ -74,8 +73,8 @@ internal fun YouTubeScreen(state: YouTubeScreenState, safety: SafetyController, 
     var typing by remember { mutableStateOf(false) }
     var section by remember { mutableStateOf<YtSection?>(null) }
 
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
-        YouTubeHomeCard(locked = !searchAllowed, onOpen = onOpenHome)
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m)) {
+        YouTubeHomeCard(lock = lock, onOpen = onOpenHome, onConfirm = { safety.confirmParked() })
         if (hasKey == true) {
             CarSearchField(
                 value = query,
@@ -151,21 +150,34 @@ internal fun YouTubeScreen(state: YouTubeScreenState, safety: SafetyController, 
 
 private enum class YtSection { CHANNELS, FAVORITES, RECENTS }
 
-/** Primary action: the real YouTube mobile site in the park-only browser. Channels / shared links stay below. */
+/**
+ * Primary action: the real YouTube mobile site, full screen (no URL chrome). While video is locked the row says so
+ * in one line and offers "Araç park halinde" when the car is stopped. Channels / shared links stay below.
+ */
 @Composable
-private fun YouTubeHomeCard(locked: Boolean, onOpen: () -> Unit) {
+private fun YouTubeHomeCard(lock: com.innova.drive.ui.car.state.VideoLockReason?, onOpen: () -> Unit, onConfirm: () -> Boolean) {
     val colors = InnovaTheme.colors
-    Panel(Modifier.fillMaxWidth().testTag("yt_home_card"), contentPadding = PaddingValues(horizontal = InnovaTheme.spacing.m, vertical = InnovaTheme.spacing.s)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().testTag("yt_home_card"), verticalAlignment = Alignment.CenterVertically) {
+        if (lock == null) {
             PrimaryButton(
-                stringResource(R.string.car_yt_home),
+                stringResource(R.string.car_yt_open),
                 onClick = onOpen,
-                icon = if (locked) InnovaIcons.Lock else InnovaIcons.YouTube,
+                icon = InnovaIcons.YouTube,
                 modifier = Modifier.testTag("yt_home"),
             )
-            Spacer(Modifier.width(InnovaTheme.spacing.m))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.car_yt_home_sub), style = InnovaTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else {
+            androidx.compose.material3.Icon(InnovaIcons.Lock, null, tint = colors.textSecondary, modifier = Modifier.padding(end = InnovaTheme.spacing.s))
+            Text(
+                stringResource(R.string.car_video_locked_title),
+                style = InnovaTheme.typography.body,
+                color = colors.textSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (lock.canConfirm) {
+                Spacer(Modifier.width(InnovaTheme.spacing.m))
+                PrimaryButton(stringResource(R.string.car_video_confirm_parked), onClick = { onConfirm() }, icon = InnovaIcons.Parking)
             }
         }
     }
@@ -184,9 +196,9 @@ private fun sectionLabel(section: YtSection): String = stringResource(
 private fun VideoGrid(videos: List<YouTubeVideo>, onSelect: (YouTubeVideo) -> Unit) {
     val compact = LocalCarLayout.current.compact
     LazyVerticalGrid(
-        columns = GridCells.Fixed(if (compact) 3 else 4),
-        horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
-        verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
+        columns = GridCells.Adaptive(if (compact) 200.dp else 240.dp),
+        horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.l),
+        verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.l),
         modifier = Modifier.fillMaxSize(),
     ) {
         items(videos, key = { it.videoId }) { v -> VideoCard(v) { onSelect(v) } }
@@ -198,18 +210,19 @@ private fun VideoCard(video: YouTubeVideo, onClick: () -> Unit) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     val lowData = LocalLowDataMode.current
-    Panel(onClick = onClick, contentPadding = PaddingValues(InnovaTheme.spacing.s)) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(InnovaTheme.shapes.medium)
+    Column(Modifier.innovaClickable(shape = shape, onClick = onClick).padding(InnovaTheme.spacing.xs)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
-            Artwork(if (lowData) null else video.thumbnailUrl, null, InnovaIcons.YouTube, Modifier.fillMaxSize(), cornerRadius = InnovaTheme.shapes.small)
+            Artwork(if (lowData) null else video.thumbnailUrl, null, InnovaIcons.YouTube, Modifier.fillMaxSize(), cornerRadius = InnovaTheme.shapes.medium)
             when {
                 video.isLive -> LiveBadge(Modifier.align(Alignment.BottomEnd).padding(4.dp))
                 video.durationSeconds != null -> InfoPill(formatDuration(video.durationSeconds!! * 1000), Modifier.align(Alignment.BottomEnd).padding(4.dp), color = colors.textPrimary)
             }
         }
         Spacer(Modifier.height(InnovaTheme.spacing.s))
-        Text(video.title, style = type.bodySmall, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(video.title, style = type.body, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         val views = video.viewCount?.let { stringResource(R.string.car_yt_views, compactCount(it)) }
-        Text(listOfNotNull(video.channelTitle, views).joinToString(" • "), style = type.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(listOfNotNull(video.channelTitle, views).joinToString(" • "), style = type.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -242,7 +255,7 @@ private fun YouTubePlayerPane(state: YouTubeScreenState, video: YouTubeVideo, sa
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(video.title, style = type.titleSmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(video.channelTitle, style = type.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(video.channelTitle, style = type.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             InnovaIconButton(
                 icon = if (isFav) InnovaIcons.Favorite else InnovaIcons.FavoriteBorder,

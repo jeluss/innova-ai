@@ -1,5 +1,11 @@
 # INNOVA Design Language (derived from the 6 reference boards)
 
+**Premium OEM HMI, not box soup.** Flat dark background; content is grouped by spacing, not borders. At most one
+or two filled surfaces per screen (the media hero, a detail pane, the hourly strip) and none of them stroked. Lists
+are rows, not cards. Big numerals, two font weights (Normal / Medium), one accent (`primary`). A label is never
+ellipsized: if it does not fit, show fewer items (Home dock → "Tümü") or wrap to a second line
+(`CarTextOverflowTest` checks Home, the dock and the all-apps page at every target canvas).
+
 The six reference boards agree on one layout grammar. This document turns it into rules. Tokens live in
 `core/design/.../theme/Tokens.kt` and `Type.kt`; this file explains how to use them. Rendered references:
 `docs/screenshots/car/` (Robolectric, test fakes only).
@@ -13,15 +19,16 @@ fuel average carries a two-word kind pill; a station price shows its update time
 driver can use them (fuel "Güncellendi 14:05", stale data "Son güncelleme 14:26"). Errors are one short line.
 
 ## Canvas and size classes
-Design at 800×480 first, then check every size class (all rendered in `CarScreenshotTest`):
+Design at 800×480 and the CN7 surface (~700×480 dp under Android Auto's own rail) first, then check 914×411
+(S21 Ultra preview), 1280×720 and 1920×720 — all rendered by `CarScreenshotTest` into `docs/screenshots/car/`:
 
 | Class | Rule | Examples |
 |---|---|---|
 | compact | width < 900 dp | 800×480, 640×360 dp (1280×720 px at 320 dpi) |
-| short | height < 400 dp | 640×360 dp: dashboard fills the first viewport, shortcuts one scroll below |
+| short | height < 400 dp | 914×411, 640×360 dp: dashboard fills the first viewport, dock below (scrolls if needed) |
 | tall | height ≥ 600 dp | 1024×600, 1280×720 |
-| ultraWide | aspect ≥ 2.2 | 1920×720: three columns (player / info / 2-column shortcut grid) |
-| portraitish | aspect < 1.45 | 1440×1080: dashboard row + 4-column shortcut grid |
+| ultraWide | aspect ≥ 2.2 | 1920×720: wider hero and glance; groups keep a readable width, centred |
+| portraitish | aspect < 1.45 | 1440×1080: same grammar, more rows |
 
 Grow content, never stretch controls. `visibleInsets` are honoured and clamped (≤ 40 % per axis, negatives → 0)
 so a bad host value can never collapse the UI. Densities 120–320 dpi are covered by the dp metrics.
@@ -32,37 +39,42 @@ so a bad host value can never collapse the UI. Densities 120–320 dpi are cover
   Light: `background` #EEF1F5, `surface` #FFFFFF, `primary` #2A5BC8, `textSecondary` #3F4C5E.
 - Every text colour passes WCAG AA (≥ 4.5:1) on background, surface and elevated surface in both palettes;
   `focus` ≥ 3:1; speed-sign ink ≥ 7:1 (`TokensContrastTest`).
-- Panels: `surface`, 1 dp `outline`, radius 12, a 1 dp `surfaceHighlight` top line for depth. Radii 8/12/16 only.
+- Surfaces are fills only (`surface`, `surfaceElevated` when selected / tonal) — no strokes, no highlight lines.
+  Secondary buttons are tonal, chips and tabs are flat pills. Radii 8/12/16 only.
 - The car's day/night flag (`carDarkMode`) wins over ThemeMode on the car screen; default is dark.
 
 ## Frame (every car screen)
-1. **Nav rail** (left, 92 dp): 76 dp items, 26 dp outline icons, selected = `primaryMuted` fill + 4 dp leading
+1. **Nav rail** (left, 96 dp): 76 dp items, 26 dp outline icons, selected = `primaryMuted` fill + 4 dp leading
    indicator. Adaptive: `navRailCapacity()` decides how many sections fit; sections leave the rail by
    `railPriority` (Ana ekran, Medya, Yakıt, Ayarlar, Hava, Yakındaki yerler, Yolculuk, Nöbetçi eczane,
    Depremler). Sections not in the rail are reached from Home tiles and get a back arrow to Home. Re-tapping
    the selected item pops to the section root.
-2. **Status bar** (top, 56 dp on car): wordmark on Home, section title + back chevron elsewhere; park chip,
-   network, clock, outside temperature.
-3. **Content**: 16 dp outer padding, 12 dp gutters.
-4. **Mini player** on non-media screens when something is playing.
+2. **Status bar** (top, 60 dp on car): wordmark on Home, section title + back chevron elsewhere; park chip,
+   network, clock, outside temperature (not on Home / Weather, which show it large — never twice on a screen).
+3. **Content**: 24 dp sides, 8 dp top, 16 dp bottom; 24 dp between groups.
+4. **Mini player** on non-media screens when something is playing and the panel is ≥ 560 dp tall. Short panels
+   (800×480, CN7) give that height to content; playback stays on the Home hero, media list rows and wheel keys.
+5. **Immersive** (YouTube kiosk, TV full screen): no rail, no status bar, no mini player.
 
 ## Touch, focus and input (rotary / D-pad / touchpad)
-- Car touch targets ≥ 76 dp (`CarSizes`); phone ≥ 48 dp. Exception: the status-bar back chevron is 56 dp.
+- Car touch targets ≥ 76 dp (`CarSizes`); phone ≥ 48 dp. Exception: the status-bar back chevron (60 dp bar).
 - Every clickable is focusable (`CarFocusTest` checks all sections). Focus ring: 3 dp `focus` colour with a gap,
-  plus `focusFill` background. Rail is a focus group with focus restore.
+  plus `focusFill` background. Rail is a focus group with focus restore; when a screen swap drops focus (not in
+  touch mode) it returns to the selected rail item.
 - Keys: first D-pad / Tab with nothing focused → selected rail item; rotary rotate → next/previous focus;
   Enter / D-pad centre activates; Back/Escape goes one level up, then Home (key-up consumed so a hosting
   Presentation is not dismissed); Seekbar left/right = ±10 s. Nothing needs multi-touch.
 
-## Typography (car scale)
-caption 13, label 15, body 17, titleSmall 18, title 21, headline 28, display 46 sp; numerics tabular.
-Nothing under 13 sp on the car.
+## Typography (car scale, `carTypography`; the phone keeps `phoneTypography`)
+caption 16, bodySmall 18, body 20, label 20, titleSmall 24, title 26, headline 32, display 56, numericHero 80 sp;
+numerics tabular. Primary text ≥ 24 sp, secondary ≥ 18 sp, nothing under 16 sp on the car.
 
 ## Components
-- **Tile**: compact = horizontal row (icon in tinted 40 dp square + title + one-line subtitle); large =
-  vertical, min 112 dp. Optional semantic `accent`.
-- **List row**: 76 dp on car (`sizes.listRow`), 56 dp phone.
-- **Primary button**: filled `primary`, `onPrimary` text, 76 dp on car, radius 12. Secondary = outline.
+- **Tile** (launcher): 56 dp `surfaceElevated` icon well (radius 16) over a one-word label, no subtitle, no
+  card; 104 dp tall on car, width from the measured label (`launcherTileWidth`). Compact = flat row.
+- **List row**: 84 dp on car (`sizes.listRow`), 56 dp phone; title up to two lines; selected = filled, no border.
+- **Primary button**: filled `primary`, `onPrimary` text, 76 dp on car, radius 12. Secondary = tonal fill.
+- **Segmented tabs**: flat pills; equal widths when every label fits, otherwise natural widths that scroll.
 - **Transport**: play/pause is a filled `primary` disc; prev/next in 76 dp boxes.
 - **Speed limit sign**: regulatory roundel (red ring, white face, black numerals), only when a limit is known.
   Speed cameras are never shown (KTY md. 101).
@@ -76,17 +88,23 @@ Media errors are mapped by `StreamErrors` to one line per failure kind; raw Medi
 reach the screen.
 
 ## Screens (car)
-- **Home**: Now Playing card + info column (speed sign when known, weather mini with road-risk pill, best
-  fuel) + shortcuts (Medya, Yakıt, Hava, Trafik, Yolculuk, Yakındakiler, Eczane, Deprem).
+- **Home**: media hero (artwork, title / artist, big transport; idle = "Çalan bir şey yok" + "Radyoyu aç"), a
+  glance column (speed sign when known, temperature + condition + road risk, best fuel price with station) and
+  one dock row of 3–6 single-word shortcuts (Medya, Yakıt, Hava, Trafik, YouTube, …) ending in "Tümü", which
+  opens the all-apps grid (adds Yolculuk, Yakınımda, Eczane, Deprem, Ayarlar). No loading placeholder card.
 - **Media hub**: Radyo / Spotify / Yerel / TV / YouTube / Tarayıcı; TV, YouTube and Tarayıcı show a lock badge
   when not parked.
-- **YouTube**: primary "YouTube ana sayfa" opens m.youtube.com in the park-only browser; followed channels and
-  shared videos below.
+- **YouTube**: the Home shortcut, the media tab and "YouTube'u aç" open m.youtube.com directly in a full-screen
+  **kiosk** (no address bar, no URL text; small floating close / back / reload). Park only through the same
+  `VideoGate`; it closes the moment the car moves. Followed channels and shared videos stay on the tab.
+- **TV**: channel list + 16:9 player + now / next. Full-screen button → chrome-less player; a tap shows a minimal
+  overlay (exit, channel down / play-pause / channel up) that hides after 4 s. Back leaves full screen first;
+  the gate closing stops the stream and leaves full screen.
 - **Tarayıcı** (park only, behind the same `VideoGate` as video): back, forward, reload, home, address/search
   with the car keyboard, bookmarks (YouTube, Google, tabii by default; user can add/remove). The WebView leaves
   composition as soon as the gate closes.
-- **Fuel**: fuel tabs, sort chips, station list (time for station prices, kind pill for averages), detail pane
-  and "Google Maps ile rota".
+- **Fuel**: fuel tabs, one cycling sort chip, station list (time for station prices, kind pill for averages).
+  Wide panels: detail pane with "Rota"; 800×480 / CN7: the selected station opens in place (all prices + "Rota").
 - **Weather & road**: current, road-risk card, traffic card, hourly strip, sun, trip summary.
 - **Nöbetçi eczane**: "İl • gün" header for the duty roster; otherwise "Yakındaki eczaneler" from OSM without
   a duty badge. Row tap → route.

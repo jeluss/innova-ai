@@ -9,16 +9,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import com.innova.drive.core.common.NavigationIntents
-import com.innova.drive.core.design.components.AlertCard
-import com.innova.drive.core.design.components.AlertTone
 import com.innova.drive.core.design.components.SecondaryButton
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
@@ -54,29 +50,22 @@ internal fun KeylessTrafficCard(
     val workName = stringResource(R.string.car_traffic_work_target)
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
-    AlertCard(
+    InfoBlock(
         icon = InnovaIcons.Traffic,
         title = stringResource(R.string.car_traffic_keyless_title),
-        tone = AlertTone.INFO,
         modifier = modifier.testTag("traffic_keyless"),
-        body = stringResource(R.string.car_traffic_keyless_body),
     ) {
+        BlockLine(stringResource(R.string.car_traffic_keyless_body))
         if (home == null && work == null) {
-            Text(
-                stringResource(R.string.car_traffic_keyless_no_places),
-                style = type.bodySmall,
-                color = colors.textSecondary,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
+            BlockLine(stringResource(R.string.car_traffic_keyless_no_places), color = colors.textTertiary, maxLines = 3)
         } else {
             Spacer(Modifier.height(InnovaTheme.spacing.s))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m)) {
                 home?.let {
                     SecondaryButton(
                         stringResource(R.string.car_traffic_go_home),
                         { navigate(NavigationTarget(homeName, it.location, it.address)) },
-                        modifier = Modifier.weight(1f).testTag("traffic_home"),
+                        modifier = Modifier.testTag("traffic_home"),
                         icon = InnovaIcons.Home,
                     )
                 }
@@ -84,7 +73,7 @@ internal fun KeylessTrafficCard(
                     SecondaryButton(
                         stringResource(R.string.car_traffic_go_work),
                         { navigate(NavigationTarget(workName, it.location, it.address)) },
-                        modifier = Modifier.weight(1f).testTag("traffic_work"),
+                        modifier = Modifier.testTag("traffic_work"),
                         icon = InnovaIcons.Navigate,
                     )
                 }
@@ -95,14 +84,11 @@ internal fun KeylessTrafficCard(
             SecondaryButton(
                 stringResource(R.string.car_traffic_show_map),
                 { if (!openTrafficMap(context, center)) toast(mapFailed) },
-                modifier = Modifier.fillMaxWidth().testTag("traffic_map"),
+                modifier = Modifier.testTag("traffic_map"),
                 icon = InnovaIcons.Traffic,
             )
         }
-        note?.let {
-            Spacer(Modifier.height(InnovaTheme.spacing.xs))
-            Text(it, style = type.caption, color = colors.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
+        note?.let { BlockLine(it, color = colors.textTertiary) }
     }
 }
 

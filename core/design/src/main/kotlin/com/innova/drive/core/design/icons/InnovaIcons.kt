@@ -9,6 +9,11 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.FullscreenExit
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Air
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.BookmarkAdd
@@ -152,6 +157,11 @@ object InnovaIcons {
     val Backspace: ImageVector get() = Icons.AutoMirrored.Outlined.Backspace
     val Exit: ImageVector get() = Icons.AutoMirrored.Outlined.Logout
     val Offline: ImageVector get() = Icons.Outlined.CloudOff
+    val AllApps: ImageVector get() = Icons.Outlined.Apps
+    val Fullscreen: ImageVector get() = Icons.Outlined.Fullscreen
+    val FullscreenExit: ImageVector get() = Icons.Outlined.FullscreenExit
+    val ChannelUp: ImageVector get() = Icons.Outlined.KeyboardArrowUp
+    val ChannelDown: ImageVector get() = Icons.Outlined.KeyboardArrowDown
 
     // Status bar
     val Wifi: ImageVector get() = Icons.Outlined.Wifi

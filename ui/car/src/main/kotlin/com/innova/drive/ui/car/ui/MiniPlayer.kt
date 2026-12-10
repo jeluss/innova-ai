@@ -31,29 +31,30 @@ internal fun MiniPlayer(state: PlaybackUiState, playback: CarPlayback, onOpen: (
     val type = InnovaTheme.typography
     val lowData = LocalLowDataMode.current
     Panel(
-        modifier = modifier.fillMaxWidth().height(64.dp),
+        modifier = modifier.fillMaxWidth().height(84.dp),
         onClick = onOpen,
         elevated = true,
-        contentPadding = PaddingValues(start = 8.dp, end = 4.dp, top = 0.dp, bottom = 0.dp),
+        radius = InnovaTheme.shapes.large,
+        contentPadding = PaddingValues(start = 12.dp, end = 4.dp, top = 0.dp, bottom = 0.dp),
     ) {
-        Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(84.dp), verticalAlignment = Alignment.CenterVertically) {
             Artwork(
                 model = if (lowData) null else state.artworkUri,
                 contentDescription = null,
                 fallbackIcon = if (state.isLive) InnovaIcons.Radio else InnovaIcons.Media,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(60.dp),
                 cornerRadius = InnovaTheme.shapes.small,
             )
             Spacer(Modifier.width(InnovaTheme.spacing.m))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(state.title.orEmpty(), style = type.body, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(state.title.orEmpty(), style = type.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (state.isLive) {
                         Spacer(Modifier.width(InnovaTheme.spacing.s))
                         LiveBadge()
                     }
                 }
-                state.subtitle?.let { Text(it, style = type.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                state.subtitle?.let { Text(it, style = type.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 if (!state.isLive && state.durationMs > 0) {
                     Spacer(Modifier.height(4.dp))
                     ThinProgressBar(state.positionMs.toFloat() / state.durationMs, Modifier.fillMaxWidth(0.9f))
