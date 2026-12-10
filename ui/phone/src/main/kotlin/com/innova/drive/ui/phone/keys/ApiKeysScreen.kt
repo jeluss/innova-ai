@@ -108,23 +108,6 @@ fun ApiKeysScreen(
 ) {
     var confirmClear by rememberSaveable { mutableStateOf<SecretKey?>(null) }
     PhoneScreen(title = stringResource(R.string.phone_keys_title), onBack = onBack) {
-        item(key = "optional") {
-            AlertCard(
-                icon = InnovaIcons.Success,
-                title = stringResource(R.string.phone_keys_optional_title),
-                body = stringResource(R.string.phone_keys_optional_body),
-                tone = AlertTone.SUCCESS,
-                modifier = Modifier.testTag("keys_optional"),
-            )
-        }
-        item(key = "intro") {
-            AlertCard(
-                icon = PhoneIcons.Security,
-                title = stringResource(R.string.phone_keys_intro_title),
-                body = stringResource(R.string.phone_keys_intro_body),
-                tone = AlertTone.INFO,
-            )
-        }
         val saved = state.lastSaved
         val cleared = state.lastCleared
         if (saved != null || cleared != null) {
@@ -150,17 +133,6 @@ fun ApiKeysScreen(
                 )
             }
         }
-        item(key = "free") {
-            SettingsGroup(stringResource(R.string.phone_keys_free_title), footer = stringResource(R.string.phone_keys_free_footer)) {
-                FreeServiceRow(InnovaIcons.Weather, stringResource(com.innova.drive.core.design.R.string.innova_service_open_meteo), stringResource(R.string.phone_keys_free_weather))
-                GroupDivider()
-                FreeServiceRow(InnovaIcons.Radio, stringResource(com.innova.drive.core.design.R.string.innova_service_radio_browser), stringResource(R.string.phone_keys_free_radio))
-                GroupDivider()
-                FreeServiceRow(InnovaIcons.Places, stringResource(com.innova.drive.core.design.R.string.innova_service_overpass), stringResource(R.string.phone_keys_free_places))
-                GroupDivider()
-                FreeServiceRow(InnovaIcons.Traffic, stringResource(R.string.phone_app_google_maps), stringResource(R.string.phone_keys_free_traffic))
-            }
-        }
     }
     confirmClear?.let { key ->
         ConfirmDeleteDialog(
@@ -174,16 +146,6 @@ fun ApiKeysScreen(
             onDismiss = { confirmClear = null },
         )
     }
-}
-
-@Composable
-private fun FreeServiceRow(icon: ImageVector, name: String, use: String) {
-    ListRow(
-        title = name,
-        subtitle = use,
-        leading = { RowIcon(icon) },
-        trailingContent = { StatusPill(stringResource(R.string.phone_no_key_needed), AlertTone.SUCCESS) },
-    )
 }
 
 @Composable

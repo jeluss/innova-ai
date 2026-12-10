@@ -21,6 +21,7 @@ import com.innova.drive.ui.phone.common.AaSettingsOutcome
 import com.innova.drive.ui.phone.compat.CarCompatibilityScreen
 import com.innova.drive.ui.phone.compat.CompatActions
 import com.innova.drive.ui.phone.compat.CompatUiState
+import com.innova.drive.ui.phone.settings.DataSourcesScreen
 import com.innova.drive.ui.phone.earthquake.EarthquakeActions
 import com.innova.drive.ui.phone.earthquake.EarthquakeScreen
 import com.innova.drive.ui.phone.earthquake.EarthquakeViewModel
@@ -68,7 +69,6 @@ class PhoneV3ScreensTest {
         val actions = PharmacyActions(
             call = { calls += it; callResult },
             navigate = { navigations += it.id; true },
-            openUrl = { true },
             openAppSettings = {},
         )
     }
@@ -83,12 +83,10 @@ class PhoneV3ScreensTest {
     }
 
     @Test
-    fun pharmacy_onDutyListShowsVerifyNoticeAndDials() {
+    fun pharmacy_onDutyListDialsAndNavigates() {
         val vm = PharmacyViewModel(FakePharmacyRepository(), located, SavedStateHandle()).also { it.loadIfNeeded() }
         val recorder = PharmacyRecorder()
         pharmacy(vm, recorder)
-        rule.onNodeWithTag("pharmacy_verify").assertIsDisplayed()
-        rule.onNodeWithText("Gitmeden önce eczaneyi arayarak doğrulayın").assertIsDisplayed()
         rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("call_test:1"))
         rule.onNodeWithTag("call_test:1").performClick()
         assertEquals(listOf(V3TestData.dutyPharmacy.phone), recorder.calls)
@@ -97,14 +95,14 @@ class PhoneV3ScreensTest {
     }
 
     @Test
-    fun pharmacy_uncoveredProvinceIsLabelledDutyUnknown() {
+    fun pharmacy_uncoveredProvinceListsNearbyWithoutDutyMark() {
         val repo = FakePharmacyRepository(nearResult = DataResult.Error(unsupportedProvince))
         val vm = PharmacyViewModel(repo, located, SavedStateHandle()).also { it.loadIfNeeded() }
         pharmacy(vm, PharmacyRecorder())
-        rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("pharmacy_fallback"))
-        rule.onNodeWithTag("pharmacy_fallback").assertIsDisplayed()
+        rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("pharmacy_nearby"))
+        rule.onNodeWithTag("pharmacy_nearby").assertIsDisplayed()
         rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("pharmacy_osm:node/1"))
-        rule.onNodeWithText("Eczane (nöbet durumu bilinmiyor)").assertIsDisplayed()
+        rule.onNodeWithTag("on_duty_osm:node/1").assertDoesNotExist()
     }
 
     @Test
@@ -133,7 +131,7 @@ class PhoneV3ScreensTest {
     // ---------------- earthquakes ----------------
 
     @Test
-    fun earthquakes_disclaimerFirstAndNotificationCta() {
+    fun earthquakes_notificationCtaAsksOnceThenSettings() {
         val env = FakeEnvironment(granted = setOf(PhonePermission.FINE_LOCATION), notificationsOn = false)
         val vm = EarthquakeViewModel(FakeEarthquakeRepository(), FakeSettingsRepository(AppSettings(earthquakeAlertsEnabled = true)), env, SavedStateHandle())
         vm.loadIfNeeded()
@@ -145,8 +143,6 @@ class PhoneV3ScreensTest {
                 EarthquakeScreen(state, onBack = {}, vm = vm, actions = EarthquakeActions({ asked++ }, { settingsOpened++ }, {}))
             }
         }
-        rule.onNodeWithTag("quake_disclaimer").assertIsDisplayed()
-        rule.onNodeWithText("Bu bir erken uyarı sistemi değildir…").assertIsDisplayed()
         rule.onNodeWithTag("quake_notif_button").performClick()
         assertEquals(1, asked)
         vm.onNotificationPermissionResult() // still refused
@@ -167,12 +163,12 @@ class PhoneV3ScreensTest {
             }
         }
         rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("quake_KANDILLI:test2"))
-        rule.onNodeWithText("İlksel çözüm; değerler revize edilebilir").assertIsDisplayed()
+        rule.onNodeWithText("İlksel").assertIsDisplayed()
         rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("quake_filter_4.0"))
         rule.onNodeWithTag("quake_filter_4.0").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("quake_KANDILLI:test2").assertDoesNotExist()
-        rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("quake_attribution"))
+        rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("switch_quake_alerts"))
     }
 
     @Test
@@ -211,6 +207,48 @@ class PhoneV3ScreensTest {
         rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("check_CAR_SPEED"))
     }
 
+    @Test
+    fun compat_carSpeedButtonOpensAppPermissionsAndSideloadShowsMediaOnlyNote() {
+        var appSettings = 0
+        val actions = CompatActions(
+            openAndroidAutoSettings = { AaSettingsOutcome.APP_INFO },
+            openStore = {}, openAppSettings = { appSettings++ }, openLocationSettings = {}, openNotificationSettings = {}, openNotificationAccess = {},
+        )
+        rule.setContent {
+            PhoneTestTheme { CarCompatibilityScreen(CompatUiState(androidAuto = TestData.apps.values.first()), onBack = {}, actions = actions) }
+        }
+        rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("open_car_speed_permission"))
+        rule.onNodeWithTag("open_car_speed_permission").performClick()
+        assertEquals(1, appSettings)
+        rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("aa_play_note"))
+        rule.onNodeWithText("Araç ekranındaki diğer bölümler Google Play üzerinden kurulumda görünür.").assertIsDisplayed()
+    }
+
+    @Test
+    fun compat_playStoreInstallHidesUnknownSourcesSteps() {
+        val actions = CompatActions(
+            openAndroidAutoSettings = { AaSettingsOutcome.APP_INFO },
+            openStore = {}, openAppSettings = {}, openLocationSettings = {}, openNotificationSettings = {}, openNotificationAccess = {},
+        )
+        rule.setContent {
+            PhoneTestTheme {
+                CarCompatibilityScreen(
+                    CompatUiState(androidAuto = TestData.apps.values.first(), installer = "com.android.vending"),
+                    onBack = {}, actions = actions,
+                )
+            }
+        }
+        rule.onNodeWithTag("compat_hero").assertIsDisplayed()
+        rule.onNodeWithTag("aa_play_note").assertDoesNotExist()
+    }
+
+    @Test
+    fun dataSources_listsAttributions() {
+        rule.setContent { PhoneTestTheme { DataSourcesScreen(onBack = {}) } }
+        rule.onNodeWithTag("data_source_0").assertIsDisplayed()
+        rule.onNodeWithText("OpenStreetMap").assertIsDisplayed()
+    }
+
     // ---------------- home: Arabam nerede? ----------------
 
     private fun home(state: HomeUiState, onWalk: (com.innova.drive.core.model.ParkedLocation) -> Boolean) {
@@ -233,7 +271,7 @@ class PhoneV3ScreensTest {
         rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("home_parked_card"))
         rule.onNodeWithText("Arabam nerede?").assertIsDisplayed()
         rule.onNodeWithTag("home_parked_note").assertIsDisplayed()
-        rule.onNodeWithText("Kaydedildi: 1 sa önce", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("1 sa önce", substring = true).assertIsDisplayed()
         rule.onNodeWithTag("home_parked_walk").performClick()
         assertEquals(listOf(TestData.parked), walked)
         rule.onNodeWithTag("home_parked_walk_failed").assertIsDisplayed()

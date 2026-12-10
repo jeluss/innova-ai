@@ -73,8 +73,7 @@ fun ExternalMusicCard(
             access == null -> InlineLoading()
             !granted -> {
                 Text(stringResource(R.string.phone_ext_access_title), style = InnovaTheme.typography.body, color = colors.textPrimary)
-                Spacer(Modifier.height(InnovaTheme.spacing.xs))
-                CardBody(stringResource(R.string.phone_ext_access_body))
+                Spacer(Modifier.height(InnovaTheme.spacing.m))
                 PrimaryButton(
                     stringResource(R.string.phone_ext_open_settings),
                     onOpenAccess,

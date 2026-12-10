@@ -30,6 +30,7 @@ import com.innova.drive.core.model.SpotifyConnectionState
 import com.innova.drive.core.model.ThemeMode
 import com.innova.drive.core.model.UiState
 import com.innova.drive.ui.phone.fakes.FakeEnvironment
+import com.innova.drive.ui.phone.fakes.FakeExternalMediaController
 import com.innova.drive.ui.phone.fakes.FakeLocalMediaRepository
 import com.innova.drive.ui.phone.fakes.FakePlayback
 import com.innova.drive.ui.phone.fakes.FakeRadioRepository
@@ -100,6 +101,7 @@ class PhoneScreenshotTest {
             FakeSafetyController(),
             FakeEnvironment(apps = TestData.apps, granted = setOf(PhonePermission.FINE_LOCATION, PhonePermission.COARSE_LOCATION)),
             FakeStepStore(step.ordinal),
+            FakeExternalMediaController(),
         )
         rule.setContent { PhoneTestTheme { OnboardingFlow(vm, RecordingPlatform().actions) } }
         capture(name)
@@ -124,10 +126,11 @@ class PhoneScreenshotTest {
         capture(name)
     }
 
-    @Test fun onboarding_step2_androidAuto() = onboarding(OnboardingStep.ANDROID_AUTO, "onboarding_2_android_auto")
-    @Test fun onboarding_step3_allScreens() = onboarding(OnboardingStep.AA_ALL_SCREENS, "onboarding_3_all_screens")
-    @Test fun onboarding_step7_fuel() = onboarding(OnboardingStep.FUEL, "onboarding_7_fuel")
-    @Test fun onboarding_step10_summary() = onboarding(OnboardingStep.SUMMARY, "onboarding_10_summary")
+    @Test fun onboarding_step1_welcome() = onboarding(OnboardingStep.WELCOME, "onboarding_1_welcome")
+    @Test fun onboarding_step2_permissions() = onboarding(OnboardingStep.PERMISSIONS, "onboarding_2_permissions")
+    @Test fun onboarding_step3_androidAuto() = onboarding(OnboardingStep.ANDROID_AUTO, "onboarding_3_android_auto")
+    @Test fun onboarding_step4_media() = onboarding(OnboardingStep.MEDIA, "onboarding_4_media")
+    @Test fun onboarding_step5_done() = onboarding(OnboardingStep.DONE, "onboarding_5_done")
 
     @Test fun home() = home("home")
     @Test fun home_light() = home("home_light", ThemeMode.LIGHT)
@@ -180,7 +183,7 @@ class PhoneScreenshotTest {
     fun pharmacy() {
         val vm = PharmacyViewModel(FakePharmacyRepository(), FakeEnvironment(granted = setOf(PhonePermission.FINE_LOCATION)), SavedStateHandle())
         vm.loadIfNeeded()
-        val actions = PharmacyActions({ true }, { true }, { true }, {})
+        val actions = PharmacyActions({ true }, { true }, {})
         rule.setContent { PhoneTestTheme { PharmacyScreen(vm.state.collectAsState().value, {}, vm::select, { vm.refresh() }, actions) } }
         capture("pharmacy")
     }

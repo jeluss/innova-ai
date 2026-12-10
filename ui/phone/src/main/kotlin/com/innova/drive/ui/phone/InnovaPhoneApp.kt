@@ -62,6 +62,7 @@ object PhoneRoutes {
     const val PHARMACY = "home/pharmacy"
     const val EARTHQUAKES = "home/earthquakes"
     const val COMPAT = "settings/compat"
+    const val DATA_SOURCES = "settings/data_sources"
 
     val tabs = listOf(HOME, MEDIA, TRIP, SETTINGS)
 
@@ -137,6 +138,7 @@ private fun PhoneMain(onOpenCarPreview: () -> Unit) {
             composable(PhoneRoutes.PHARMACY) { PharmacyRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.EARTHQUAKES) { EarthquakeRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.COMPAT) { CarCompatibilityRoute(onBack = { nav.popBackStack() }) }
+            composable(PhoneRoutes.DATA_SOURCES) { com.innova.drive.ui.phone.settings.DataSourcesScreen(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.LOCAL_VIDEO) { LocalVideoRoute(playback, onBack = { nav.popBackStack() }, onOpenSources = { nav.go(PhoneRoutes.SOURCES) }) }
         }
         PhoneBottomBar(

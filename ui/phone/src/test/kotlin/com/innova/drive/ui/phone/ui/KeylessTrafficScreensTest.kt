@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.innova.drive.core.model.AppSettings
 import com.innova.drive.core.model.FavoriteKind
 import com.innova.drive.ui.phone.fakes.FakeEnvironment
+import com.innova.drive.ui.phone.fakes.FakeExternalMediaController
 import com.innova.drive.ui.phone.fakes.FakeSafetyController
 import com.innova.drive.ui.phone.fakes.FakeSecretStore
 import com.innova.drive.ui.phone.fakes.FakeSettingsRepository
@@ -101,7 +102,7 @@ class KeylessTrafficScreensTest {
         rule.onNodeWithText("Vazgeç").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("traffic_advanced_keys"))
-        rule.onNodeWithText("Gelişmiş: TomTom anahtarı ile ayrıntılı trafik (isteğe bağlı)").assertIsDisplayed()
+        rule.onNodeWithText("Ayrıntılı trafik (TomTom)").assertIsDisplayed()
         rule.onNodeWithTag("traffic_advanced_keys").performClick()
         assertEquals(listOf("current:HOME", "keys"), events)
     }
@@ -139,7 +140,7 @@ class KeylessTrafficScreensTest {
         rule.setContent { PhoneTestTheme { SettingsRoute(onNavigate = { routes += it }, viewModel = vm) } }
         rule.onNodeWithTag("row_traffic").performClick()
         rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("row_keys"))
-        rule.onNodeWithText("İsteğe bağlı • Spotify, YouTube, TomTom").assertIsDisplayed()
+        rule.onNodeWithText("Spotify, YouTube, TomTom").assertIsDisplayed()
         rule.onNodeWithTag("row_keys").performClick()
         assertEquals(listOf(SettingsLinks.TRAFFIC, SettingsLinks.KEYS), routes)
     }
@@ -152,26 +153,25 @@ class KeylessTrafficScreensTest {
             FakeSafetyController(),
             FakeEnvironment(apps = TestData.apps),
             FakeStepStore(step.ordinal),
+            FakeExternalMediaController(),
         )
         rule.setContent { PhoneTestTheme { OnboardingFlow(vm, RecordingPlatform().actions) } }
         return vm
     }
 
     @Test
-    fun onboarding_weatherTrafficStep_hasNoKeyEntry() {
-        onboarding(OnboardingStep.WEATHER_TRAFFIC)
-        rule.onNodeWithText("Hava durumu ve trafik anahtarsız çalışır.").assertIsDisplayed()
-        rule.onNodeWithTag("onboarding_list").performScrollToNode(hasTestTag("ob_skip_hint"))
-        rule.onNodeWithText("Bu adımı atlayabilirsiniz, her şey anahtarsız çalışır.").assertIsDisplayed()
-        assertEquals(0, rule.onAllNodesWithText("TomTom", substring = true).fetchSemanticsNodes().size)
-        assertEquals(0, rule.onAllNodesWithText("Yapıştırın").fetchSemanticsNodes().size)
+    fun onboarding_neverAsksForTrafficKeys() {
+        onboarding(OnboardingStep.WELCOME)
+        for (step in OnboardingStep.entries) {
+            if (step != OnboardingStep.entries.first()) rule.onNodeWithTag("onboarding_next").performClick()
+            assertEquals(step.name, 0, rule.onAllNodesWithText("TomTom", substring = true).fetchSemanticsNodes().size)
+        }
     }
 
     @Test
-    fun onboarding_spotifyStep_clientIdCollapsedUntilAsked() {
-        onboarding(OnboardingStep.SPOTIFY)
+    fun onboarding_mediaStep_clientIdCollapsedUntilAsked() {
+        onboarding(OnboardingStep.MEDIA)
         assertEquals(0, rule.onAllNodesWithText("Yapıştırın").fetchSemanticsNodes().size)
-        rule.onNodeWithText("Bu adımı atlayabilirsiniz, her şey anahtarsız çalışır.").assertIsDisplayed()
         rule.onNodeWithTag("onboarding_next").assertIsDisplayed()
         rule.onNodeWithTag("onboarding_list").performScrollToNode(hasTestTag("ob_spotify_advanced"))
         rule.onNodeWithTag("ob_spotify_advanced").performClick()

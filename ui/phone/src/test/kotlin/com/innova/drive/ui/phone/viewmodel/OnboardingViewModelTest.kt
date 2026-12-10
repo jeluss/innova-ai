@@ -1,12 +1,12 @@
 package com.innova.drive.ui.phone.viewmodel
 
 import app.cash.turbine.test
-import com.innova.drive.core.model.AppSettings
-import com.innova.drive.core.model.FuelType
+import com.innova.drive.core.model.MediaSessionAccess
 import com.innova.drive.core.model.SecretKey
 import com.innova.drive.ui.phone.MainDispatcherRule
 import com.innova.drive.ui.phone.keepActive
 import com.innova.drive.ui.phone.fakes.FakeEnvironment
+import com.innova.drive.ui.phone.fakes.FakeExternalMediaController
 import com.innova.drive.ui.phone.fakes.FakeSafetyController
 import com.innova.drive.ui.phone.fakes.FakeSecretStore
 import com.innova.drive.ui.phone.fakes.FakeSettingsRepository
@@ -42,14 +42,24 @@ class OnboardingViewModelTest {
     private val env = FakeEnvironment(apps = TestData.apps)
     private val steps = FakeStepStore()
 
-    private fun vm() = OnboardingViewModel(settings, secrets, spotify, safety, env, steps)
+    private val external = FakeExternalMediaController()
+
+    private fun vm(environment: FakeEnvironment = env) = OnboardingViewModel(settings, secrets, spotify, safety, environment, steps, external)
+
+    @Test
+    fun `onboarding has only the five needed steps`() {
+        assertEquals(
+            listOf(OnboardingStep.WELCOME, OnboardingStep.PERMISSIONS, OnboardingStep.ANDROID_AUTO, OnboardingStep.MEDIA, OnboardingStep.DONE),
+            OnboardingStep.entries.toList(),
+        )
+    }
 
     @Test
     fun `resumes at the stored step`() = runTest {
-        steps.step = OnboardingStep.FUEL.ordinal
+        steps.step = OnboardingStep.MEDIA.ordinal
         val vm = vm()
         keepActive(vm.state)
-        assertEquals(OnboardingStep.FUEL, vm.state.value.step)
+        assertEquals(OnboardingStep.MEDIA, vm.state.value.step)
     }
 
     @Test
@@ -57,25 +67,22 @@ class OnboardingViewModelTest {
         val vm = vm()
         keepActive(vm.state)
         vm.back()
-        assertEquals(OnboardingStep.LANGUAGE, vm.state.value.step)
+        assertEquals(OnboardingStep.WELCOME, vm.state.value.step)
         vm.next()
         vm.next()
-        assertEquals(OnboardingStep.AA_ALL_SCREENS, vm.state.value.step)
-        assertEquals(OnboardingStep.AA_ALL_SCREENS.ordinal, steps.step)
-        vm.next()
-        assertEquals(OnboardingStep.PERMISSIONS, vm.state.value.step)
-        vm.back()
-        vm.back()
         assertEquals(OnboardingStep.ANDROID_AUTO, vm.state.value.step)
-        vm.goTo(OnboardingStep.SUMMARY.ordinal)
+        assertEquals(OnboardingStep.ANDROID_AUTO.ordinal, steps.step)
+        vm.back()
+        assertEquals(OnboardingStep.PERMISSIONS, vm.state.value.step)
+        vm.goTo(OnboardingStep.DONE.ordinal)
         vm.next()
-        assertEquals("cannot go past the last step", OnboardingStep.SUMMARY, vm.state.value.step)
+        assertEquals("cannot go past the last step", OnboardingStep.DONE, vm.state.value.step)
     }
 
     @Test
     fun `finish marks onboarding complete and resets the stored step`() = runTest {
         val vm = vm()
-        vm.goTo(OnboardingStep.SUMMARY.ordinal)
+        vm.goTo(OnboardingStep.DONE.ordinal)
         vm.finish()
         assertTrue(settings.state.value.onboardingCompleted)
         assertEquals(0, steps.step)
@@ -109,7 +116,7 @@ class OnboardingViewModelTest {
 
     @Test
     fun `older android has no notification permission to ask for`() = runTest {
-        val old = OnboardingViewModel(settings, secrets, spotify, safety, FakeEnvironment(sdkInt = 31), steps)
+        val old = vm(FakeEnvironment(sdkInt = 31))
         assertFalse(PhonePermission.NOTIFICATIONS in old.permissionsToRequest())
     }
 
@@ -126,56 +133,42 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun `fuel preferences and secrets`() = runTest {
+    fun `optional spotify client id is validated before saving`() = runTest {
         val vm = vm()
-        vm.setFuelType(FuelType.LPG)
-        vm.toggleBrand("po")
-        vm.changeConsumption(-0.5)
-        vm.changeTank(5.0)
-        assertEquals(AppSettings().copy(defaultFuelType = FuelType.LPG, preferredBrands = setOf("po"), consumptionLPer100Km = 6.0, tankCapacityLiters = 55.0), settings.state.value)
         assertEquals(KeyValidation.SPOTIFY_FORMAT, vm.saveSecret(SecretKey.SPOTIFY_CLIENT_ID, "xyz"))
         assertEquals(KeyValidation.OK, vm.saveSecret(SecretKey.SPOTIFY_CLIENT_ID, TestData.SPOTIFY_ID))
         assertEquals(TestData.SPOTIFY_ID, secrets.values.value[SecretKey.SPOTIFY_CLIENT_ID])
     }
 
     @Test
-    fun `car connection is live`() = runTest {
+    fun `car connection and media access are live`() = runTest {
         val vm = vm()
         vm.state.test {
             assertFalse(awaitItem().carConnected)
             safety.mutable.value = SafetyStates.connectedStopped
+            external.accessFlow.value = MediaSessionAccess.GRANTED
             var s = awaitItem()
-            while (!s.carConnected) s = awaitItem()
-            assertTrue(s.carConnected)
+            while (!s.carConnected || s.mediaAccess != MediaSessionAccess.GRANTED) s = awaitItem()
             cancelAndIgnoreRemainingEvents()
         }
-    }
-
-    @Test
-    fun `location check reports a fix or its absence`() = runTest {
-        val vm = vm()
-        keepActive(vm.state)
-        vm.checkLocation()
-        assertEquals(com.innova.drive.ui.phone.onboarding.LocationCheck.Found(TestData.here), vm.state.value.locationCheck)
-        env.location = null
-        vm.checkLocation()
-        assertEquals(com.innova.drive.ui.phone.onboarding.LocationCheck.Unavailable, vm.state.value.locationCheck)
+        vm.refreshEnvironment()
+        assertEquals(1, external.refreshCalls)
     }
 
     @Test
     fun `summary distinguishes ready, optional and action needed`() {
-        val none = buildSummary(EnvironmentSnapshot(), emptySet(), carConnected = false).associate { it.item to it.readiness }
+        val none = buildSummary(EnvironmentSnapshot(), null, carConnected = false).associate { it.item to it.readiness }
         assertEquals(Readiness.ACTION_NEEDED, none[SummaryItem.ANDROID_AUTO])
         assertEquals(Readiness.ACTION_NEEDED, none[SummaryItem.LOCATION])
-        assertEquals(Readiness.OPTIONAL, none[SummaryItem.SPOTIFY])
-        assertEquals(Readiness.OPTIONAL, none[SummaryItem.TRAFFIC])
+        assertEquals(Readiness.OPTIONAL, none[SummaryItem.MEDIA_CONTROL])
         assertEquals(Readiness.OPTIONAL, none[SummaryItem.CAR_CONNECTION])
         assertEquals("sideloaded builds need Unknown sources", Readiness.OPTIONAL, none[SummaryItem.AA_ALL_SCREENS])
         val all = buildSummary(
             EnvironmentSnapshot(TestData.apps[KnownPackages.ANDROID_AUTO], TestData.apps[KnownPackages.GOOGLE_MAPS], null, true, true, true, true, installer = "com.android.vending"),
-            setOf(SecretKey.SPOTIFY_CLIENT_ID, SecretKey.TOMTOM_API_KEY),
+            MediaSessionAccess.GRANTED,
             carConnected = true,
         )
         assertTrue(all.all { it.readiness == Readiness.READY })
+        assertFalse("Play Store installs never need Unknown sources", all.any { it.item == SummaryItem.AA_ALL_SCREENS })
     }
 }

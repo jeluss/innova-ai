@@ -126,10 +126,7 @@ fun MediaHubScreen(
             }
         }
         item(key = "video") {
-            SettingsGroup(
-                stringResource(R.string.phone_video_title),
-                footer = stringResource(if (state.videoAllowed) R.string.phone_video_footer else R.string.phone_video_footer_locked),
-            ) {
+            SettingsGroup(stringResource(R.string.phone_video_title)) {
                 val lock: @Composable () -> Unit = { StatusPill(stringResource(R.string.phone_video_locked), AlertTone.WARNING) }
                 // YouTube = the official app's home page (user request). Same phone video rule: locked while the
                 // connected car is moving.
@@ -178,7 +175,7 @@ fun MediaHubScreen(
         }
         item(key = "inside") {
             // Keyless extras that play inside INNOVA (followed channels, pasted/shared links).
-            SettingsGroup(stringResource(R.string.phone_v3_inside_innova), footer = stringResource(R.string.phone_v3_inside_innova_footer)) {
+            SettingsGroup(stringResource(R.string.phone_v3_inside_innova)) {
                 PhoneRow(
                     stringResource(R.string.phone_v3_youtube_inside),
                     subtitle = stringResource(R.string.phone_video_youtube_sub_keyless),

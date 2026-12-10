@@ -65,7 +65,6 @@ import com.innova.drive.ui.phone.components.enterMotion
 class PharmacyActions(
     val call: (String) -> Boolean,
     val navigate: (Pharmacy) -> Boolean,
-    val openUrl: (String) -> Boolean,
     val openAppSettings: () -> Unit,
 )
 
@@ -92,7 +91,6 @@ fun PharmacyRoute(onBack: () -> Unit, viewModel: PharmacyViewModel = hiltViewMod
                     else -> false
                 }
             },
-            openUrl = { PhoneIntents.openUrl(context, it) },
             openAppSettings = { PhoneIntents.openAppSettings(context) },
         ),
     )
@@ -106,38 +104,29 @@ fun PharmacyScreen(
     onRefresh: () -> Unit,
     actions: PharmacyActions,
 ) {
-    // Where the last call/navigate/open failed: shown right there, so it is never scrolled out of view.
+    // Where the last call/navigate failed: shown on that card, so it is never scrolled out of view.
     var failedAt by rememberSaveable { mutableStateOf<String?>(null) }
     PhoneScreen(
         title = stringResource(R.string.phone_v3_pharmacy_title),
         onBack = onBack,
         actions = { InnovaIconButton(InnovaIcons.Refresh, stringResource(R.string.phone_refresh), onRefresh, Modifier.testTag("pharmacy_refresh")) },
     ) {
-        item(key = "verify") {
-            NoticeCard(
-                title = stringResource(R.string.phone_v3_pharmacy_verify),
-                body = stringResource(R.string.phone_v3_pharmacy_verify_body),
-                tone = AlertTone.WARNING,
-                icon = PhoneIcons.Call,
-                modifier = Modifier.enterMotion(0).testTag("pharmacy_verify"),
-            )
-        }
         item(key = "modes") {
             val options = buildList {
                 add(PharmacyMode.Auto to stringResource(R.string.phone_v3_pharmacy_mode_auto))
                 state.coverage.forEach { add(PharmacyMode.Province(it.plateCode) to it.provinceName) }
                 add(PharmacyMode.Osm to stringResource(R.string.phone_v3_pharmacy_mode_osm))
             }
-            ChoiceChips(options, state.mode, onSelect, testTagPrefix = "pharmacy_mode", tagOf = { it.key() })
+            ChoiceChips(options, state.mode, onSelect, Modifier.enterMotion(0), testTagPrefix = "pharmacy_mode", tagOf = { it.key() })
         }
         when (val c = state.content) {
             UiState.Loading -> item(key = "loading") { Panel(Modifier.fillMaxWidth()) { LoadingSkeleton(rows = 4) } }
             is UiState.Failed -> item(key = "error") {
-                PhoneErrorCard(c.error, onRetry = onRetry(onRefresh), onGrantLocation = actions.openAppSettings, modifier = Modifier.testTag("pharmacy_error"))
+                PhoneErrorCard(c.error, onRetry = onRefresh, onGrantLocation = actions.openAppSettings, modifier = Modifier.testTag("pharmacy_error"))
             }
             is UiState.Ready -> {
                 val list = c.data
-                item(key = "hero") { ListHeader(list, state) }
+                item(key = "hero") { ListHeader(list) }
                 val prov = c.provenance
                 if (c.staleError != null && prov != null) {
                     item(key = "stale") { StaleDataCaption(prov.fetchedAt, zone = LocalPhoneZone.current) }
@@ -147,7 +136,6 @@ fun PharmacyScreen(
                         PhoneEmptyCard(
                             InnovaIcons.Pharmacy,
                             stringResource(if (list.onDuty != null) R.string.phone_v3_pharmacy_empty_duty else R.string.phone_v3_pharmacy_empty_osm),
-                            body = stringResource(R.string.phone_v3_pharmacy_empty_body),
                             actionText = if (list.onDuty != null) stringResource(R.string.phone_v3_pharmacy_show_osm) else null,
                             onAction = if (list.onDuty != null) ({ onSelect(PharmacyMode.Osm) }) else null,
                         )
@@ -168,26 +156,11 @@ fun PharmacyScreen(
                 }
             }
         }
-        item(key = "coverage_title") { SectionTitle(stringResource(R.string.phone_v3_pharmacy_coverage), supporting = stringResource(R.string.phone_v3_pharmacy_coverage_sub)) }
-        if (failedAt == COVERAGE) {
-            item(key = "coverage_failed") { MessageBanner(stringResource(R.string.phone_v3_action_failed), AlertTone.WARNING, { failedAt = null }) }
-        }
-        item(key = "coverage") { CoverageList(state.coverage, onOpen = { failedAt = if (actions.openUrl(it)) null else COVERAGE }) }
-        item(key = "osm_attr") {
-            Text(
-                stringResource(R.string.phone_v3_osm_attribution),
-                style = InnovaTheme.typography.caption,
-                color = InnovaTheme.colors.textTertiary,
-                modifier = Modifier.padding(horizontal = InnovaTheme.spacing.xs),
-            )
-        }
     }
 }
 
-private fun onRetry(onRefresh: () -> Unit): () -> Unit = onRefresh
-
 @Composable
-private fun ListHeader(list: PharmacyList, state: PharmacyUiState) {
+private fun ListHeader(list: PharmacyList) {
     val duty = list.onDuty
     if (duty != null) {
         HeroPanel(Modifier.testTag("pharmacy_duty_header"), accent = InnovaTheme.colors.success) {
@@ -198,40 +171,12 @@ private fun ListHeader(list: PharmacyList, state: PharmacyUiState) {
                     ?: stringResource(R.string.phone_v3_pharmacy_duty_eyebrow),
                 title = stringResource(R.string.phone_v3_pharmacy_duty_title, duty.coverage.provinceName),
             )
-            Spacer(Modifier.height(InnovaTheme.spacing.m))
-            Text(
-                stringResource(R.string.phone_v3_pharmacy_source, duty.coverage.sourceName),
-                style = InnovaTheme.typography.caption,
-                color = InnovaTheme.colors.textSecondary,
-            )
-            Text(duty.coverage.attribution, style = InnovaTheme.typography.caption, color = InnovaTheme.colors.textTertiary)
         }
     } else {
-        NoticeCard(
-            title = stringResource(R.string.phone_v3_pharmacy_unknown_title),
-            body = stringResource(
-                when (list.fallback) {
-                    FallbackReason.PROVINCE_NOT_COVERED -> R.string.phone_v3_pharmacy_fallback_not_covered
-                    FallbackReason.PROVINCE_UNKNOWN -> R.string.phone_v3_pharmacy_fallback_unknown
-                    else -> R.string.phone_v3_pharmacy_fallback_user
-                },
-            ),
-            tone = AlertTone.INFO,
-            icon = InnovaIcons.Info,
-            modifier = Modifier.testTag("pharmacy_fallback"),
-        )
-    }
-    if (!state.hasLocationPermission) {
-        Text(
-            stringResource(R.string.phone_v3_pharmacy_no_location_distance),
-            style = InnovaTheme.typography.caption,
-            color = InnovaTheme.colors.textTertiary,
-            modifier = Modifier.padding(top = InnovaTheme.spacing.s, start = InnovaTheme.spacing.xs),
-        )
+        // Not an official roster: the cards simply carry no "Nöbetçi" mark.
+        SectionTitle(stringResource(R.string.phone_v3_pharmacy_nearby), modifier = Modifier.testTag("pharmacy_nearby"))
     }
 }
-
-private const val COVERAGE = "coverage"
 
 @Composable
 private fun PharmacyCard(
@@ -250,14 +195,10 @@ private fun PharmacyCard(
                 val place = listOfNotNull(p.district, p.distanceMeters?.let { distanceText(it) }).joinToString(" • ")
                 if (place.isNotEmpty()) Text(place, style = InnovaTheme.typography.caption, color = colors.textSecondary)
             }
-            Spacer(Modifier.width(InnovaTheme.spacing.s))
             if (p.dutyStatus == PharmacyDutyStatus.ON_DUTY) {
-                StatusPill(stringResource(R.string.phone_v3_pharmacy_on_duty), AlertTone.SUCCESS)
+                Spacer(Modifier.width(InnovaTheme.spacing.s))
+                StatusPill(stringResource(R.string.phone_v3_pharmacy_on_duty), AlertTone.SUCCESS, Modifier.testTag("on_duty_${p.id}"))
             }
-        }
-        if (p.dutyStatus == PharmacyDutyStatus.UNKNOWN) {
-            Spacer(Modifier.height(InnovaTheme.spacing.xs))
-            StatusPill(stringResource(R.string.phone_v3_pharmacy_status_unknown), AlertTone.INFO, Modifier.testTag("status_unknown"))
         }
         p.address?.let {
             Spacer(Modifier.height(InnovaTheme.spacing.s))
@@ -299,31 +240,6 @@ private fun PharmacyCard(
                 AlertTone.WARNING,
                 onDismissFailure,
                 Modifier.padding(top = InnovaTheme.spacing.s).testTag("action_failed_${p.id}"),
-            )
-        }
-        Text(
-            stringResource(R.string.phone_v3_pharmacy_source, p.sourceName),
-            style = InnovaTheme.typography.caption,
-            color = colors.textTertiary,
-            modifier = Modifier.padding(top = InnovaTheme.spacing.s),
-        )
-    }
-}
-
-@Composable
-private fun CoverageList(coverage: List<PharmacyCoverage>, onOpen: (String) -> Unit) {
-    SettingsGroup(null, footer = stringResource(R.string.phone_v3_pharmacy_coverage_footer)) {
-        if (coverage.isEmpty()) {
-            PhoneRow(stringResource(R.string.phone_v3_pharmacy_coverage_none), icon = InnovaIcons.Info)
-        }
-        coverage.forEachIndexed { i, c ->
-            if (i > 0) GroupDivider()
-            PhoneRow(
-                title = c.provinceName,
-                subtitle = c.sourceName + "\n" + c.attribution,
-                icon = InnovaIcons.Pharmacy,
-                trailing = { InnovaIconButton(PhoneIcons.Web, stringResource(R.string.phone_v3_open_source_site, c.sourceName), { onOpen(c.sourceUrl) }) },
-                modifier = Modifier.testTag("coverage_${c.plateCode}"),
             )
         }
     }

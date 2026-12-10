@@ -119,23 +119,17 @@ fun TvRoute(playback: CarPlayback, onBack: () -> Unit, onOpenSources: () -> Unit
                     VideoLockedPanel(Modifier.videoBox())
                 }
                 ChannelInfo(ch, state.nowNext, onToggleFavorite = { viewModel.toggleFavorite(ch) })
-                if (ch.playlistId == state.communityPlaylistId) CommunityLabel()
             }
         },
     ) {
         val defaultFailed = state.defaultState as? DefaultSourceState.Failed
-        if (state.communityPlaylistId != null) {
+        if (state.communityPlaylistId != null && defaultFailed != null) {
             item(key = "community") {
-                Column {
-                    CommunityLabel()
-                    if (defaultFailed != null) {
-                        Text(
-                            stringResource(R.string.phone_tv_free_failed_cached),
-                            style = InnovaTheme.typography.caption,
-                            color = InnovaTheme.colors.warning,
-                        )
-                    }
-                }
+                Text(
+                    stringResource(R.string.phone_tv_free_failed_cached),
+                    style = InnovaTheme.typography.caption,
+                    color = InnovaTheme.colors.warning,
+                )
             }
         }
         item(key = "search") {
@@ -202,21 +196,6 @@ fun TvRoute(playback: CarPlayback, onBack: () -> Unit, onOpenSources: () -> Unit
                 )
             }
         }
-    }
-}
-
-/** Honest source label for channels of the built-in community list. */
-@Composable
-private fun CommunityLabel() {
-    Row(Modifier.fillMaxWidth().padding(top = InnovaTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        RowIcon(InnovaIcons.Info, tint = InnovaTheme.colors.textTertiary)
-        Spacer(Modifier.width(InnovaTheme.spacing.s))
-        Text(
-            stringResource(R.string.phone_tv_community_label),
-            style = InnovaTheme.typography.caption,
-            color = InnovaTheme.colors.textSecondary,
-            modifier = Modifier.weight(1f).testTag("tv_community_label"),
-        )
     }
 }
 
@@ -350,8 +329,6 @@ fun YouTubeRoute(playback: CarPlayback, onBack: () -> Unit, onOpenKeys: () -> Un
                 }
                 if (linkError != null) {
                     Text(linkErrorText(linkError), style = InnovaTheme.typography.caption, color = InnovaTheme.colors.warning, modifier = Modifier.padding(top = InnovaTheme.spacing.xs))
-                } else {
-                    Text(stringResource(R.string.phone_yt_share_tip), style = InnovaTheme.typography.caption, color = InnovaTheme.colors.textTertiary, modifier = Modifier.padding(top = InnovaTheme.spacing.xs))
                 }
             }
         }
@@ -381,14 +358,13 @@ fun YouTubeRoute(playback: CarPlayback, onBack: () -> Unit, onOpenKeys: () -> Un
                         )
                     }
                 }
-                if (!state.hasKey) {
+                if (!state.hasKey && searchFailed) {
                     Text(
-                        stringResource(if (searchFailed) R.string.phone_yt_search_external_failed else R.string.phone_yt_search_external_body),
+                        stringResource(R.string.phone_yt_search_external_failed),
                         style = InnovaTheme.typography.caption,
-                        color = if (searchFailed) InnovaTheme.colors.warning else InnovaTheme.colors.textTertiary,
+                        color = InnovaTheme.colors.warning,
                         modifier = Modifier.padding(top = InnovaTheme.spacing.xs),
                     )
-                    GhostButton(stringResource(R.string.phone_yt_optional_key), onOpenKeys, modifier = Modifier.testTag("yt_optional_key"))
                 }
             }
         }
@@ -408,7 +384,7 @@ fun YouTubeRoute(playback: CarPlayback, onBack: () -> Unit, onOpenKeys: () -> Un
 
         // ---- channels (public RSS) ----
         item(key = "channels") {
-            SettingsGroup(stringResource(R.string.phone_yt_channels_title), footer = stringResource(R.string.phone_yt_channels_footer)) {
+            SettingsGroup(stringResource(R.string.phone_yt_channels_title)) {
                 if (state.subscriptions.isEmpty()) {
                     Text(
                         stringResource(R.string.phone_yt_channels_empty),
@@ -449,26 +425,21 @@ fun YouTubeRoute(playback: CarPlayback, onBack: () -> Unit, onOpenKeys: () -> Un
                             loading = state.channelAction == ActionState.Running,
                         )
                     }
-                    Text(
-                        when {
-                            channelError != null -> channelErrorText(channelError)
-                            state.channelAdded != null -> stringResource(R.string.phone_yt_channel_added, state.channelAdded!!)
-                            else -> stringResource(R.string.phone_yt_add_channel_help)
-                        },
-                        style = InnovaTheme.typography.caption,
-                        color = when {
-                            channelError != null -> InnovaTheme.colors.warning
-                            state.channelAdded != null -> InnovaTheme.colors.success
-                            else -> InnovaTheme.colors.textTertiary
-                        },
-                        modifier = Modifier.padding(top = InnovaTheme.spacing.xs),
-                    )
+                    val added = state.channelAdded
+                    if (channelError != null || added != null) {
+                        Text(
+                            if (channelError != null) channelErrorText(channelError) else stringResource(R.string.phone_yt_channel_added, added!!),
+                            style = InnovaTheme.typography.caption,
+                            color = if (channelError != null) InnovaTheme.colors.warning else InnovaTheme.colors.success,
+                            modifier = Modifier.padding(top = InnovaTheme.spacing.xs),
+                        )
+                    }
                 }
             }
         }
         if (state.suggested.isNotEmpty()) {
             item(key = "suggested") {
-                SettingsGroup(stringResource(R.string.phone_yt_suggested), footer = stringResource(R.string.phone_yt_suggested_footer)) {
+                SettingsGroup(stringResource(R.string.phone_yt_suggested)) {
                     state.suggested.forEachIndexed { i, c ->
                         if (i > 0) GroupDivider()
                         ListRow(

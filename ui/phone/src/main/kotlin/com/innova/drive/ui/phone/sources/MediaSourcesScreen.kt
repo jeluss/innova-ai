@@ -147,12 +147,11 @@ fun MediaSourcesScreen(state: MediaSourcesUiState, actions: MediaSourcesActions,
 
         // ---- IPTV ----
         item(key = "tv") {
-            SettingsGroup(stringResource(R.string.phone_src_tv_title), footer = stringResource(R.string.phone_src_tv_footer_keyless)) {
+            SettingsGroup(stringResource(R.string.phone_src_tv_title)) {
                 val defaultEnabled = state.defaultSourceEnabled
                 if (defaultEnabled != null) {
                     SwitchRow(
                         title = stringResource(R.string.phone_src_tv_free_switch),
-                        subtitle = stringResource(R.string.phone_tv_community_label),
                         checked = defaultEnabled,
                         onCheckedChange = actions.setDefaultSource,
                         icon = InnovaIcons.LiveTv,
@@ -185,7 +184,7 @@ fun MediaSourcesScreen(state: MediaSourcesUiState, actions: MediaSourcesActions,
 
         // ---- Local folders ----
         item(key = "folders") {
-            SettingsGroup(stringResource(R.string.phone_src_folders_title), footer = stringResource(R.string.phone_src_folders_footer)) {
+            SettingsGroup(stringResource(R.string.phone_src_folders_title)) {
                 val folders = state.folders
                 when {
                     folders == null -> LoadingSkeleton(Modifier.padding(InnovaTheme.spacing.s), rows = 2)
@@ -224,7 +223,7 @@ fun MediaSourcesScreen(state: MediaSourcesUiState, actions: MediaSourcesActions,
 
         // ---- Radio favourites ----
         item(key = "radio") {
-            SettingsGroup(stringResource(R.string.phone_src_radio_title), footer = stringResource(R.string.phone_src_radio_footer)) {
+            SettingsGroup(stringResource(R.string.phone_src_radio_title)) {
                 val favs = state.favorites
                 when {
                     favs == null -> LoadingSkeleton(Modifier.padding(InnovaTheme.spacing.s), rows = 2)

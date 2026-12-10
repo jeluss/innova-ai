@@ -75,6 +75,7 @@ object SettingsLinks {
     const val TRAFFIC = "settings/traffic"
     const val COMPAT = "settings/compat"
     const val EARTHQUAKES = "home/earthquakes"
+    const val DATA_SOURCES = "settings/data_sources"
 }
 
 @Composable
@@ -213,7 +214,7 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
                     stringResource(R.string.phone_v3_speed_limit),
                     s.speedLimitEnabled,
                     vm::setSpeedLimit,
-                    subtitle = stringResource(R.string.phone_v3_speed_limit_note),
+                    subtitle = stringResource(R.string.phone_v3_speed_limit_sub),
                     icon = InnovaIcons.Speed,
                     modifier = Modifier.testTag("switch_speed_limit"),
                 )
@@ -222,7 +223,7 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
                     stringResource(R.string.phone_v3_auto_parking),
                     s.autoSaveParking,
                     vm::setAutoSaveParking,
-                    subtitle = stringResource(R.string.phone_v3_auto_parking_note),
+                    subtitle = stringResource(R.string.phone_v3_auto_parking_sub),
                     icon = PhoneIcons.Parking,
                     modifier = Modifier.testTag("switch_auto_parking"),
                 )
@@ -231,7 +232,7 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
                     stringResource(R.string.phone_v3_pretrip_weather),
                     s.preTripWeatherAlerts,
                     vm::setPreTripWeatherAlerts,
-                    subtitle = stringResource(R.string.phone_v3_pretrip_weather_note),
+                    subtitle = stringResource(R.string.phone_v3_pretrip_weather_sub),
                     icon = InnovaIcons.Weather,
                     modifier = Modifier.testTag("switch_pretrip_weather"),
                 )
@@ -267,7 +268,7 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
             }
         }
         item(key = "aa") {
-            SettingsGroup(stringResource(R.string.phone_settings_android_auto), footer = stringResource(R.string.phone_settings_advanced_footer)) {
+            SettingsGroup(stringResource(R.string.phone_settings_android_auto)) {
                 PhoneRow(
                     title = stringResource(R.string.phone_settings_advanced),
                     subtitle = stringResource(if (s.advancedCarScreenEnabled) R.string.phone_settings_advanced_on else R.string.phone_settings_advanced_off),
@@ -279,8 +280,8 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
             }
         }
         item(key = "advanced_keys") {
-            // API keys are an optional extra; the app never asks for them elsewhere.
-            SettingsGroup(stringResource(R.string.phone_settings_advanced_group), footer = stringResource(R.string.phone_traffic_advanced_line)) {
+
+            SettingsGroup(stringResource(R.string.phone_settings_advanced_group)) {
                 PhoneRow(
                     stringResource(R.string.phone_keys_title),
                     subtitle = stringResource(R.string.phone_settings_keys_optional_sub),
@@ -300,6 +301,17 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
                     icon = PhoneIcons.Restart,
                     showChevron = true,
                     onClick = { confirmRestart = true },
+                )
+            }
+        }
+        item(key = "about") {
+            SettingsGroup(stringResource(R.string.phone_about_title)) {
+                PhoneRow(
+                    stringResource(R.string.phone_about_data_sources),
+                    icon = InnovaIcons.Info,
+                    showChevron = true,
+                    onClick = { onNavigate(SettingsLinks.DATA_SOURCES) },
+                    modifier = Modifier.testTag("row_data_sources"),
                 )
             }
         }

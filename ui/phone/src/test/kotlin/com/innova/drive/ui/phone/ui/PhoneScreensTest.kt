@@ -16,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.innova.drive.core.model.AppSettings
 import com.innova.drive.core.model.SecretKey
 import com.innova.drive.ui.phone.fakes.FakeEnvironment
+import com.innova.drive.ui.phone.fakes.FakeExternalMediaController
 import com.innova.drive.ui.phone.fakes.FakeLocalMediaRepository
 import com.innova.drive.ui.phone.fakes.FakeRadioRepository
 import com.innova.drive.ui.phone.fakes.FakeSafetyController
@@ -60,17 +61,17 @@ class PhoneScreensTest {
     private val obSteps = FakeStepStore()
     private val obSafety = FakeSafetyController()
 
-    private fun onboardingVm() = OnboardingViewModel(obSettings, FakeSecretStore(), FakeSpotifyController(), obSafety, FakeEnvironment(apps = TestData.apps), obSteps)
+    private fun onboardingVm() = OnboardingViewModel(obSettings, FakeSecretStore(), FakeSpotifyController(), obSafety, FakeEnvironment(apps = TestData.apps), obSteps, FakeExternalMediaController())
 
     @Test
     fun onboarding_nextBackAndFinish() {
         val vm = onboardingVm()
         rule.setContent { PhoneTestTheme { OnboardingFlow(vm, RecordingPlatform().actions) } }
         rule.onNodeWithTag("onboarding_title").assertTextEquals("Hoş geldiniz")
-        rule.onNodeWithTag("onboarding_step").assertTextEquals("Adım 1 / 10")
+        rule.onNodeWithTag("onboarding_step").assertTextEquals("Adım 1 / 5")
         rule.onNodeWithTag("onboarding_next").performClick()
-        rule.onNodeWithTag("onboarding_title").assertTextEquals("Android Auto uyumluluğu")
-        rule.onNodeWithTag("onboarding_step").assertTextEquals("Adım 2 / 10")
+        rule.onNodeWithTag("onboarding_title").assertTextEquals("İzinler")
+        rule.onNodeWithTag("onboarding_step").assertTextEquals("Adım 2 / 5")
         assertEquals(1, obSteps.step)
         rule.onNodeWithTag("onboarding_back").performClick()
         rule.onNodeWithTag("onboarding_title").assertTextEquals("Hoş geldiniz")
@@ -102,8 +103,8 @@ class PhoneScreensTest {
     }
 
     @Test
-    fun onboarding_carTestShowsLiveConnection() {
-        obSteps.step = OnboardingStep.CAR_TEST.ordinal
+    fun onboarding_androidAutoStepShowsLiveConnection() {
+        obSteps.step = OnboardingStep.ANDROID_AUTO.ordinal
         val vm = onboardingVm()
         rule.setContent { PhoneTestTheme { OnboardingFlow(vm, RecordingPlatform().actions) } }
         rule.onNodeWithText("Araç bağlı değil").assertIsDisplayed()

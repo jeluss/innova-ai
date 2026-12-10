@@ -87,24 +87,10 @@ fun CarCompatibilityScreen(state: CompatUiState, onBack: (() -> Unit)?, actions:
                     eyebrow = stringResource(R.string.phone_v3_compat_eyebrow),
                     title = if (warnings == 0) stringResource(R.string.phone_v3_compat_all_ok) else stringResource(R.string.phone_v3_compat_n_warnings, warnings),
                 )
-                Spacer(Modifier.height(InnovaTheme.spacing.m))
-                Text(stringResource(R.string.phone_v3_compat_hero_body), style = InnovaTheme.typography.bodySmall, color = InnovaTheme.colors.textSecondary)
             }
         }
-        item(key = "media_only_title") { SectionTitle(stringResource(R.string.phone_v3_aa_media_only_section)) }
-        item(key = "explainer") { AllScreensExplainer(Modifier.enterMotion(1)) }
-        item(key = "install_source") { InstallSourceNote(state.installer) }
-        item(key = "steps") { UnknownSourcesCard(state.androidAuto != null, actions.openAndroidAutoSettings) }
-        item(key = "troubleshoot") {
-            Panel(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.phone_v3_troubleshoot_title), style = InnovaTheme.typography.titleSmall, color = InnovaTheme.colors.textPrimary)
-                Spacer(Modifier.height(InnovaTheme.spacing.m))
-                NumberedSteps(stringArrayResource(R.array.phone_v3_steps_troubleshoot).toList())
-            }
-        }
-        item(key = "checks_title") { SectionTitle(stringResource(R.string.phone_v3_compat_status), supporting = stringResource(R.string.phone_v3_compat_status_sub)) }
         item(key = "checks") {
-            SettingsGroup(null) {
+            SettingsGroup(null, Modifier.enterMotion(1)) {
                 checks.forEachIndexed { i, c ->
                     if (i > 0) GroupDivider()
                     val action = checkAction(c, actions)
@@ -117,6 +103,26 @@ fun CarCompatibilityScreen(state: CompatUiState, onBack: (() -> Unit)?, actions:
                         modifier = Modifier.testTag("check_${c.item.name}"),
                     )
                 }
+            }
+        }
+        item(key = "car_speed_permission") {
+            // CAR_SPEED is granted per app; a refused grant can only be changed in the app's permission settings.
+            SecondaryButton(
+                stringResource(R.string.phone_v3_car_speed_permission),
+                actions.openAppSettings,
+                icon = InnovaIcons.Speed,
+                modifier = Modifier.fillMaxWidth().testTag("open_car_speed_permission"),
+            )
+        }
+        if (!state.fromPlayStore) {
+            item(key = "steps_title") { SectionTitle(stringResource(R.string.phone_v3_aa_media_only_section)) }
+            item(key = "steps") { UnknownSourcesCard(state.androidAuto != null, actions.openAndroidAutoSettings) }
+        }
+        item(key = "troubleshoot") {
+            Panel(Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.phone_v3_troubleshoot_title), style = InnovaTheme.typography.titleSmall, color = InnovaTheme.colors.textPrimary)
+                Spacer(Modifier.height(InnovaTheme.spacing.m))
+                NumberedSteps(stringArrayResource(R.array.phone_v3_steps_troubleshoot).toList())
             }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !state.fromPlayStore) {
@@ -147,16 +153,7 @@ fun CarCompatibilityScreen(state: CompatUiState, onBack: (() -> Unit)?, actions:
                 PhoneRow(stringResource(R.string.phone_v3_tip_reconnect_title), subtitle = stringResource(R.string.phone_v3_tip_reconnect_body), icon = InnovaIcons.Refresh)
                 GroupDivider()
                 PhoneRow(stringResource(R.string.phone_v3_tip_battery_title), subtitle = stringResource(R.string.phone_v3_tip_battery_body), icon = PhoneIcons.Battery)
-                GroupDivider()
-                PhoneRow(stringResource(R.string.phone_v3_tip_icons_title), subtitle = stringResource(R.string.phone_v3_tip_icons_body), icon = PhoneIcons.Apps)
             }
-        }
-        item(key = "honesty") {
-            Text(
-                stringResource(R.string.phone_v3_compat_footer),
-                style = InnovaTheme.typography.caption,
-                color = InnovaTheme.colors.textTertiary,
-            )
         }
     }
 }
@@ -169,6 +166,7 @@ private fun checkAction(c: CompatCheck, a: CompatActions): (() -> Unit)? = when 
     c.item == CompatItem.LOCATION_SERVICE -> a.openLocationSettings
     c.item == CompatItem.NOTIFICATIONS -> a.openNotificationSettings
     c.item == CompatItem.MEDIA_ACCESS -> a.openNotificationAccess
+    c.item == CompatItem.CAR_SPEED && c.status == CheckStatus.WARNING -> a.openAppSettings
     else -> null
 }
 

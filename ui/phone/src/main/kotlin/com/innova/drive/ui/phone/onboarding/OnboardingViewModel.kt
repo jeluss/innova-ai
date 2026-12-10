@@ -4,8 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.innova.drive.core.model.AppSettings
 import com.innova.drive.core.model.DataResult
-import com.innova.drive.core.model.FuelType
-import com.innova.drive.core.model.GeoPoint
+import com.innova.drive.core.model.ExternalMediaController
+import com.innova.drive.core.model.MediaSessionAccess
 import com.innova.drive.core.model.SafetyController
 import com.innova.drive.core.model.SecretKey
 import com.innova.drive.core.model.SecretStore
@@ -22,7 +22,6 @@ import com.innova.drive.ui.phone.platform.KnownPackages
 import com.innova.drive.ui.phone.platform.OnboardingStepStore
 import com.innova.drive.ui.phone.platform.PhoneEnvironment
 import com.innova.drive.ui.phone.platform.PhonePermission
-import com.innova.drive.ui.phone.settings.SettingsLimits
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,7 +34,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class OnboardingStep { LANGUAGE, ANDROID_AUTO, AA_ALL_SCREENS, PERMISSIONS, SPOTIFY, LOCATION, FUEL, WEATHER_TRAFFIC, CAR_TEST, SUMMARY }
+/** Only what is needed to get going; everything else lives in Ayarlar. */
+enum class OnboardingStep { WELCOME, PERMISSIONS, ANDROID_AUTO, MEDIA, DONE }
 
 /** What the device currently looks like; re-read whenever the user comes back to the app. */
 data class EnvironmentSnapshot(
@@ -46,26 +46,19 @@ data class EnvironmentSnapshot(
     val notificationsGranted: Boolean = false,
     val fineLocation: Boolean = false,
     val coarseLocation: Boolean = false,
-    /** Installer package of INNOVA; null = sideloaded (Android Auto "Unknown sources" needed). */
+    /** Installer package of INNOVA; not the Play Store → Android Auto needs "Bilinmeyen kaynaklar". */
     val installer: String? = null,
 ) {
     val anyLocation: Boolean get() = fineLocation || coarseLocation
     val fromPlayStore: Boolean get() = KnownInstallers.isPlayStore(installer)
 }
 
-sealed interface LocationCheck {
-    data object Idle : LocationCheck
-    data object Running : LocationCheck
-    data class Found(val point: GeoPoint) : LocationCheck
-    data object Unavailable : LocationCheck
-}
-
-enum class SummaryItem { LANGUAGE, ANDROID_AUTO, AA_ALL_SCREENS, GOOGLE_MAPS, NOTIFICATIONS, LOCATION, SPOTIFY, FUEL, WEATHER, TRAFFIC, CAR_CONNECTION }
+enum class SummaryItem { ANDROID_AUTO, AA_ALL_SCREENS, GOOGLE_MAPS, LOCATION, NOTIFICATIONS, MEDIA_CONTROL, CAR_CONNECTION }
 enum class Readiness { READY, OPTIONAL, ACTION_NEEDED }
 data class SummaryEntry(val item: SummaryItem, val readiness: Readiness)
 
 data class OnboardingUiState(
-    val step: OnboardingStep = OnboardingStep.LANGUAGE,
+    val step: OnboardingStep = OnboardingStep.WELCOME,
     val settings: AppSettings? = null,
     val environment: EnvironmentSnapshot = EnvironmentSnapshot(),
     /** Permissions were requested at least once in this wizard; afterwards we only offer system settings. */
@@ -73,31 +66,26 @@ data class OnboardingUiState(
     val configuredKeys: Set<SecretKey> = emptySet(),
     val spotifyConnection: SpotifyConnectionState = SpotifyConnectionState.NOT_CONFIGURED,
     val spotifyTest: ActionState = ActionState.Idle,
+    val mediaAccess: MediaSessionAccess? = null,
     val carConnected: Boolean = false,
-    val locationCheck: LocationCheck = LocationCheck.Idle,
     val savedKey: SecretKey? = null,
 ) {
     val isFirst: Boolean get() = step.ordinal == 0
-    val isLast: Boolean get() = step == OnboardingStep.SUMMARY
-    val summary: List<SummaryEntry> get() = buildSummary(environment, configuredKeys, carConnected)
+    val isLast: Boolean get() = step == OnboardingStep.DONE
+    val summary: List<SummaryEntry> get() = buildSummary(environment, mediaAccess, carConnected)
 }
 
 /** Pure readiness summary shown on the last step. */
-fun buildSummary(env: EnvironmentSnapshot, keys: Set<SecretKey>, carConnected: Boolean): List<SummaryEntry> = listOf(
-    SummaryEntry(SummaryItem.LANGUAGE, Readiness.READY),
-    SummaryEntry(SummaryItem.ANDROID_AUTO, if (env.androidAuto != null) Readiness.READY else Readiness.ACTION_NEEDED),
-    // "Unknown sources" cannot be read from the phone; Play Store installs do not need it.
-    SummaryEntry(SummaryItem.AA_ALL_SCREENS, if (env.fromPlayStore) Readiness.READY else Readiness.OPTIONAL),
-    SummaryEntry(SummaryItem.GOOGLE_MAPS, if (env.googleMaps != null) Readiness.READY else Readiness.ACTION_NEEDED),
-    SummaryEntry(SummaryItem.NOTIFICATIONS, if (!env.notificationsApply || env.notificationsGranted) Readiness.READY else Readiness.OPTIONAL),
-    SummaryEntry(SummaryItem.LOCATION, if (env.anyLocation) Readiness.READY else Readiness.ACTION_NEEDED),
-    SummaryEntry(SummaryItem.SPOTIFY, if (SecretKey.SPOTIFY_CLIENT_ID in keys) Readiness.READY else Readiness.OPTIONAL),
-    SummaryEntry(SummaryItem.FUEL, Readiness.READY),
-    SummaryEntry(SummaryItem.WEATHER, if (env.anyLocation) Readiness.READY else Readiness.ACTION_NEEDED),
-    // Keyless: Google Maps shows live traffic (no TomTom key needed).
-    SummaryEntry(SummaryItem.TRAFFIC, if (env.googleMaps != null) Readiness.READY else Readiness.OPTIONAL),
-    SummaryEntry(SummaryItem.CAR_CONNECTION, if (carConnected) Readiness.READY else Readiness.OPTIONAL),
-)
+fun buildSummary(env: EnvironmentSnapshot, mediaAccess: MediaSessionAccess?, carConnected: Boolean): List<SummaryEntry> = buildList {
+    add(SummaryEntry(SummaryItem.ANDROID_AUTO, if (env.androidAuto != null) Readiness.READY else Readiness.ACTION_NEEDED))
+    // Play Store installs never need "Bilinmeyen kaynaklar"; for others the phone cannot read the switch.
+    if (!env.fromPlayStore) add(SummaryEntry(SummaryItem.AA_ALL_SCREENS, Readiness.OPTIONAL))
+    add(SummaryEntry(SummaryItem.GOOGLE_MAPS, if (env.googleMaps != null) Readiness.READY else Readiness.ACTION_NEEDED))
+    add(SummaryEntry(SummaryItem.LOCATION, if (env.anyLocation) Readiness.READY else Readiness.ACTION_NEEDED))
+    add(SummaryEntry(SummaryItem.NOTIFICATIONS, if (!env.notificationsApply || env.notificationsGranted) Readiness.READY else Readiness.OPTIONAL))
+    add(SummaryEntry(SummaryItem.MEDIA_CONTROL, if (mediaAccess == MediaSessionAccess.GRANTED) Readiness.READY else Readiness.OPTIONAL))
+    add(SummaryEntry(SummaryItem.CAR_CONNECTION, if (carConnected) Readiness.READY else Readiness.OPTIONAL))
+}
 
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
@@ -107,24 +95,33 @@ class OnboardingViewModel @Inject constructor(
     safety: SafetyController,
     private val environment: PhoneEnvironment,
     private val stepStore: OnboardingStepStore,
+    private val external: ExternalMediaController,
 ) : ViewModel() {
 
     private val local = MutableStateFlow(
         OnboardingUiState(
-            step = OnboardingStep.entries.getOrElse(stepStore.load()) { OnboardingStep.LANGUAGE },
+            step = OnboardingStep.entries.getOrElse(stepStore.load()) { OnboardingStep.WELCOME },
             environment = snapshot(),
         ),
     )
+
+    private val carAndMedia = combine(
+        safety.state.map { it.carConnected },
+        external.access.map<MediaSessionAccess, MediaSessionAccess?> { it }.catch { emit(null) },
+    ) { car, media -> car to media }
 
     val state: StateFlow<OnboardingUiState> = combine(
         local,
         settingsRepository.settings,
         secrets.observeConfigured(),
         spotify.connectionState.catch { emit(SpotifyConnectionState.ERROR) },
-        safety.state.map { it.carConnected },
-    ) { l, s, keys, conn, car ->
-        l.copy(settings = s, configuredKeys = keys, spotifyConnection = conn, carConnected = car)
+        carAndMedia,
+    ) { l, s, keys, conn, (car, media) ->
+        l.copy(settings = s, configuredKeys = keys, spotifyConnection = conn, carConnected = car, mediaAccess = media)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), local.value)
+
+    /** Flattened listener component for the "Bildirim erişimi" deep link. */
+    val listenerComponent: String? get() = runCatching { external.listenerComponent }.getOrNull()
 
     private fun snapshot() = EnvironmentSnapshot(
         androidAuto = environment.installedApp(KnownPackages.ANDROID_AUTO),
@@ -159,9 +156,12 @@ class OnboardingViewModel @Inject constructor(
 
     // ---- environment / permissions ----
 
-    fun refreshEnvironment() = local.update { it.copy(environment = snapshot()) }
+    fun refreshEnvironment() {
+        local.update { it.copy(environment = snapshot()) }
+        runCatching { external.refreshAccess() }
+    }
 
-    /** Requested permissions so far; the UI launches the system dialog only for these. */
+    /** Permissions still missing; the UI launches the system dialog only for these. */
     fun permissionsToRequest(): List<PhonePermission> {
         val env = local.value.environment
         return buildList {
@@ -185,20 +185,7 @@ class OnboardingViewModel @Inject constructor(
         if (current != tag) environment.applyLanguage(tag)
     }
 
-    // ---- fuel preferences ----
-
-    private fun updateSettings(transform: (AppSettings) -> AppSettings) {
-        viewModelScope.launch { settingsRepository.update(transform) }
-    }
-
-    fun setFuelType(type: FuelType) = updateSettings { it.copy(defaultFuelType = type) }
-    fun toggleBrand(brand: String) = updateSettings {
-        it.copy(preferredBrands = if (brand in it.preferredBrands) it.preferredBrands - brand else it.preferredBrands + brand)
-    }
-    fun changeConsumption(delta: Double) = updateSettings { it.copy(consumptionLPer100Km = SettingsLimits.consumption(it.consumptionLPer100Km + delta)) }
-    fun changeTank(delta: Double) = updateSettings { it.copy(tankCapacityLiters = SettingsLimits.tank(it.tankCapacityLiters + delta)) }
-
-    // ---- secrets (optional Spotify client id; TomTom only under Ayarlar › Gelişmiş) ----
+    // ---- optional Spotify client id (advanced) ----
 
     fun saveSecret(key: SecretKey, raw: String): KeyValidation {
         val v = KeyValidator.validate(key, raw)
@@ -219,16 +206,6 @@ class OnboardingViewModel @Inject constructor(
             local.update {
                 it.copy(spotifyTest = if (r is DataResult.Error) ActionState.Failed(r.error) else ActionState.Done)
             }
-        }
-    }
-
-    // ---- location ----
-
-    fun checkLocation() {
-        local.update { it.copy(locationCheck = LocationCheck.Running) }
-        viewModelScope.launch {
-            val p = environment.currentLocation()
-            local.update { it.copy(locationCheck = if (p != null) LocationCheck.Found(p) else LocationCheck.Unavailable) }
         }
     }
 }

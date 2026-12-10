@@ -106,22 +106,13 @@ fun EarthquakeScreen(state: EarthquakeUiState, onBack: (() -> Unit)?, vm: Earthq
         onBack = onBack,
         actions = { InnovaIconButton(InnovaIcons.Refresh, stringResource(R.string.phone_refresh), { vm.refresh() }, Modifier.testTag("quake_refresh")) },
     ) {
-        item(key = "disclaimer") {
-            NoticeCard(
-                title = stringResource(R.string.phone_v3_quake_disclaimer_title),
-                body = stringResource(R.string.phone_v3_quake_disclaimer_body),
-                tone = AlertTone.WARNING,
-                modifier = Modifier.enterMotion(0).testTag("quake_disclaimer"),
-            )
-        }
         if (state.notificationsBlocked) {
             item(key = "notif_cta") {
                 NoticeCard(
                     title = stringResource(R.string.phone_v3_quake_notif_missing),
-                    body = stringResource(R.string.phone_v3_quake_notif_missing_body),
-                    tone = AlertTone.DANGER,
+                    tone = AlertTone.WARNING,
                     icon = PhoneIcons.Notifications,
-                    modifier = Modifier.testTag("quake_notif_cta"),
+                    modifier = Modifier.enterMotion(0).testTag("quake_notif_cta"),
                 ) {
                     Spacer(Modifier.height(InnovaTheme.spacing.xs))
                     val firstAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !state.notificationPermissionRequested
@@ -134,10 +125,7 @@ fun EarthquakeScreen(state: EarthquakeUiState, onBack: (() -> Unit)?, vm: Earthq
                 }
             }
         }
-        item(key = "alerts") { AlertSettings(state.settings, state.hasLocationPermission, vm, actions) }
-        item(key = "list_title") {
-            SectionTitle(stringResource(R.string.phone_v3_quake_recent), supporting = stringResource(R.string.phone_v3_quake_recent_sub))
-        }
+        item(key = "list_title") { SectionTitle(stringResource(R.string.phone_v3_quake_recent)) }
         item(key = "filters") {
             ChoiceChips(
                 EarthquakeLimits.filters.map { it to if (it == 0.0) stringResource(R.string.phone_v3_quake_filter_all) else stringResource(R.string.phone_v3_quake_filter_min, oneDecimal(it)) },
@@ -156,23 +144,12 @@ fun EarthquakeScreen(state: EarthquakeUiState, onBack: (() -> Unit)?, vm: Earthq
                 if (f.staleError != null && prov != null) {
                     item(key = "stale") { StaleDataCaption(prov.fetchedAt, zone = LocalPhoneZone.current) }
                 }
-                f.data.failedSources.keys.takeIf { it.isNotEmpty() }?.let { failed ->
-                    item(key = "partial") {
-                        NoticeCard(
-                            title = stringResource(R.string.phone_v3_quake_partial, failed.map { sourceShort(it) }.joinToString(", ")),
-                            tone = AlertTone.INFO,
-                            modifier = Modifier.testTag("quake_partial"),
-                        )
-                    }
-                }
                 val events = state.visibleEvents
                 if (events.isEmpty()) {
-                    item(key = "empty") {
-                        PhoneEmptyCard(PhoneIcons.Earthquake, stringResource(R.string.phone_v3_quake_empty), body = stringResource(R.string.phone_v3_quake_empty_body))
-                    }
+                    item(key = "empty") { PhoneEmptyCard(PhoneIcons.Earthquake, stringResource(R.string.phone_v3_quake_empty)) }
                 } else {
                     item(key = "events") {
-                        SettingsGroup(null) {
+                        SettingsGroup(null, Modifier.enterMotion(1)) {
                             events.forEachIndexed { i, e ->
                                 if (i > 0) GroupDivider()
                                 QuakeRow(e)
@@ -182,20 +159,13 @@ fun EarthquakeScreen(state: EarthquakeUiState, onBack: (() -> Unit)?, vm: Earthq
                 }
             }
         }
-        item(key = "attribution") {
-            Text(
-                stringResource(R.string.phone_v3_quake_attribution),
-                style = InnovaTheme.typography.caption,
-                color = InnovaTheme.colors.textTertiary,
-                modifier = Modifier.padding(horizontal = InnovaTheme.spacing.xs).testTag("quake_attribution"),
-            )
-        }
+        item(key = "alerts") { AlertSettings(state.settings, state.hasLocationPermission, vm, actions) }
     }
 }
 
 @Composable
 private fun AlertSettings(s: AppSettings?, hasLocation: Boolean, vm: EarthquakeViewModel, actions: EarthquakeActions) {
-    SettingsGroup(stringResource(R.string.phone_v3_quake_alerts_group), footer = stringResource(R.string.phone_v3_quake_alerts_footer)) {
+    SettingsGroup(stringResource(R.string.phone_v3_quake_alerts_group)) {
         if (s == null) {
             LoadingSkeleton(rows = 2)
             return@SettingsGroup
@@ -204,7 +174,6 @@ private fun AlertSettings(s: AppSettings?, hasLocation: Boolean, vm: EarthquakeV
             stringResource(R.string.phone_v3_quake_alerts),
             s.earthquakeAlertsEnabled,
             vm::setAlertsEnabled,
-            subtitle = stringResource(R.string.phone_v3_quake_alerts_sub),
             icon = PhoneIcons.Notifications,
             modifier = Modifier.testTag("switch_quake_alerts"),
         )
@@ -212,7 +181,7 @@ private fun AlertSettings(s: AppSettings?, hasLocation: Boolean, vm: EarthquakeV
             GroupDivider()
             StepperRow(
                 stringResource(R.string.phone_v3_quake_min_mag),
-                stringResource(R.string.phone_v3_quake_min_mag_sub),
+                null,
                 stringResource(R.string.phone_v3_quake_mag_value, oneDecimal(s.earthquakeMinMagnitude)),
                 onMinus = { vm.changeMinMagnitude(-EarthquakeLimits.MAG_STEP) },
                 onPlus = { vm.changeMinMagnitude(EarthquakeLimits.MAG_STEP) },
@@ -222,7 +191,7 @@ private fun AlertSettings(s: AppSettings?, hasLocation: Boolean, vm: EarthquakeV
             GroupDivider()
             StepperRow(
                 stringResource(R.string.phone_v3_quake_distance),
-                stringResource(R.string.phone_v3_quake_distance_sub),
+                null,
                 stringResource(R.string.phone_v3_km_value, s.earthquakeMaxDistanceKm.roundToInt()),
                 onMinus = { vm.changeMaxDistance(-EarthquakeLimits.DIST_STEP) },
                 onPlus = { vm.changeMaxDistance(EarthquakeLimits.DIST_STEP) },
@@ -233,7 +202,6 @@ private fun AlertSettings(s: AppSettings?, hasLocation: Boolean, vm: EarthquakeV
                 GroupDivider()
                 com.innova.drive.ui.phone.components.PhoneRow(
                     stringResource(R.string.phone_v3_quake_needs_location),
-                    subtitle = stringResource(R.string.phone_v3_quake_needs_location_body),
                     icon = InnovaIcons.Places,
                     iconTint = InnovaTheme.colors.warning,
                     showChevron = true,
@@ -249,14 +217,6 @@ private fun magnitudeTone(m: Double): AlertTone = when {
     m >= 4.0 -> AlertTone.WARNING
     else -> AlertTone.INFO
 }
-
-@Composable
-private fun sourceShort(s: EarthquakeSource): String = stringResource(
-    when (s) {
-        EarthquakeSource.AFAD -> R.string.phone_v3_src_afad
-        EarthquakeSource.KANDILLI -> R.string.phone_v3_src_kandilli
-    },
-)
 
 /** Kandilli marks first automatic solutions "İlksel"; they are revised later. */
 fun isProvisional(e: Earthquake): Boolean =
@@ -282,13 +242,10 @@ private fun QuakeRow(e: Earthquake) {
                 e.distanceKm?.let { stringResource(R.string.phone_v3_quake_away, it.roundToInt()) },
             )
             Text(parts.joinToString(" • "), style = InnovaTheme.typography.caption, color = colors.textSecondary)
-            // Each agency's own magnitude, as published.
-            val byAgency = e.reports.distinctBy { it.source }.map { r ->
-                stringResource(R.string.phone_v3_quake_agency_mag, sourceShort(r.source), oneDecimal(r.magnitude), r.magnitudeType)
-            }.joinToString("  ·  ")
-            Text(byAgency, style = InnovaTheme.typography.caption, color = colors.textTertiary)
-            if (isProvisional(e)) InfoPill(stringResource(R.string.phone_v3_quake_provisional), color = colors.warning)
+        }
+        if (isProvisional(e)) {
+            Spacer(Modifier.width(InnovaTheme.spacing.s))
+            InfoPill(stringResource(R.string.phone_v3_quake_provisional), color = colors.warning)
         }
     }
 }
-

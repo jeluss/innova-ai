@@ -5,13 +5,11 @@
     <string name="phone_v3_available">Var</string>
     <string name="phone_v3_unavailable">Yok</string>
     <string name="phone_v3_status_info">Bilgi</string>
-    <string name="phone_v3_action_failed">İşlem açılamadı. Bu telefonda uygun bir uygulama bulunamadı.</string>
+    <string name="phone_v3_action_failed">Bu işlem için uygun uygulama yok.</string>
     <string name="phone_v3_open_app_info">INNOVA uygulama bilgisini aç</string>
     <string name="phone_v3_open_location_settings">Konum ayarlarını aç</string>
     <string name="phone_v3_open_notification_settings">Bildirim ayarlarını aç</string>
-    <string name="phone_v3_open_source_site">%1$s sitesini aç</string>
     <string name="phone_v3_km_value">%1$d km</string>
-    <string name="phone_v3_osm_attribution">Eczane konumları: © OpenStreetMap katkıda bulunanlar (ODbL). OSM\'de nöbet bilgisi yoktur.</string>
 
     <!-- Greeting / time -->
     <string name="phone_v3_greeting_morning">Günaydın</string>
@@ -24,224 +22,201 @@
 
     <!-- Errors: one clear title + what helps, for every AppError -->
     <string name="phone_v3_err_network_title">İnternet bağlantısı yok</string>
-    <string name="phone_v3_err_network_body">Mobil veri veya Wi‑Fi açık mı? Bağlantı gelince yeniden deneyin.</string>
-    <string name="phone_v3_err_timeout_title">Kaynak zamanında yanıt vermedi</string>
-    <string name="phone_v3_err_timeout_body">Sunucu şu an yavaş. Birkaç saniye sonra tekrar deneyin.</string>
-    <string name="phone_v3_err_http_title">Kaynak hata döndürdü (%1$d)</string>
-    <string name="phone_v3_err_http_body">Sorun veri kaynağının tarafında. Biraz sonra tekrar deneyin.</string>
+    <string name="phone_v3_err_network_body">Bağlantı gelince yeniden deneyin.</string>
+    <string name="phone_v3_err_timeout_title">Sunucu yanıt vermedi</string>
+    <string name="phone_v3_err_timeout_body">Birkaç saniye sonra tekrar deneyin.</string>
+    <string name="phone_v3_err_http_title">Sunucu hatası (%1$d)</string>
+    <string name="phone_v3_err_http_body">Biraz sonra tekrar deneyin.</string>
     <string name="phone_v3_err_rate_title">Çok sık istek gönderildi</string>
-    <string name="phone_v3_err_rate_body">Kaynak kısa bir bekleme istiyor. Bir dakika sonra tekrar deneyin.</string>
-    <string name="phone_v3_err_rate_body_seconds">Kaynak %1$d saniye beklemeyi istiyor; sonra tekrar deneyin.</string>
+    <string name="phone_v3_err_rate_body">Bir dakika sonra tekrar deneyin.</string>
+    <string name="phone_v3_err_rate_body_seconds">%1$d saniye sonra tekrar deneyin.</string>
     <string name="phone_v3_err_missing_key_title">%1$s anahtarı gerekli</string>
-    <string name="phone_v3_err_missing_key_body">İsteğe bağlı anahtarı Ayarlar › Gelişmiş › API anahtarları bölümünden ekleyebilirsiniz.</string>
+    <string name="phone_v3_err_missing_key_body">Ayarlar › Gelişmiş › API anahtarları</string>
     <string name="phone_v3_err_invalid_key_title">%1$s anahtarı geçersiz</string>
-    <string name="phone_v3_err_invalid_key_body">Anahtarı kontrol edip API anahtarları ekranında yeniden kaydedin.</string>
+    <string name="phone_v3_err_invalid_key_body">Anahtarı API anahtarları ekranında yeniden kaydedin.</string>
     <string name="phone_v3_err_perm_title">Gerekli izin verilmedi</string>
-    <string name="phone_v3_err_perm_body">İzni uygulama ayarlarından verebilirsiniz.</string>
+    <string name="phone_v3_err_perm_body">Uygulama ayarlarından izin verin.</string>
     <string name="phone_v3_err_perm_location_title">Konum izni gerekli</string>
-    <string name="phone_v3_err_perm_location_body">Yakındaki sonuçlar için INNOVA\'ya konum izni verin. Konum yalnızca bu cihazda kullanılır.</string>
+    <string name="phone_v3_err_perm_location_body">Yakındaki sonuçlar için konum izni verin.</string>
     <string name="phone_v3_err_perm_notif_title">Bildirim izni yok</string>
-    <string name="phone_v3_err_perm_notif_body">Uyarıların görünmesi için INNOVA bildirimlerini açın.</string>
+    <string name="phone_v3_err_perm_notif_body">INNOVA bildirimlerini açın.</string>
     <string name="phone_v3_err_location_title">Konum alınamadı</string>
-    <string name="phone_v3_err_location_body">Telefonun konum hizmeti açık mı? Açık alanda birkaç saniye bekleyip tekrar deneyin.</string>
-    <string name="phone_v3_err_unsupported_title">Burada veri kaynağı yok</string>
-    <string name="phone_v3_err_unsupported_body">Bu özellik için bu bölgede doğrulanmış bir kaynak bulunmuyor.</string>
+    <string name="phone_v3_err_location_body">Konum hizmetini açıp tekrar deneyin.</string>
+    <string name="phone_v3_err_unsupported_title">Bu bölgede kullanılamıyor</string>
+    <string name="phone_v3_err_unsupported_body">Başka bir seçenek deneyin.</string>
     <string name="phone_v3_err_no_data_title">Veri bulunamadı</string>
-    <string name="phone_v3_err_no_data_body">Kaynak bu sorgu için şu an veri yayımlamıyor.</string>
+    <string name="phone_v3_err_no_data_body">Şu an gösterilecek veri yok.</string>
     <string name="phone_v3_err_parse_title">Veri okunamadı</string>
-    <string name="phone_v3_err_parse_body">Kaynağın biçimi değişmiş olabilir. Sorun sürerse Tanılama raporunu paylaşın.</string>
+    <string name="phone_v3_err_parse_body">Daha sonra tekrar deneyin.</string>
     <string name="phone_v3_err_unknown_title">Beklenmeyen bir hata oluştu</string>
-    <string name="phone_v3_err_unknown_body">Tekrar deneyin; sorun sürerse uygulamayı kapatıp açın.</string>
+    <string name="phone_v3_err_unknown_body">Tekrar deneyin.</string>
 
     <!-- Home -->
     <string name="phone_v3_home_quick">Hızlı erişim</string>
     <string name="phone_v3_home_motion">Hareket</string>
     <string name="phone_v3_home_speed_signal">Araç hız bilgisi</string>
-    <string name="phone_v3_home_media_only_link">Araçta yalnızca medya mı görünüyor?</string>
+    <string name="phone_v3_home_media_only_link">Araç uyumluluğu</string>
     <string name="phone_v3_tile_pharmacy_sub">Nöbetçi ve yakındaki eczaneler</string>
     <string name="phone_v3_tile_quake_sub">Son depremler, bildirimler</string>
     <string name="phone_v3_tile_sources_sub">TV listeleri, klasörler</string>
     <string name="phone_v3_tile_compat_sub">Kurulum ve sorun giderme</string>
 
     <!-- Media hub: YouTube -->
-    <string name="phone_v3_youtube_app_sub">YouTube uygulamasında ana sayfa açılır</string>
-    <string name="phone_v3_youtube_open_failed">YouTube açılamadı: ne YouTube uygulaması ne de bir tarayıcı bulundu.</string>
+    <string name="phone_v3_youtube_app_sub">YouTube uygulamasında açılır</string>
+    <string name="phone_v3_youtube_open_failed">YouTube açılamadı.</string>
     <string name="phone_v3_inside_innova">INNOVA içinde</string>
-    <string name="phone_v3_inside_innova_footer">Takip ettiğiniz kanallar, yapıştırılan ve \"Paylaş → INNOVA Drive\" ile gelen bağlantılar INNOVA\'nın oynatıcısında açılır.</string>
-    <string name="phone_v3_youtube_inside">YouTube kanallarım ve bağlantılar</string>
+    <string name="phone_v3_youtube_inside">Kanallarım ve bağlantılar</string>
 
     <!-- Settings -->
-    <string name="phone_v3_speed_limit">Hız sınırı göstergesi</string>
-    <string name="phone_v3_speed_limit_note">OSM verisi; yol levhaları her zaman geçerlidir. Hız kamerası uyarısı yasal nedenlerle yoktur (KTY md. 101).</string>
-    <string name="phone_v3_quake_row_on">Açık • deprem listesi ve eşikler</string>
-    <string name="phone_v3_quake_row_off">Kapalı • deprem listesi ve eşikler</string>
+    <string name="phone_v3_speed_limit">Hız sınırı</string>
+    <string name="phone_v3_quake_row_on">Açık</string>
+    <string name="phone_v3_quake_row_off">Kapalı</string>
 
     <!-- Android Auto: all screens -->
-    <string name="phone_v3_ob_all_screens_title">Android Auto\'da tüm ekranları göster</string>
-    <string name="phone_v3_ob_all_screens_sub">Akaryakıt, hava ve yakındaki yerler ekranlarının araçta görünmesi için bir kez yapılacak ayar.</string>
-    <string name="phone_v3_ob_aa_two_parts_title">INNOVA araçta iki parçadan oluşur</string>
-    <string name="phone_v3_ob_aa_two_parts_body">Medya oynatıcı (radyo, yerel müzik) her zaman görünür. Akaryakıt, hava ve yakındaki yerler ekranları için sonraki adımdaki ayar gerekir.</string>
-    <string name="phone_v3_ob_all_screens_after_title">Ayardan sonra</string>
-    <string name="phone_v3_ob_all_screens_after_body">Telefonu araçtan ayırıp yeniden bağlayın. Araç ekranındaki uygulama listesinde INNOVA Drive simgesini arayın; görünmüyorsa Android Auto › Başlatıcıyı özelleştir bölümünden açın.</string>
-    <string name="phone_v3_aa_media_only_section">Araç ekranında sadece medya görünüyorsa</string>
-    <string name="phone_v3_aa_media_only_title">Yalnızca medya bölümü mü görünüyor?</string>
-    <string name="phone_v3_aa_media_only_body">Android Auto, Play Store dışından yüklenen uygulamaların yalnızca medya bölümünü gösterir. \"Bilinmeyen kaynaklar\" kapalıyken INNOVA radyonun yerine gelir, başka bir şey görünmez. Bu bir hata değil, Android Auto\'nun kuralıdır.</string>
-    <string name="phone_v3_ill_car_desc">Çizim: bilinmeyen kaynaklar kapalıyken araç ekranında yalnızca medya simgesi, açıkken tüm INNOVA ekranları görünür.</string>
-    <string name="phone_v3_ill_off">Kapalı: yalnızca medya</string>
-    <string name="phone_v3_ill_on">Açık: tüm ekranlar</string>
+    <string name="phone_v3_aa_media_only_section">Araç ekranında medya</string>
     <string name="phone_v3_ill_steps_desc">Çizim: Sürüm satırına 10 kez dokunun, ⋮ menüsünden Geliştirici ayarları, sonra Bilinmeyen kaynaklar anahtarını açın.</string>
     <string name="phone_v3_ill_version">Sürüm</string>
     <string name="phone_v3_ill_times">×10</string>
     <string name="phone_v3_ill_overflow">⋮</string>
     <string name="phone_v3_ill_dev_settings">Geliştirici ayarları</string>
     <string name="phone_v3_ill_unknown_sources">Bilinmeyen kaynaklar</string>
-    <string name="phone_v3_aa_steps_title">Bilinmeyen kaynakları açın (bir kez)</string>
+    <string name="phone_v3_aa_steps_title">Medya için bilinmeyen kaynaklar</string>
     <string name="phone_v3_aa_open_settings">Android Auto ayarlarını aç</string>
     <string name="phone_v3_aa_install">Android Auto\'yu yükle</string>
-    <string name="phone_v3_aa_outcome_app_info">Android Auto\'nun uygulama bilgisi açıldı. \"Uygulamadaki ek ayarlar\"a dokunarak devam edin.</string>
-    <string name="phone_v3_aa_outcome_failed">Android Auto ayarları açılamadı. Telefon Ayarlar › Bağlı cihazlar › Android Auto yolunu kullanın.</string>
-    <string name="phone_v3_aa_version_note">Menü adları Android Auto sürümüne göre biraz farklı olabilir. Geliştirici modu yalnızca Android Auto\'yu etkiler.</string>
-    <string name="phone_v3_aa_installed_play">INNOVA Play Store\'dan yüklenmiş</string>
-    <string name="phone_v3_aa_installed_sideload">INNOVA Play Store dışından yüklenmiş</string>
-    <string name="phone_v3_aa_applies_note">\"Bilinmeyen kaynaklar\" yalnızca Play Store dışından yüklenen uygulamalar için gerekir. Bu ayarın açık olup olmadığını telefon INNOVA\'ya söylemez; sonucu araç ekranında kontrol edin.</string>
+    <string name="phone_v3_aa_outcome_app_info">"Uygulamadaki ek ayarlar"a dokunun.</string>
+    <string name="phone_v3_aa_outcome_failed">Ayarlar › Bağlı cihazlar › Android Auto yolunu kullanın.</string>
     <string-array name="phone_v3_steps_unknown_sources">
-        <item>\"Android Auto ayarlarını aç\"a dokunun (veya telefon Ayarlar › Bağlı cihazlar › Android Auto).</item>
-        <item>En alta inip \"Sürüm\" satırına art arda 10 kez dokunun; geliştirici modunu onaylayın.</item>
-        <item>Sağ üstteki ⋮ menüsünden \"Geliştirici ayarları\"nı açın.</item>
-        <item>\"Bilinmeyen kaynaklar\" seçeneğini açın.</item>
-        <item>Telefonu araçtan ayırıp yeniden bağlayın.</item>
+        <item>Android Auto ayarlarını açın.</item>
+        <item>"Sürüm" satırına 10 kez dokunun.</item>
+        <item>⋮ › Geliştirici ayarları.</item>
+        <item>"Bilinmeyen kaynaklar"ı açın.</item>
+        <item>Telefonu araca yeniden bağlayın.</item>
     </string-array>
-    <string name="phone_v3_sum_all_screens">Android Auto\'da tüm ekranlar</string>
-    <string name="phone_v3_sum_hint_all_screens">Bilinmeyen kaynaklar; telefonda doğrulanamaz, araçta kontrol edin</string>
+    <string name="phone_v3_sum_all_screens">Bilinmeyen kaynaklar (medya)</string>
 
     <!-- Compatibility page -->
     <string name="phone_v3_compat_title">Araç uyumluluğu</string>
-    <string name="phone_v3_compat_row_sub">Araçta yalnızca medya mı görünüyor? Kurulum, izinler, ipuçları</string>
-    <string name="phone_v3_compat_eyebrow">Telefon tarafı kontrolü</string>
-    <string name="phone_v3_compat_all_ok">Telefon hazır görünüyor</string>
+    <string name="phone_v3_compat_row_sub">Kurulum ve sorun giderme</string>
+    <string name="phone_v3_compat_eyebrow">Telefon</string>
+    <string name="phone_v3_compat_all_ok">Her şey hazır</string>
     <string name="phone_v3_compat_n_warnings">%1$d öğe dikkat istiyor</string>
-    <string name="phone_v3_compat_hero_body">Bu sayfa yalnızca telefonda okunabilen bilgileri gösterir. Araç ekranındaki sonuç ayrıca kontrol edilmelidir.</string>
-    <string name="phone_v3_compat_status">Durum</string>
-    <string name="phone_v3_compat_status_sub">Dikkat isteyen satıra dokunarak ilgili ayarı açabilirsiniz.</string>
-    <string name="phone_v3_compat_footer">Araç hız bilgisi ve araç bağlantısı yalnızca Android Auto bağlıyken okunabilir. Hiçbir satır gerçek araçta doğrulanmış sayılmaz.</string>
     <string name="phone_v3_check_install">Yükleme kaynağı</string>
-    <string name="phone_v3_check_install_play">Play Store: bilinmeyen kaynaklar gerekmez</string>
-    <string name="phone_v3_check_install_other">Play Store dışı: Android Auto\'da \"Bilinmeyen kaynaklar\" gerekir</string>
+    <string name="phone_v3_check_install_play">Play Store</string>
+    <string name="phone_v3_check_install_other">Play Store dışı</string>
     <string name="phone_v3_check_location_service">Konum hizmeti</string>
     <string name="phone_v3_check_loc_service_on">Açık</string>
-    <string name="phone_v3_check_loc_service_off">Kapalı: akaryakıt, hava ve eczane konum bulamaz</string>
-    <string name="phone_v3_check_loc_approx">Yalnızca yaklaşık konum; yolculuk ve hız için hassas konum önerilir</string>
-    <string name="phone_v3_check_loc_none">İzin yok; dokunarak uygulama ayarlarını açın</string>
+    <string name="phone_v3_check_loc_service_off">Kapalı</string>
+    <string name="phone_v3_check_loc_approx">Yaklaşık konum</string>
+    <string name="phone_v3_check_loc_none">İzin yok</string>
     <string name="phone_v3_check_notif_on">Açık</string>
-    <string name="phone_v3_check_notif_off">Kapalı: deprem bildirimleri görünmez</string>
-    <string name="phone_v3_check_media_access">Bildirim erişimi (Spotify kontrolü)</string>
-    <string name="phone_v3_check_media_on">Açık: başka uygulamada çalan müzik kontrol edilebilir</string>
-    <string name="phone_v3_check_media_off">Kapalı (isteğe bağlı): Spotify\'ı INNOVA\'dan kontrol etmek için gerekir</string>
+    <string name="phone_v3_check_notif_off">Kapalı</string>
+    <string name="phone_v3_check_media_access">Müzik kontrolü</string>
+    <string name="phone_v3_check_media_on">Açık</string>
+    <string name="phone_v3_check_media_off">Kapalı</string>
     <string name="phone_v3_check_unknown">Okunamadı</string>
-    <string name="phone_v3_check_car_on">Android Auto bağlı</string>
-    <string name="phone_v3_check_car_off">Şu an bağlı değil</string>
-    <string name="phone_v3_check_car_speed">Araç hız bilgisi (CAR_SPEED)</string>
-    <string name="phone_v3_check_speed_on">Araç hız bilgisi veriyor; park modu kullanılabilir</string>
-    <string name="phone_v3_check_speed_off">Araç hız bilgisi vermiyor: video araç ekranında açılmaz, telefonda çalışır</string>
-    <string name="phone_v3_check_speed_unknown">Araca bağlanınca kontrol edilir</string>
+    <string name="phone_v3_check_car_on">Bağlı</string>
+    <string name="phone_v3_check_car_off">Bağlı değil</string>
+    <string name="phone_v3_check_car_speed">Araç hız bilgisi</string>
+    <string name="phone_v3_check_speed_on">Var</string>
+    <string name="phone_v3_check_speed_off">Yok</string>
+    <string name="phone_v3_check_speed_unknown">Araca bağlanınca okunur</string>
     <string name="phone_v3_check_screen_mode">Araç ekranı modu</string>
-    <string name="phone_v3_check_mode_templates">Standart ekranlar (önerilen, çoğu araçta çalışır)</string>
-    <string name="phone_v3_check_mode_surface">Gelişmiş araç ekranı açık (deneysel; navigasyon uygulaması olarak görünür)</string>
-    <string name="phone_v3_check_not_installed_tap">Yüklü değil; dokunarak Play Store\'u açın</string>
-    <string name="phone_v3_restricted_title">Bildirim erişimi anahtarı gri mi?</string>
-    <string name="phone_v3_restricted_body">Android 13 ve sonrası, Play Store dışından yüklenen uygulamalarda bu ayarı kısıtlar. INNOVA uygulama bilgisini açın, sağ üstteki ⋮ menüsünden \"Kısıtlanmış ayarlara izin ver\"i seçin, sonra bildirim erişimini yeniden açın.</string>
-    <string name="phone_v3_troubleshoot_title">Adım adım sorun giderme</string>
+    <string name="phone_v3_check_mode_templates">Standart</string>
+    <string name="phone_v3_check_mode_surface">Gelişmiş (deneysel)</string>
+    <string name="phone_v3_check_not_installed_tap">Yüklü değil</string>
+    <string name="phone_v3_restricted_title">Bildirim erişimi açılmıyor mu?</string>
+    <string name="phone_v3_restricted_body">Uygulama bilgisi › ⋮ › Kısıtlanmış ayarlara izin ver.</string>
+    <string name="phone_v3_troubleshoot_title">INNOVA araçta görünmüyorsa</string>
     <string-array name="phone_v3_steps_troubleshoot">
-        <item>Android Auto\'da \"Bilinmeyen kaynaklar\"ın açık olduğundan emin olun (yukarıdaki adımlar).</item>
-        <item>Telefonu araçtan ayırın, Android Auto\'yu kapatıp yeniden bağlayın; yeni ayarlar ancak yeni bağlantıda okunur.</item>
-        <item>Araç ekranında uygulama listesini açın. INNOVA iki ayrı simgeyle görünebilir: medya oynatıcı ve INNOVA Drive.</item>
-        <item>Simge yoksa Android Auto › Başlatıcıyı özelleştir bölümünde INNOVA Drive\'ın işaretli olduğunu kontrol edin.</item>
-        <item>Hâlâ görünmüyorsa Tanılama › Raporu paylaş ile durum raporunu gönderin.</item>
+        <item>Play Store dışı kurulumda Android Auto\'da "Bilinmeyen kaynaklar" açık olsun.</item>
+        <item>Telefonu araçtan ayırıp yeniden bağlayın.</item>
+        <item>Araç ekranındaki medya listesinde INNOVA Drive\'ı seçin.</item>
     </string-array>
     <string name="phone_v3_tips_title">Bağlantı ipuçları</string>
     <string name="phone_v3_tip_usb_title">USB ile bağlantı</string>
-    <string name="phone_v3_tip_usb_body">Veri aktarımını destekleyen, kısa (1 m civarı) ve sağlam bir kablo kullanın. Bağlantı kopuyorsa önce kabloyu değiştirin; adaptörler sorun çıkarabilir.</string>
+    <string name="phone_v3_tip_usb_body">Kısa ve veri aktarımı destekleyen bir kablo kullanın.</string>
     <string name="phone_v3_tip_wireless_title">Kablosuz bağlantı</string>
-    <string name="phone_v3_tip_wireless_body">Yalnızca kablosuz Android Auto destekleyen ekranlarda veya bir kablosuz adaptörle çalışır. Telefonun Wi‑Fi ve Bluetooth\'u açık olmalıdır.</string>
+    <string name="phone_v3_tip_wireless_body">Wi‑Fi ve Bluetooth açık olmalı.</string>
     <string name="phone_v3_tip_reconnect_title">Güncellemeden sonra</string>
-    <string name="phone_v3_tip_reconnect_body">INNOVA yüklendikten veya güncellendikten sonra telefonu araçtan bir kez ayırıp yeniden bağlayın.</string>
+    <string name="phone_v3_tip_reconnect_body">Telefonu araçtan bir kez ayırıp yeniden bağlayın.</string>
     <string name="phone_v3_tip_battery_title">Pil optimizasyonu</string>
-    <string name="phone_v3_tip_battery_body">Bazı telefonlar arka plandaki uygulamaları durdurur. Ayarlar › Uygulamalar › INNOVA Drive › Pil bölümünde \"Kısıtlanmamış\" seçin.</string>
-    <string name="phone_v3_tip_icons_title">Simgeleri bulma</string>
-    <string name="phone_v3_tip_icons_body">Medya oynatıcı Android Auto\'nun medya listesinde, INNOVA Drive ise uygulama listesinde görünür.</string>
+    <string name="phone_v3_tip_battery_body">INNOVA Drive için pil kullanımını "Kısıtlanmamış" yapın.</string>
 
     <!-- Pharmacy -->
     <string name="phone_v3_pharmacy_title">Nöbetçi eczane</string>
-    <string name="phone_v3_pharmacy_verify">Gitmeden önce eczaneyi arayarak doğrulayın</string>
-    <string name="phone_v3_pharmacy_verify_body">Nöbet listeleri il kaynaklarından alınır ve son dakika değişikliklerini içermeyebilir.</string>
     <string name="phone_v3_pharmacy_mode_auto">Konumuma göre</string>
-    <string name="phone_v3_pharmacy_mode_osm">Yakındaki tüm eczaneler</string>
+    <string name="phone_v3_pharmacy_mode_osm">Tüm eczaneler</string>
     <string name="phone_v3_pharmacy_duty_eyebrow">Nöbet listesi</string>
     <string name="phone_v3_pharmacy_duty_date">Nöbet tarihi: %1$s</string>
     <string name="phone_v3_pharmacy_duty_title">%1$s nöbetçi eczaneleri</string>
-    <string name="phone_v3_pharmacy_source">Kaynak: %1$s</string>
     <string name="phone_v3_pharmacy_on_duty">Nöbetçi</string>
-    <string name="phone_v3_pharmacy_status_unknown">Eczane (nöbet durumu bilinmiyor)</string>
-    <string name="phone_v3_pharmacy_unknown_title">Nöbet durumu bilinmiyor</string>
-    <string name="phone_v3_pharmacy_fallback_not_covered">Bulunduğunuz il için doğrulanmış bir nöbet listesi kaynağı yok. Aşağıda OpenStreetMap\'teki yakın eczaneler var; hangisinin nöbetçi olduğu bilinmiyor.</string>
-    <string name="phone_v3_pharmacy_fallback_unknown">Bulunduğunuz il belirlenemedi. Aşağıda OpenStreetMap\'teki yakın eczaneler var; hangisinin nöbetçi olduğu bilinmiyor.</string>
-    <string name="phone_v3_pharmacy_fallback_user">OpenStreetMap\'teki yakın eczaneler. Hangisinin nöbetçi olduğu bilinmiyor.</string>
-    <string name="phone_v3_pharmacy_no_location_distance">Konum izni olmadığı için mesafeler gösterilmiyor.</string>
-    <string name="phone_v3_pharmacy_duty_from">Nöbet başlangıcı: %1$s, %2$s</string>
+    <string name="phone_v3_pharmacy_duty_from">Nöbet: %1$s, %2$s</string>
     <string name="phone_v3_pharmacy_call">Ara</string>
     <string name="phone_v3_pharmacy_navigate">Yol tarifi</string>
-    <string name="phone_v3_pharmacy_empty_duty">Kaynak bugün için nöbetçi eczane listelemedi</string>
-    <string name="phone_v3_pharmacy_empty_osm">Yakında kayıtlı eczane bulunamadı</string>
-    <string name="phone_v3_pharmacy_empty_body">Liste daha sonra güncellenebilir. Acil durumda 112\'yi arayın.</string>
+    <string name="phone_v3_pharmacy_empty_duty">Bugün için nöbetçi eczane yok</string>
+    <string name="phone_v3_pharmacy_empty_osm">Yakında eczane bulunamadı</string>
     <string name="phone_v3_pharmacy_show_osm">Yakındaki eczaneleri göster</string>
-    <string name="phone_v3_pharmacy_coverage">Nöbet listesi olan iller</string>
-    <string name="phone_v3_pharmacy_coverage_sub">Yalnızca doğrulanmış resmî kaynakları olan iller</string>
-    <string name="phone_v3_pharmacy_coverage_none">Şu an nöbet listesi kaynağı olan il yok</string>
-    <string name="phone_v3_pharmacy_coverage_footer">Diğer illerde nöbetçi eczane, il eczacı odasının sitesinden veya 112\'den öğrenilebilir.</string>
 
     <!-- Earthquakes -->
     <string name="phone_v3_quake_title">Depremler</string>
-    <string name="phone_v3_quake_disclaimer_title">Bu bir erken uyarı sistemi değildir…</string>
-    <string name="phone_v3_quake_disclaimer_body">Burada ve bildirimlerde gösterilen bilgiler, deprem olduktan sonra AFAD ve Kandilli tarafından yayımlanır; depremden önce uyarı vermez. Araç kullanırken sarsıntı hissederseniz köprü, tünel, üst geçit ve binalardan uzakta, yolu kapatmadan güvenli biçimde durun.</string>
-    <string name="phone_v3_quake_notif_missing">Bildirimler kapalı</string>
-    <string name="phone_v3_quake_notif_missing_body">Deprem bildirimleri açık ama telefon INNOVA bildirimlerini göstermiyor. İzin vermezseniz liste yine çalışır, yalnızca bildirim gelmez.</string>
+    <string name="phone_v3_quake_notif_missing">Deprem bildirimleri kapalı</string>
     <string name="phone_v3_quake_notif_allow">Bildirim iznini ver</string>
-    <string name="phone_v3_quake_alerts_group">Yakındaki deprem bildirimleri</string>
+    <string name="phone_v3_quake_alerts_group">Bildirimler</string>
     <string name="phone_v3_quake_alerts">Deprem bildirimleri</string>
-    <string name="phone_v3_quake_alerts_sub">Eşiği aşan yakın depremlerden sonra bildirim</string>
-    <string name="phone_v3_quake_alerts_footer">Arka planda yaklaşık 15 dakikada bir kontrol edilir; bildirim birkaç dakika ile yarım saat arası gecikebilir. Yalnızca son 60 dakikadaki depremler bildirilir.</string>
     <string name="phone_v3_quake_min_mag">En küçük büyüklük</string>
-    <string name="phone_v3_quake_min_mag_sub">Bundan küçük depremler bildirilmez</string>
     <string name="phone_v3_quake_mag_value">M %1$s</string>
     <string name="phone_v3_quake_distance">En uzak mesafe</string>
-    <string name="phone_v3_quake_distance_sub">Konumunuza bundan uzak depremler bildirilmez</string>
-    <string name="phone_v3_quake_needs_location">Bildirimler için konum gerekli</string>
-    <string name="phone_v3_quake_needs_location_body">Konum olmadan mesafe hesaplanamaz ve bildirim gönderilmez.</string>
+    <string name="phone_v3_quake_needs_location">Konum izni gerekli</string>
     <string name="phone_v3_quake_recent">Son 24 saat</string>
-    <string name="phone_v3_quake_recent_sub">Yeniden eskiye; büyüklükler ajansın yayımladığı gibidir</string>
     <string name="phone_v3_quake_filter_all">Tümü</string>
     <string name="phone_v3_quake_filter_min">M %1$s+</string>
-    <string name="phone_v3_quake_partial">%1$s şu an yanıt vermiyor; diğer kaynak gösteriliyor</string>
-    <string name="phone_v3_quake_empty">Bu filtreye uyan deprem yok</string>
-    <string name="phone_v3_quake_empty_body">Son 24 saatte seçilen büyüklükte deprem yayımlanmadı.</string>
+    <string name="phone_v3_quake_empty">Deprem yok</string>
     <string name="phone_v3_quake_depth">%1$s km derinlik</string>
     <string name="phone_v3_quake_away">%1$d km uzakta</string>
     <string name="phone_v3_quake_when">%1$s (%2$s)</string>
-    <string name="phone_v3_quake_agency_mag">%1$s %2$s %3$s</string>
-    <string name="phone_v3_quake_provisional">İlksel çözüm; değerler revize edilebilir</string>
-    <string name="phone_v3_quake_attribution">Kaynak: T.C. İçişleri Bakanlığı AFAD Deprem Dairesi Başkanlığı; Boğaziçi Üniversitesi Kandilli Rasathanesi ve Deprem Araştırma Enstitüsü (KRDAE) Bölgesel Deprem-Tsunami İzleme ve Değerlendirme Merkezi.</string>
-    <string name="phone_v3_src_afad" translatable="false">AFAD</string>
-    <string name="phone_v3_src_kandilli" translatable="false">Kandilli</string>
+    <string name="phone_v3_quake_provisional">İlksel</string>
 
     <!-- Arabam nerede? (home) -->
     <string name="phone_v3_parked_title">Arabam nerede?</string>
-    <string name="phone_v3_parked_saved">Kaydedildi: %1$s (%2$s)</string>
+    <string name="phone_v3_parked_saved">%1$s • %2$s</string>
     <string name="phone_v3_parked_walk">Yürüyerek git</string>
-    <string name="phone_v3_parked_walk_failed">Harita uygulaması açılamadı. Google Haritalar yüklü mü?</string>
+    <string name="phone_v3_parked_walk_failed">Harita açılamadı.</string>
 
     <!-- Settings: parking + pre-trip weather -->
-    <string name="phone_v3_auto_parking">Park yerini otomatik kaydet (Android Auto bağlantısı kesilince)</string>
-    <string name="phone_v3_auto_parking_note">Bağlantı kesildiğinde telefonun son konumu kaydedilir; konum izni gerekir ve konum yaklaşık olabilir.</string>
-    <string name="phone_v3_pretrip_weather">Yola çıkarken hava riski uyarısı (tahmini)</string>
-    <string name="phone_v3_pretrip_weather_note">Android Auto bağlanınca bulunduğunuz yer ve kayıtlı Ev/İş için tahmini yol-hava riski gösterilir. Resmî uyarı değildir.</string>
+    <string name="phone_v3_auto_parking">Park yerini otomatik kaydet</string>
+    <string name="phone_v3_pretrip_weather">Yola çıkarken hava uyarısı</string>
+
+    <!-- Onboarding (short), settings, Hakkında › Veri kaynakları -->
+    <string name="phone_ob_media_title">Medya</string>
+    <string name="phone_ob_media_sub">Spotify ve müzik uygulamaları.</string>
+    <string name="phone_ob_media_control">Müzik kontrolü</string>
+    <string name="phone_ob_media_control_sub">Çalan şarkıyı INNOVA\'dan yönetin</string>
+    <string name="phone_ob_selected">Seçili</string>
+    <string name="phone_ob_summary_eyebrow">Kurulum</string>
+    <string name="phone_v3_speed_limit_sub">Yolun hız sınırını gösterir</string>
+    <string name="phone_v3_auto_parking_sub">Android Auto bağlantısı kesilince</string>
+    <string name="phone_v3_pretrip_weather_sub">Android Auto bağlanınca</string>
+    <string name="phone_v3_pharmacy_nearby">Yakındaki eczaneler</string>
+    <string name="phone_about_title">Hakkında</string>
+    <string name="phone_about_data_sources">Veri kaynakları</string>
+    <string name="phone_src_attr_osm">OpenStreetMap</string>
+    <string name="phone_src_attr_osm_licence">© OpenStreetMap katkıda bulunanlar, ODbL</string>
+    <string name="phone_src_attr_open_meteo">Open-Meteo</string>
+    <string name="phone_src_attr_open_meteo_licence">Hava durumu, CC BY 4.0</string>
+    <string name="phone_src_attr_afad">AFAD</string>
+    <string name="phone_src_attr_afad_licence">T.C. İçişleri Bakanlığı AFAD Deprem Dairesi Başkanlığı</string>
+    <string name="phone_src_attr_kandilli">Kandilli Rasathanesi</string>
+    <string name="phone_src_attr_kandilli_licence">Boğaziçi Üniversitesi Kandilli Rasathanesi ve Deprem Araştırma Enstitüsü</string>
+    <string name="phone_src_attr_izmir">İzmir Büyükşehir Belediyesi</string>
+    <string name="phone_src_attr_izmir_licence">Nöbetçi eczaneler, CC BY 4.0</string>
+    <string name="phone_src_attr_ankara">Ankara Eczacı Odası</string>
+    <string name="phone_src_attr_ankara_licence">Nöbetçi eczaneler</string>
+    <string name="phone_src_attr_radio_browser">Radio Browser</string>
+    <string name="phone_src_attr_radio_browser_licence">İnternet radyoları, radio-browser.info</string>
+    <string name="phone_src_attr_iptv_org">iptv-org</string>
+    <string name="phone_src_attr_iptv_org_licence">Ücretsiz TV kanal listesi, github.com/iptv-org/iptv</string>
+
+    <!-- Onboarding (short), settings, Hakkında › Veri kaynakları -->
+    <string name="phone_v3_aa_play_note">Araç ekranındaki diğer bölümler Google Play üzerinden kurulumda görünür.</string>
+    <string name="phone_v3_car_speed_permission">Araç hızı iznini yönet</string>
 </resources>

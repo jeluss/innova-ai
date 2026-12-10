@@ -62,6 +62,7 @@ import com.innova.drive.ui.phone.components.PhoneIcons
 import com.innova.drive.ui.phone.components.PhoneScreen
 import com.innova.drive.ui.phone.components.SettingsGroup
 import com.innova.drive.ui.phone.components.StatusPill
+import com.innova.drive.core.design.components.StaleDataCaption
 import java.time.ZoneId
 
 /** Route of "Ayarlar › Trafik" (registered by the phone nav graph). */
@@ -148,8 +149,6 @@ fun TrafficCard(state: TrafficUiState, actions: TrafficActions, onOpenSettings: 
             Spacer(Modifier.width(InnovaTheme.spacing.m))
             Text(stringResource(R.string.phone_traffic_title), style = type.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
         }
-        Spacer(Modifier.height(InnovaTheme.spacing.s))
-        Text(stringResource(R.string.phone_traffic_keyless_body), style = type.bodySmall, color = colors.textSecondary)
         Spacer(Modifier.height(InnovaTheme.spacing.m))
         PrimaryButton(
             stringResource(R.string.phone_traffic_show_map),
@@ -177,7 +176,6 @@ fun TrafficCard(state: TrafficUiState, actions: TrafficActions, onOpenSettings: 
                     )
                 }
             }
-            Text(stringResource(R.string.phone_traffic_route_hint), style = type.caption, color = colors.textTertiary, modifier = Modifier.padding(top = InnovaTheme.spacing.xs))
         } else if (state.loaded) {
             Spacer(Modifier.height(InnovaTheme.spacing.s))
             Text(stringResource(R.string.phone_traffic_no_places), style = type.caption, color = colors.textSecondary)
@@ -219,12 +217,9 @@ private fun TrafficDetail(detail: UiState<TrafficSummary>) {
                 style = type.caption,
                 color = if (n == 0) colors.textSecondary else colors.warning,
             )
-            detail.provenance?.let { p ->
-                Text(
-                    stringResource(R.string.phone_traffic_detail_source, formatTime(p.fetchedAt, ZoneId.systemDefault())),
-                    style = type.caption,
-                    color = if (detail.staleError != null) colors.warning else colors.textTertiary,
-                )
+            val p = detail.provenance
+            if (detail.staleError != null && p != null) {
+                StaleDataCaption(p.fetchedAt, zone = ZoneId.systemDefault())
             }
         }
     }
@@ -278,14 +273,6 @@ fun TrafficSettingsScreen(
 ) {
     var editing by rememberSaveable { mutableStateOf<FavoriteKind?>(null) }
     PhoneScreen(title = stringResource(R.string.phone_traffic_settings_title), onBack = onBack) {
-        item(key = "info") {
-            AlertCard(
-                icon = InnovaIcons.Traffic,
-                title = stringResource(R.string.phone_traffic_keyless_info_title),
-                tone = AlertTone.SUCCESS,
-                body = stringResource(R.string.phone_traffic_keyless_info_body),
-            )
-        }
         val msg = state.message
         if (msg != null || mapFailed) {
             item(key = "banner") {
@@ -305,7 +292,7 @@ fun TrafficSettingsScreen(
             )
         }
         item(key = "places") {
-            SettingsGroup(stringResource(R.string.phone_traffic_places_title), footer = stringResource(R.string.phone_traffic_places_footer)) {
+            SettingsGroup(stringResource(R.string.phone_traffic_places_title)) {
                 PlaceBlock(FavoriteKind.HOME, state, onSaveCurrent, { editing = FavoriteKind.HOME }, onRemove, actions)
                 GroupDivider()
                 PlaceBlock(FavoriteKind.WORK, state, onSaveCurrent, { editing = FavoriteKind.WORK }, onRemove, actions)

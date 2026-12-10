@@ -3,14 +3,13 @@
 <resources>
     <!-- Traffic card / screen -->
     <string name="phone_traffic_title">Trafik</string>
-    <string name="phone_traffic_keyless_body">Canlı trafik ve varış süresi Google Maps\'te gösterilir.</string>
     <string name="phone_traffic_show_map">Trafiği Google Maps\'te göster</string>
     <string name="phone_traffic_to_home">Eve trafik durumu</string>
     <string name="phone_traffic_to_work">İşe trafik durumu</string>
     <string name="phone_traffic_route_hint">Google Maps rotayı canlı trafikle ve varış süresiyle açar</string>
-    <string name="phone_traffic_no_places">Ev ve iş konumunu kaydederek tek dokunuşla trafik durumunu görün.</string>
+    <string name="phone_traffic_no_places">Ev ve iş konumunu kaydedin.</string>
     <string name="phone_traffic_set_places">Ev ve iş konumunu kaydet</string>
-    <string name="phone_traffic_maps_failed">Google Maps açılamadı. Uygulamanın yüklü olduğundan emin olun.</string>
+    <string name="phone_traffic_maps_failed">Google Maps açılamadı.</string>
     <string name="phone_traffic_home_target">Ev</string>
     <string name="phone_traffic_work_target">İş</string>
     <string name="phone_traffic_detail_title">Ayrıntılı trafik (TomTom)</string>
@@ -18,8 +17,7 @@
     <string name="phone_traffic_detail_no_flow">Yakında trafik ölçümü olan yol yok</string>
     <string name="phone_traffic_detail_incidents">%1$d olay bildirildi</string>
     <string name="phone_traffic_detail_no_incidents">Yakında bildirilen olay yok</string>
-    <string name="phone_traffic_detail_source">Kaynak: TomTom • %1$s</string>
-    <string name="phone_traffic_detail_invalid">TomTom anahtarı geçersiz. Ayrıntılı trafik kapalı; diğer her şey çalışır.</string>
+    <string name="phone_traffic_detail_invalid">TomTom anahtarı geçersiz.</string>
     <string name="phone_congestion_FREE">Akıcı</string>
     <string name="phone_congestion_LIGHT">Hafif yoğun</string>
     <string name="phone_congestion_MODERATE">Yoğun</string>
@@ -29,13 +27,11 @@
 
     <!-- Ayarlar › Trafik -->
     <string name="phone_traffic_settings_title">Trafik</string>
-    <string name="phone_traffic_settings_row_sub">Ev ve iş konumu • Google Maps ile anahtarsız</string>
+    <string name="phone_traffic_settings_row_sub">Ev ve iş konumu</string>
     <string name="phone_traffic_places_title">Kayıtlı yerler</string>
-    <string name="phone_traffic_places_footer">Konumlar yalnızca bu telefonda saklanır ve Google Maps\'e yalnızca siz rota istediğinizde gönderilir.</string>
     <string name="phone_traffic_home">Ev</string>
     <string name="phone_traffic_work">İş</string>
     <string name="phone_traffic_not_set">Kayıtlı değil</string>
-    <string name="phone_traffic_saved_at">Kayıtlı • %1$s</string>
     <string name="phone_traffic_save_current">Şu anki konumu kaydet</string>
     <string name="phone_traffic_enter_coordinates">Koordinat gir</string>
     <string name="phone_traffic_coordinates_label">Koordinat (enlem, boylam)</string>
@@ -47,31 +43,14 @@
     <string name="phone_traffic_saved_home">Ev konumu kaydedildi.</string>
     <string name="phone_traffic_saved_work">İş konumu kaydedildi.</string>
     <string name="phone_traffic_removed">Konum silindi.</string>
-    <string name="phone_traffic_no_location">Konum alınamadı. Konum iznini ve GPS\'i kontrol edin.</string>
+    <string name="phone_traffic_no_location">Konum alınamadı.</string>
     <string name="phone_traffic_save_failed">Konum kaydedilemedi.</string>
-    <string name="phone_traffic_keyless_info_title">Anahtar gerekmez</string>
-    <string name="phone_traffic_keyless_info_body">Trafik, Google Maps\'in kendi canlı trafik katmanı ve rotalarıyla gösterilir. İstanbul ve KGM için doğrulanmış, anahtarsız resmi bir trafik servisi bulunamadığından INNOVA kendi trafik verisi uydurmaz.</string>
-    <string name="phone_traffic_advanced_line">Gelişmiş: TomTom anahtarı ile ayrıntılı trafik (isteğe bağlı)</string>
+    <string name="phone_traffic_advanced_line">Ayrıntılı trafik (TomTom)</string>
 
     <!-- Ayarlar: Gelişmiş -->
     <string name="phone_settings_advanced_group">Gelişmiş</string>
-    <string name="phone_settings_keys_optional_sub">İsteğe bağlı • Spotify, YouTube, TomTom</string>
-    <string name="phone_settings_keys_footer">Uygulama anahtarsız çalışır. Anahtarlar yalnızca ek özellikler içindir.</string>
-
-    <!-- API anahtarları ekranı -->
-    <string name="phone_keys_optional_title">Hepsi isteğe bağlı</string>
-    <string name="phone_keys_optional_body">INNOVA anahtarsız çalışır: radyo, yerel müzik, yakıt, hava, yakındaki yerler ve Google Maps ile trafik. Buradaki anahtarlar yalnızca ek özellikler içindir.</string>
-    <string name="phone_keys_free_traffic">Trafik (Google Maps canlı trafik, Ev/İş rotası)</string>
-
+    <string name="phone_settings_keys_optional_sub">Spotify, YouTube, TomTom</string>
     <!-- Onboarding -->
-    <string name="phone_ob_skip_hint">Bu adımı atlayabilirsiniz, her şey anahtarsız çalışır.</string>
-    <string name="phone_ob_weather_keyless_sub">Hava durumu ve trafik anahtarsız çalışır.</string>
-    <string name="phone_ob_traffic_keyless_title">Trafik hazır</string>
-    <string name="phone_ob_traffic_keyless_body">Canlı trafik ve varış süresi Google Maps ile gösterilir. Ev ve iş konumunu daha sonra Ayarlar › Trafik bölümünden kaydedebilirsiniz.</string>
-    <string name="phone_ob_spotify_keyless_sub">İsteğe bağlı. Spotify, Android Auto\'da kendi uygulamasıyla zaten çalışır.</string>
-    <string name="phone_ob_spotify_advanced">Gelişmiş: Spotify\'ı INNOVA\'dan kontrol et (Client ID)</string>
-    <string name="phone_ob_spotify_advanced_hide">Gelişmiş ayarı gizle</string>
-    <string name="phone_sum_traffic_keyless">Trafik (Google Maps)</string>
-    <string name="phone_sum_hint_optional">İsteğe bağlı • Ayarlar › Gelişmiş</string>
-    <string name="phone_sum_hint_maps">Google Maps\'i yükleyin</string>
+    <string name="phone_ob_spotify_advanced">Spotify Client ID (gelişmiş)</string>
+    <string name="phone_ob_spotify_advanced_hide">Gizle</string>
 </resources>
