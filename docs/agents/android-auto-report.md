@@ -145,8 +145,11 @@ It reports BUILD SUCCESSFUL with **87 unit tests, 0 failures**. :app was not bui
 
 1. **Coolwalk:** does the media card for `InnovaMediaService` appear in split-screen next to Google Maps,
    and do steering-wheel keys and next/previous work?
-2. **Unknown sources:** the POI and NAVIGATION car apps only show up for a sideloaded build after
-   AA developer settings → "Unknown sources" is turned on. Check that the media app shows up without it.
+2. **Unknown sources (corrected 2026-12-10):** the official testing guide says the AA "Unknown sources"
+   developer option "applies to media, messaging notifications, and parked apps but doesn't apply to apps
+   built using the Android for Cars App Library" (developer.android.com/training/cars/testing). A sideloaded
+   build therefore shows only the media app on a real car; the POI and NAVIGATION car apps need a Google Play
+   install (internal test track or internal app sharing). Details and sources: COMPATIBILITY.md.
 3. **Debug versus release host validation:** a release build only accepts hosts in
    `hosts_allowlist_sample`, so check that the real AA host signature is on that list.
 4. **CAR_SPEED:**

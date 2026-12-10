@@ -46,7 +46,7 @@ Bkz. `docs/API_RESEARCH.md` (2026-12-08 tarihli gerçek istekler). TomTom yalnı
 | 2 | Radyo çalıyor; Google Maps yanında bölünmüş ekranda medya kartı görünüyor | ⬜ |
 | 3 | Direksiyon ileri/geri tuşları istasyon değiştiriyor | ⬜ |
 | 4 | Navigasyon sesi radyoyu kısıyor, telefon araması duraklatıyor | ⬜ |
-| 5 | "Yol yardımcısı" uygulaması listede (Bilinmeyen kaynaklar açıkken) | ⬜ |
+| 5 | "Yol yardımcısı" APK ile kurulumda listede **yok** (beklenen, COMPATIBILITY.md Kaynak 1); Play dahili test kanalından kurulunca listede var | ⬜ |
 | 6 | Yakıt listesi konuma göre doluyor; "Google Maps ile rota" Maps navigasyonunu başlatıyor | ⬜ |
 | 7 | Hava ve yolculuk ekranları açılıyor | ⬜ |
 | 8 | Tanılama: araç hız sinyali var mı? (Gelişmiş ekran / güvenlik durumu) | ⬜ |
@@ -62,6 +62,24 @@ Bkz. `docs/API_RESEARCH.md` (2026-12-08 tarihli gerçek istekler). TomTom yalnı
 | 18 | YouTube arama (kendi API anahtarınızla), park hâlinde oynatma | ⬜ |
 | 19 | AA bağlanınca telefonda "araç hızı" izni isteniyor mu? İzin verince park onayı açılıyor mu? | ⬜ |
 | 20 | Park hâlinde video 15 sn sonra kesiliyor mu? (Araç hız sinyalini sürekli göndermiyorsa ve GPS yoksa beklenen davranış) | ⬜ |
+| 21 | Medya, Bilinmeyen kaynaklar açıkken APK kurulumunda görünüyor (başka bir araçta da) | ⬜ |
+| 22 | Medya kökünde 4 sekme simgeli (Favoriler, Radyo, Son çalınanlar, Yerel müzik); sekmesiz ekranda liste | ⬜ |
+| 23 | İstasyon logoları listede ve şu an çalan kartında görünüyor | ⬜ |
+| 24 | Şu an çalan kartında şarkı adı (ICY) ve altında istasyon adı | ⬜ |
+| 25 | Kalp (favori) eylemi görünüyor veya taşma menüsünde; dokununca Favoriler sekmesi güncelleniyor | ⬜ |
+| 26 | "Hey Google, Kral FM radyosunu aç" / "Power Türk'ü çal" doğru istasyonu çalıyor; "radyo çal" son istasyonu açıyor | ⬜ |
+| 27 | Direksiyon ileri/geri, açılan listenin (favoriler/sonuçlar) içinde ilerliyor | ⬜ |
+| 28 | 30 sn'den uzun duraklatma sonrası canlı yayına dönüyor (eski ses çalmıyor) | ⬜ |
+| 29 | .pls/.m3u adresli istasyonlar çalıyor | ⬜ |
+| 30 | Medya tuşu ile devam: "Bağlanınca çalmaya devam et" kapalıyken çalmıyor, açıkken çalıyor | ⬜ |
+| 31 | Boş favoriler/son çalınanlarda bilgi satırı görünüyor ve dokunulunca çalmaya çalışmıyor | ⬜ |
+| 32 | Nöbetçi eczane: İzmir/Ankara'da nöbet listesi, başka ilde "nöbet durumu bilinmiyor"; "Ara" çeviriciyi, "rota" Maps'i açıyor | ⬜ |
+| 33 | Depremler: "Erken uyarı değildir" notu ve AFAD/Kandilli kaynak satırı görünüyor | ⬜ |
+| 34 | Hız sınırı: sürüşte güncelleniyor, "şablon kotası" hatası yok, kamera bilgisi yok | ⬜ |
+| 35 | Ana ızgarada sınır aşılınca "Diğer" kutusu; kalan kutular orada | ⬜ |
+| 36 | Araç hızı izni bağlantı başına en çok bir kez soruluyor | ⬜ |
+| 37 | Gece/gündüz modunda şablon simgeleri okunaklı | ⬜ |
+| 38 | Kablosuz Android Auto ile de 21–37 aynı | ⬜ |
 
 ## QA incelemesi (bağımsız, 2026-12-09)
 Araç ekranında hareket halindeyken video gösterme yolu bulunmadı. Düzeltilen bulgular:

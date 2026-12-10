@@ -47,6 +47,16 @@ Local: 453 unit tests, 0 failures; debug + release APK build.
 
 Local: 507 unit tests, 0 failures; debug APK build.
 
+## AA compatibility (Android Auto agent, branch worktree-agent-aa-compat, not yet merged)
+- ✅ Root cause of "only media shows": sideloaded Car App Library apps are not shown on real cars even with
+  Unknown sources (developer.android.com/training/cars/testing). Media is the only sideload-visible tier.
+- ✅ Media: 4-tab root + "Diğer" overflow, group titles, info rows for empty states, local content:// artwork,
+  ICY song titles, favourite (heart) custom action, Turkish voice matching, .pls/.m3u, live edge after pause,
+  media-button resumption gated by the setting, session error messages
+- ✅ Templates: Nöbetçi eczane (call/route), Depremler (disclaimer + attribution), Hız sınırı (no cameras,
+  refresh-safe pane), home grid paging for host limits, tinted icons, CAR_SPEED per platform, asked once
+- ⬜ Not tested in DHU or a car
+
 ## Open follow-ups
 - Orchestrator: ARCHITECTURE.md §3 ("missing key → 'Anahtar gerekli'") and DESIGN.md weather screen ("TomTom
   anahtarı gerekli" state) are outdated for traffic — traffic now renders the keyless view.
@@ -62,7 +72,8 @@ Local: 507 unit tests, 0 failures; debug APK build.
 - ⬜ App appears in AA launcher (media) on CN7
 - ⬜ Media card next to Google Maps in split screen
 - ⬜ Steering-wheel next/prev
-- ⬜ POI car app visible (AA developer settings → Unknown sources)
+- ⬜ POI car app visible — only when installed from Google Play (internal test track / internal app sharing);
+  official docs: Unknown sources does not cover Car App Library apps (COMPATIBILITY.md)
 - ⬜ Experimental surface screen; does Maps keep guiding?
 - ⬜ Car speed signal availability (decides car-screen video)
 - ⬜ Keyless media: notification access + "Kısıtlanmış ayarlara izin ver" on the S21 (sideloaded), Paylaş → INNOVA Drive from the YouTube app, free TV channels from Turkey
