@@ -5,8 +5,8 @@
     <!-- Home -->
     <string name="car_home_title">INNOVA Drive</string>
     <string name="car_tile_fuel">Yakıt</string>
-    <string name="car_tile_places">Yakındaki yerler</string>
-    <string name="car_tile_weather">Hava &amp; yol</string>
+    <string name="car_tpl_tile_places">Yakındaki yerler</string>
+    <string name="car_tpl_tile_weather">Hava &amp; yol</string>
     <string name="car_tile_trip">Yolculuk</string>
     <string name="car_tile_parking">Park konumu</string>
 
@@ -20,7 +20,6 @@
     <string name="car_title_with_stale">%1$s (%2$s)</string>
     <string name="car_navigation_failed">Navigasyon başlatılamadı. Google Maps yüklü mü?</string>
     <string name="car_updated_at">Güncelleme %1$s</string>
-    <string name="car_source">Kaynak: %1$s</string>
     <string name="car_join_dot">%1$s • %2$s</string>
 
     <!-- Errors -->
@@ -58,8 +57,8 @@
     <!-- Places -->
     <string name="car_places_title">Yakındaki yerler</string>
     <string name="car_places_empty">Yakında sonuç bulunamadı.</string>
-    <string name="car_place_open">Şu an açık</string>
-    <string name="car_place_closed">Şu an kapalı</string>
+    <string name="car_tpl_place_open">Şu an açık</string>
+    <string name="car_tpl_place_closed">Şu an kapalı</string>
     <string name="car_place_phone">Telefon</string>
     <string name="place_restaurant">Restoran</string>
     <string name="place_rest_area">Dinlenme tesisi</string>
@@ -78,10 +77,10 @@
     <string name="car_weather_now">%1$s • %2$s</string>
     <string name="car_weather_feels_wind">Hissedilen %1$s • Rüzgâr %2$s km/sa</string>
     <string name="car_weather_feels">Hissedilen %1$s</string>
-    <string name="car_weather_risk_title">Yol riski (tahmini)</string>
+    <string name="car_weather_risk_title">Yol riski</string>
     <string name="car_weather_risk_text">Buzlanma: %1$s • Sis: %2$s</string>
     <string name="car_weather_risk_text2">Rüzgâr: %1$s • Yoğun yağış: %2$s</string>
-    <string name="car_weather_hourly">Saatlik</string>
+    <string name="car_tpl_weather_hourly">Saatlik</string>
     <string name="car_weather_hourly_title">Saatlik tahmin</string>
     <string name="car_weather_hour_row">%1$s • %2$s</string>
     <string name="car_weather_precip_prob">Yağış olasılığı %%%1$d</string>
@@ -105,13 +104,12 @@
 
     <!-- Trip & parking -->
     <string name="car_trip_title">Yolculuk</string>
-    <string name="car_trip_none">Aktif yolculuk yok</string>
-    <string name="car_trip_none_detail">Yolculuk kaydı telefondaki ayarlardan açılabilir.</string>
-    <string name="car_trip_distance">Mesafe: %1$s</string>
-    <string name="car_trip_duration">Süre: %1$s</string>
+    <string name="car_tpl_trip_none">Aktif yolculuk yok</string>
+    <string name="car_tpl_trip_distance">Mesafe: %1$s</string>
+    <string name="car_tpl_trip_duration">Süre: %1$s</string>
     <string name="car_trip_moving">Hareket halinde: %1$s</string>
     <string name="car_trip_speeds">Ortalama %1$s km/sa • En yüksek %2$s km/sa</string>
-    <string name="car_trip_cost">Tahmini yakıt maliyeti: %1$s ₺</string>
+    <string name="car_trip_cost">Yakıt ≈ %1$s ₺</string>
     <string name="car_duration_hm">%1$d sa %2$d dk</string>
     <string name="car_duration_m">%1$d dk</string>
     <string name="car_parking_title">Park konumu</string>

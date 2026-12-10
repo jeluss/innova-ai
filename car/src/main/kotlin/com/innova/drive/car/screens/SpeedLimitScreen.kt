@@ -15,7 +15,6 @@ import androidx.lifecycle.lifecycleScope
 import com.innova.drive.car.CarScreenDependencies
 import com.innova.drive.car.R
 import com.innova.drive.core.model.DataResult
-import com.innova.drive.core.model.SpeedLimitKind
 import com.innova.drive.core.model.SpeedLimitReading
 import com.innova.drive.core.model.SpeedLimitStatus
 import kotlinx.coroutines.Job
@@ -32,42 +31,31 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Texts of the speed-limit pane. The row *titles* never change, only these texts, so every update is a template
  * refresh for the host (PaneTemplate: same title, same number of rows, same row titles) and does not use up the
  * five-template task quota. Speed cameras in the reading are deliberately ignored (KTY md. 101).
+ * Anything that is not a usable limit (waiting, no road, ambiguous match, error) is shown as "—".
  */
 internal data class SpeedLimitView(
     val limit: String,
-    val note: String,
     val road: String,
 )
 
 internal fun Context.speedLimitView(result: DataResult<SpeedLimitReading>?): SpeedLimitView {
     val none = getString(R.string.car_speed_none)
-    if (result == null) return SpeedLimitView(none, getString(R.string.car_speed_waiting), none)
-    // A failed lookup is never filled with an older value for another road: show why instead.
-    val reading = (result as? DataResult.Success)?.data
-        ?: return SpeedLimitView(none, (result as DataResult.Error).error.message(this), none)
-    val road = reading.road?.let { r ->
-        listOfNotNull(r.name?.takeIf { it.isNotBlank() }, r.ref?.takeIf { it.isNotBlank() }).joinToString(" • ")
-            .ifEmpty { getString(R.string.car_speed_unknown_road) }
-    } ?: none
-    val limit = reading.limit
-    return when {
-        reading.status == SpeedLimitStatus.OK && limit != null -> SpeedLimitView(
-            limit = getString(R.string.car_speed_value, limit.kmh),
-            note = getString(
-                if (limit.kind == SpeedLimitKind.OSM_TAGGED) R.string.car_speed_osm_note else R.string.car_speed_default_note,
-            ),
-            road = road,
-        )
-        reading.status == SpeedLimitStatus.NO_ROAD_NEARBY -> SpeedLimitView(none, getString(R.string.car_speed_no_road), none)
-        reading.status == SpeedLimitStatus.AMBIGUOUS -> SpeedLimitView(none, getString(R.string.car_speed_ambiguous), road)
-        else -> SpeedLimitView(none, getString(R.string.car_speed_no_limit), road)
-    }
+    // A failed lookup is never filled with an older value for another road.
+    val reading = (result as? DataResult.Success)?.data ?: return SpeedLimitView(none, none)
+    val road = reading.road
+        ?.let { r -> listOfNotNull(r.name?.takeIf { it.isNotBlank() }, r.ref?.takeIf { it.isNotBlank() }).joinToString(" • ") }
+        ?.takeIf { it.isNotEmpty() && reading.status != SpeedLimitStatus.AMBIGUOUS }
+        ?: none
+    val limit = reading.limit?.takeIf { reading.status == SpeedLimitStatus.OK }
+        ?.let { getString(R.string.car_speed_value, it.kmh) }
+        ?: none
+    return SpeedLimitView(limit, road)
 }
 
 /**
  * "Hız sınırı": the OSM limit of the matched road, refreshed while the screen is visible (the repository throttles
  * lookups; the screen sends at most one template every [MIN_REFRESH_MS] and only when the text changed).
- * When the setting is off, a message explains where to turn it on.
+ * When the setting is off, a short message says so.
  */
 internal class SpeedLimitScreen(
     carContext: CarContext,
@@ -121,9 +109,8 @@ internal class SpeedLimitScreen(
                 .build()
         }
         val rows = listOf(
-            Row.Builder().setTitle(carContext.getString(R.string.car_speed_row_limit)).addText(view.limit).addText(view.note).build(),
+            Row.Builder().setTitle(carContext.getString(R.string.car_speed_row_limit)).addText(view.limit).build(),
             Row.Builder().setTitle(carContext.getString(R.string.car_speed_row_road)).addText(view.road).build(),
-            Row.Builder().setTitle(carContext.getString(R.string.car_speed_row_source)).addText(carContext.getString(R.string.car_speed_attribution)).build(),
         )
         val pane = Pane.Builder()
         rows.take(carContext.paneLimit()).forEach(pane::addRow)

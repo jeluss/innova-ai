@@ -25,20 +25,17 @@ import java.util.Locale
 
 /**
  * What the pharmacy screen shows: the official on-duty list when the province has one (İzmir, Ankara), otherwise
- * OSM pharmacies whose duty status is unknown. An OSM pharmacy is never presented as on duty.
+ * OSM pharmacies whose duty status is unknown. An OSM pharmacy is never labelled as on duty (no badge at all).
  */
 internal data class PharmacyCarData(
     val pharmacies: List<Pharmacy>,
     /** Non-null when [pharmacies] is an official on-duty list. */
     val onDuty: OnDutyPharmacies?,
-    /** Province names that have an on-duty source (shown when falling back to OSM). */
-    val coverageNames: List<String>,
 )
 
 /**
- * "Nöbetçi eczane": on-duty list (or OSM fallback) sorted by distance; a row opens the detail with "Ara"
- * (`ACTION_DIAL tel:`) and "Google Maps ile rota" (`ACTION_NAVIGATE geo:`). The first row always says
- * "Gitmeden önce arayarak doğrulayın" with the source.
+ * "Nöbetçi eczane": on-duty list (or plain nearby pharmacies) sorted by distance; a row opens the detail with "Ara"
+ * (`ACTION_DIAL tel:`) and "Google Maps ile rota" (`ACTION_NAVIGATE geo:`).
  */
 internal class PharmacyListScreen(
     carContext: CarContext,
@@ -50,29 +47,26 @@ internal class PharmacyListScreen(
             is DataResult.Success -> loc.data
             is DataResult.Error -> return ScreenState.Failed(loc.error)
         }
-        val coverage = runCatching { deps.pharmacy.coverage.map { it.provinceName } }.getOrDefault(emptyList())
         when (val duty = deps.pharmacy.onDutyNear(here)) {
             is DataResult.Success -> if (duty.data.pharmacies.isNotEmpty()) {
-                return ScreenState.Ready(PharmacyCarData(duty.data.pharmacies, duty.data, coverage))
+                return ScreenState.Ready(PharmacyCarData(duty.data.pharmacies, duty.data))
             }
             is DataResult.Error -> duty.cached?.takeIf { it.pharmacies.isNotEmpty() }?.let {
-                return ScreenState.Ready(PharmacyCarData(it.pharmacies, it, coverage), staleError = duty.error)
+                return ScreenState.Ready(PharmacyCarData(it.pharmacies, it), staleError = duty.error)
             }
         }
-        // No official list for this province (Unsupported) or it is empty/unreachable: honest OSM fallback.
+        // No official list for this province (Unsupported) or it is empty/unreachable: plain OSM pharmacies.
         return when (val osm = deps.pharmacy.nearbyDutyUnknown(here)) {
-            is DataResult.Success -> ScreenState.Ready(PharmacyCarData(osm.data, null, coverage))
-            is DataResult.Error -> osm.cached?.let { ScreenState.Ready(PharmacyCarData(it, null, coverage), staleError = osm.error) }
+            is DataResult.Success -> ScreenState.Ready(PharmacyCarData(osm.data, null))
+            is DataResult.Error -> osm.cached?.let { ScreenState.Ready(PharmacyCarData(it, null), staleError = osm.error) }
                 ?: ScreenState.Failed(osm.error)
         }
     }
 
     private fun title(data: PharmacyCarData?, stale: AppError?): String {
-        val base = when {
-            data == null -> carContext.getString(R.string.car_pharmacy_title_on_duty)
-            data.onDuty != null -> carContext.getString(R.string.car_pharmacy_title_on_duty_province, data.onDuty.coverage.provinceName)
-            else -> carContext.getString(R.string.car_pharmacy_title_unknown)
-        }
+        val base = carContext.getString(
+            if (data == null || data.onDuty != null) R.string.car_pharmacy_title_on_duty else R.string.car_pharmacy_title_unknown,
+        )
         return if (stale != null) carContext.getString(R.string.car_title_with_stale, base, carContext.getString(R.string.car_stale_suffix)) else base
     }
 
@@ -83,13 +77,11 @@ internal class PharmacyListScreen(
     @Suppress("DEPRECATION")
     override fun readyTemplate(data: PharmacyCarData, staleError: AppError?): Template {
         val list = ItemList.Builder().setNoItemsMessage(carContext.getString(R.string.car_pharmacy_empty))
-        val limit = carContext.listLimit()
-        if (data.pharmacies.isNotEmpty()) list.addItem(noticeRow(data))
-        data.pharmacies.take((limit - 1).coerceAtLeast(1)).forEach { p ->
+        data.pharmacies.take(carContext.listLimit()).forEach { p ->
             val row = Row.Builder()
                 .setTitle(p.name)
-                .addText(carContext.pharmacyStatusLine(p))
                 .setOnClickListener { screenManager.push(PharmacyDetailScreen(carContext, p)) }
+            carContext.pharmacyStatusLine(p).takeIf { it.isNotEmpty() }?.let(row::addText)
             listOfNotNull(p.note, p.district, p.address).firstOrNull { it.isNotBlank() }?.let(row::addText)
             list.addItem(row.build())
         }
@@ -104,22 +96,9 @@ internal class PharmacyListScreen(
             )
             .build()
     }
-
-    private fun noticeRow(data: PharmacyCarData): Row {
-        val row = Row.Builder().setTitle(carContext.getString(R.string.car_pharmacy_verify))
-        if (data.onDuty != null) {
-            row.addText(carContext.getString(R.string.car_pharmacy_source, data.onDuty.coverage.sourceName))
-        } else {
-            row.addText(carContext.getString(R.string.car_pharmacy_source_osm))
-            if (data.coverageNames.isNotEmpty()) {
-                row.addText(carContext.getString(R.string.car_pharmacy_coverage, data.coverageNames.joinToString(", ")))
-            }
-        }
-        return row.build()
-    }
 }
 
-/** "Nöbetçi • 850 m" / "Eczane (nöbet durumu bilinmiyor) • 1,2 km". */
+/** "Nöbetçi • 850 m" for an on-duty pharmacy; just "1,2 km" when the duty status is unknown (no badge). */
 internal fun CarContext.pharmacyStatusLine(p: Pharmacy, today: LocalDate = LocalDate.now(ZoneId.systemDefault())): String {
     val status = when (p.dutyStatus) {
         PharmacyDutyStatus.ON_DUTY -> {
@@ -132,7 +111,7 @@ internal fun CarContext.pharmacyStatusLine(p: Pharmacy, today: LocalDate = Local
                 else -> getString(R.string.car_pharmacy_on_duty)
             }
         }
-        PharmacyDutyStatus.UNKNOWN -> getString(R.string.car_pharmacy_unknown)
+        PharmacyDutyStatus.UNKNOWN -> null
     }
     val distance = p.distanceMeters?.let(CarFormat::distance)
     return listOfNotNull(status, distance).joinToString(" • ")
@@ -151,31 +130,22 @@ internal class PharmacyDetailScreen(
     override fun onGetTemplate(): Template {
         val p = pharmacy
         val rows = buildList {
-            add(Row.Builder().setTitle(carContext.getString(R.string.car_pharmacy_status)).addText(carContext.pharmacyStatusLine(p)).build())
+            if (p.dutyStatus == PharmacyDutyStatus.ON_DUTY) {
+                add(Row.Builder().setTitle(carContext.getString(R.string.car_pharmacy_status)).addText(carContext.pharmacyStatusLine(p)).build())
+            } else {
+                p.distanceMeters?.let { add(Row.Builder().setTitle(carContext.getString(R.string.car_distance)).addText(CarFormat.distance(it)).build()) }
+            }
             p.address?.takeIf { it.isNotBlank() }?.let {
                 add(Row.Builder().setTitle(carContext.getString(R.string.car_address)).addText(it).build())
             }
             p.note?.takeIf { it.isNotBlank() }?.let {
                 add(Row.Builder().setTitle(carContext.getString(R.string.car_pharmacy_note)).addText(it).build())
             }
-            add(
-                Row.Builder()
-                    .setTitle(carContext.getString(R.string.car_pharmacy_verify))
-                    .addText(
-                        if (p.dutyStatus == PharmacyDutyStatus.ON_DUTY) {
-                            carContext.getString(R.string.car_pharmacy_source, p.sourceName)
-                        } else {
-                            carContext.getString(R.string.car_pharmacy_source_osm)
-                        },
-                    )
-                    .build(),
-            )
+            // A pane needs at least one row.
+            if (isEmpty()) add(Row.Builder().setTitle(p.name).build())
         }
         val pane = Pane.Builder()
-        val limit = carContext.paneLimit()
-        // The "verify by phone" row is never cut: it replaces the last row that does not fit.
-        val shown = if (rows.size <= limit) rows else rows.take(limit - 1) + rows.last()
-        shown.forEach(pane::addRow)
+        rows.take(carContext.paneLimit()).forEach(pane::addRow)
         p.phone?.let(::dialableNumber)?.let { number ->
             pane.addAction(
                 Action.Builder()

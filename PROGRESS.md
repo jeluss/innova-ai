@@ -53,8 +53,13 @@ Local: 507 unit tests, 0 failures; debug APK build.
 - ✅ Media: 4-tab root + "Diğer" overflow, group titles, info rows for empty states, local content:// artwork,
   ICY song titles, favourite (heart) custom action, Turkish voice matching, .pls/.m3u, live edge after pause,
   media-button resumption gated by the setting, session error messages
-- ✅ Templates: Nöbetçi eczane (call/route), Depremler (disclaimer + attribution), Hız sınırı (no cameras,
-  refresh-safe pane), home grid paging for host limits, tinted icons, CAR_SPEED per platform, asked once
+- ✅ Templates: Nöbetçi eczane (call/route), Depremler, Hız sınırı (no cameras, refresh-safe pane), home grid paging for host limits, tinted icons, CAR_SPEED per platform, asked once
+- ✅ Copy trimmed per user feedback: no disclaimer/source/attribution rows in car templates or the media tree;
+  empty states are a short title only; "Nöbetçi" only with real duty info; default speed limit is just the number
+- ✅ Fixed string-name clashes between :car and :ui:car (e.g. car_trip_distance "Mesafe: %1$s" overrode ui:car's
+  "Mesafe"); :car's copies renamed car_tpl_*
+- ⬜ Phone app needs a "Veri kaynakları" (data sources) section: OSM ODbL and İzmir CC BY 4.0 attribution
+  is no longer on the car screen
 - ⬜ Not tested in DHU or a car
 
 ## Open follow-ups

@@ -217,7 +217,6 @@ internal class InnovaLibraryCallback(
         val first = requested.firstOrNull()
         val query = first?.requestMetadata?.searchQuery
         val message = when {
-            MediaId.parse(first?.mediaId) is MediaId.Info -> context.getString(R.string.media_info_not_playable)
             !query.isNullOrBlank() -> context.getString(R.string.media_error_voice_no_match, query.trim())
             else -> context.getString(R.string.media_error_not_found)
         }

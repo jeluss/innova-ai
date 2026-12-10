@@ -76,7 +76,7 @@ internal class WeatherScreen(
         if (upcoming.isNotEmpty()) {
             pane.addAction(
                 Action.Builder()
-                    .setTitle(carContext.getString(R.string.car_weather_hourly))
+                    .setTitle(carContext.getString(R.string.car_tpl_weather_hourly))
                     .setOnClickListener { screenManager.push(HourlyForecastScreen(carContext, upcoming)) }
                     .build(),
             )

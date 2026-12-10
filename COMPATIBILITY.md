@@ -53,7 +53,7 @@ politika engeline takılabilir. Güvenlik kapısı (SafetyController) değiştir
 | İçerik stilleri / grup başlıkları | LIST/GRID/CATEGORY; aynı grup başlığı ardışık olmalı (Kaynak 4) | "Kısayollar/Türler", "Bugün/Dün/Daha önce", "Favorilerim/İstasyonlar" |
 | Kapak görselleri | URI yerel olmalı: `content://` veya `android.resource://`; uzak URL desteklenmez (Kaynak 5) | İstasyon logoları uygulamanın `ArtworkProvider`'ı üzerinden `content://` olarak, host'un istediği boyuta küçültülerek verilir |
 | Sayfalama | AA/AAOS sayfalama desteklemez (Kaynak 3) | Her düğüm tek seferde, sınırlı sayıda öğe döner |
-| Boş durum | — | Çalınamaz, göz atılamaz bilgi satırı ("Henüz favori yok" vb.). AA'nın bu satırı göstermesi araçta doğrulanmalı |
+| Boş durum | — | Yalnızca kısa başlıklı, çalınamaz tek satır ("Henüz favori yok" vb.), açıklama yok. AA'nın bu satırı göstermesi araçta doğrulanmalı |
 | Sesli komut | `onPlayFromSearch`; boş sorgu = son çalınanı çal; odak/tür ekstraları (Kaynak 6) | Boş sorgu → son istasyon/ilk favori; favori → son çalınan → tür → Radio Browser araması; Türkçe ek/dolgu kelime temizliği |
 | Hatalar | `STATE_ERROR` + yerelleştirilmiş, telefonda ne yapılacağını söyleyen mesaj (Kaynak 7) | `MediaSession.sendError` + Türkçe mesajlar |
 | Özel eylemler | Standart eylemleri tekrar etmeyin; taşma menüsüne düşebilir (Kaynak 8) | Tek özel eylem: favori (kalp), taşma yuvasında; desteklemeyen host'ta yalnızca gizlenir |
@@ -82,11 +82,14 @@ politika engeline takılabilir. Güvenlik kapısı (SafetyController) değiştir
   Herhangi bir hareket algılanınca video anında durur ve gizlenir. Bu kontrolü kapatan bir ayar yoktur.
 - **Gelişmiş araç ekranı NAVIGATION kategorisi kullanır.** Android Auto bunu bir harita uygulaması gibi
   görebilir ve Google Maps'i bölünmüş ekrandaki harita alanından çıkarabilir. Bu yüzden varsayılan kapalıdır.
-- **Hız sınırı** OSM verisidir; "OSM · levhalar geçerlidir" yazılır, etiket yoksa "varsayılan" olarak işaretlenir.
+- **Hız sınırı** OSM verisidir; yol levhaları her zaman geçerlidir. Araç ekranında yalnızca sayı ve yol adı
+  gösterilir (OSM'de etiket yoksa yasal varsayılan değer de yalnızca sayı olarak). Sınır belirlenemezse "—".
   **Hız kameraları gösterilmez** (KTY md. 101).
-- **Depremler** erken uyarı değildir; deprem sonrası bilgidir (AFAD/Kandilli).
-- **Nöbetçi eczane** yalnızca kaynağı doğrulanmış illerde (şu an İzmir, Ankara) nöbet bilgisi gösterir; diğer
-  yerlerde OSM eczaneleri "Eczane (nöbet durumu bilinmiyor)" olarak listelenir. "Gitmeden önce arayarak doğrulayın."
+- **Depremler** erken uyarı değildir; AFAD ve Kandilli'nin yayımladığı, olmuş depremlerin listesidir (son 24 saat, M3+).
+- **Nöbetçi eczane** yalnızca kaynağı doğrulanmış illerde (şu an İzmir, Ankara) "Nöbetçi" etiketi gösterir; diğer
+  yerlerde yakındaki OSM eczaneleri etiketsiz ("Eczaneler" başlığıyla) listelenir. Nöbet bilgisi her zaman değişebilir.
+- **Araç ekranında kaynak/açıklama satırı yoktur** (kullanıcı isteği). OSM (ODbL) ve İzmir açık verisi (CC BY 4.0)
+  atıf gerektirir; atıf telefondaki uygulamada bir "Veri kaynakları" bölümünde verilmelidir (henüz yok, bkz. PROGRESS.md).
 - **Spotify:** Spotify'ın kendi Android Auto medya kartı vardır. INNOVA, Spotify sesini kendi oturumundan geçirmez;
   Spotify uygulamasını App Remote SDK ile yönetir. İki medya kartı arasında geçişte Android Auto son çalanı gösterir.
 - **Akaryakıt fiyatları** dağıtıcı firmaların il/ilçe fiyatı veya EPDK il ortalamasıdır; ekranda türü yazılır.

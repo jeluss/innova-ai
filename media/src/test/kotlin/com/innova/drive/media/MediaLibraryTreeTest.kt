@@ -83,10 +83,12 @@ class MediaLibraryTreeTest {
     }
 
     @Test
-    fun emptyListsShowNonPlayableExplanations() = runTest {
+    fun emptyListsShowShortNonPlayableTitle() = runTest {
         val favs = tree.children(MediaId.RADIO_FAVORITES).ok().single()
         assertEquals("info:favorites", favs.mediaId)
-        assertEquals("Henüz favori istasyon yok", favs.mediaMetadata.title.toString())
+        assertEquals("Henüz favori yok", favs.mediaMetadata.title.toString())
+        assertNull("title only, no explanation", favs.mediaMetadata.subtitle)
+        assertNull(favs.mediaMetadata.artworkUri)
         assertEquals(false, favs.mediaMetadata.isPlayable)
         assertEquals(false, favs.mediaMetadata.isBrowsable)
         assertEquals("info:local", tree.children(MediaId.LOCAL).ok().single().mediaId)

@@ -12,28 +12,18 @@
     <string name="media_group_favorites">Favorilerim</string>
     <string name="media_group_stations">İstasyonlar</string>
 
-    <!-- Empty states: non-playable explanatory rows -->
-    <string name="media_empty_favorites_title">Henüz favori istasyon yok</string>
-    <string name="media_empty_favorites_text">Çalan istasyonda kalp düğmesine dokunun veya telefonda ekleyin.</string>
-    <string name="media_empty_recents_title">Henüz radyo dinlenmedi</string>
-    <string name="media_empty_recents_text">Türler listesinden bir istasyon seçin.</string>
-    <string name="media_empty_history_title">Henüz bir şey çalınmadı</string>
-    <string name="media_empty_history_text">Radyo veya yerel müzikten bir şey seçin.</string>
-    <string name="media_empty_local_title">Müzik klasörü eklenmedi</string>
-    <string name="media_empty_local_text">Telefonda INNOVA Drive uygulamasından bir müzik klasörü ekleyin.</string>
-    <string name="media_empty_folder_title">Bu klasörde ses dosyası yok</string>
-    <string name="media_empty_folder_text">Telefonda klasörü yeniden tarayın veya başka bir klasör ekleyin.</string>
-    <string name="media_empty_category_title">Bu türde istasyon bulunamadı</string>
-    <string name="media_empty_category_text">Başka bir tür deneyin veya arayın.</string>
-    <string name="media_empty_search_title">“%1$s” için sonuç yok</string>
-    <string name="media_empty_search_text">İstasyon adını farklı söyleyin, ör. “Radyo Eksen”.</string>
-    <string name="media_info_not_playable">Bu satır yalnızca bilgi içindir.</string>
+    <!-- Empty states: short title only -->
+    <string name="media_empty_favorites">Henüz favori yok</string>
+    <string name="media_empty_recents">Henüz dinlenen radyo yok</string>
+    <string name="media_empty_history">Henüz çalınan yok</string>
+    <string name="media_empty_local">Müzik klasörü yok</string>
+    <string name="media_empty_folder">Ses dosyası yok</string>
+    <string name="media_empty_category">İstasyon yok</string>
+    <string name="media_empty_search">“%1$s” için sonuç yok</string>
 
     <!-- Custom playback action (favourite toggle) -->
     <string name="media_action_favorite_add">Favorilere ekle</string>
     <string name="media_action_favorite_remove">Favorilerden çıkar</string>
-    <string name="media_favorite_added">Favorilere eklendi</string>
-    <string name="media_favorite_removed">Favorilerden çıkarıldı</string>
     <string name="media_favorite_unavailable">Bu öğe favorilere eklenemez.</string>
 
     <!-- Voice -->

@@ -28,9 +28,9 @@ internal fun <T> pageTiles(tiles: List<T>, limit: Int): Pair<List<T>, List<T>> {
 /** Feature tiles in priority order (most useful on the road first). */
 internal fun homeTiles(carContext: CarContext, deps: CarScreenDependencies): List<HomeTile> = listOf(
     HomeTile(R.string.car_tile_fuel, R.drawable.ic_car_fuel) { FuelListScreen(carContext, deps) },
-    HomeTile(R.string.car_tile_places, R.drawable.ic_car_place) { PlaceCategoriesScreen(carContext, deps) },
+    HomeTile(R.string.car_tpl_tile_places, R.drawable.ic_car_place) { PlaceCategoriesScreen(carContext, deps) },
     HomeTile(R.string.car_tile_pharmacy, R.drawable.ic_place_pharmacy) { PharmacyListScreen(carContext, deps) },
-    HomeTile(R.string.car_tile_weather, R.drawable.ic_car_weather) { WeatherScreen(carContext, deps) },
+    HomeTile(R.string.car_tpl_tile_weather, R.drawable.ic_car_weather) { WeatherScreen(carContext, deps) },
     HomeTile(R.string.car_tile_traffic, R.drawable.ic_car_traffic) { TrafficScreen(carContext, deps) },
     HomeTile(R.string.car_tile_speed_limit, R.drawable.ic_car_speed_limit) { SpeedLimitScreen(carContext, deps) },
     HomeTile(R.string.car_tile_earthquake, R.drawable.ic_car_earthquake) { EarthquakeScreen(carContext, deps) },

@@ -133,11 +133,11 @@ class MediaLibraryTree(
             )
             MediaId.RadioFavorites -> TreeResult.Ok(
                 stationItems(id.raw, radio.favorites.firstOrEmpty())
-                    .ifEmpty { listOf(info("favorites", R.string.media_empty_favorites_title, R.string.media_empty_favorites_text)) },
+                    .ifEmpty { listOf(info("favorites", R.string.media_empty_favorites)) },
             )
             MediaId.RadioRecents -> TreeResult.Ok(
                 stationItems(id.raw, radio.recents.firstOrEmpty())
-                    .ifEmpty { listOf(info("recents", R.string.media_empty_recents_title, R.string.media_empty_recents_text)) },
+                    .ifEmpty { listOf(info("recents", R.string.media_empty_recents)) },
             )
             is MediaId.RadioCategoryNode -> when (val r = radio.stations(id.category)) {
                 is DataResult.Success -> TreeResult.Ok(categoryItems(id.raw, r.data))
@@ -145,7 +145,7 @@ class MediaLibraryTree(
             }
             MediaId.Local -> TreeResult.Ok(
                 local.folders.firstOrEmpty().map { localFolderNode(it.uri, it.name, it.itemCount) }
-                    .ifEmpty { listOf(info("local", R.string.media_empty_local_title, R.string.media_empty_local_text)) },
+                    .ifEmpty { listOf(info("local", R.string.media_empty_local)) },
             )
             is MediaId.LocalFolder -> when (val r = local.items(id.folderUri, LocalMediaKind.AUDIO)) {
                 is DataResult.Success -> TreeResult.Ok(folderItems(id.folderUri, r.data))
@@ -156,7 +156,7 @@ class MediaLibraryTree(
                 val entries = history.entries()
                 TreeResult.Ok(
                     entries.map { historyItem(it, art, group = dayGroup(it.playedAtMillis)) }
-                        .ifEmpty { listOf(info("history", R.string.media_empty_history_title, R.string.media_empty_history_text)) },
+                        .ifEmpty { listOf(info("history", R.string.media_empty_history)) },
                 )
             }
             is MediaId.Station, is MediaId.LocalItem, is MediaId.Info -> return notFound()
@@ -168,10 +168,10 @@ class MediaLibraryTree(
     }
 
     private suspend fun categoryItems(containerId: String, list: List<RadioStation>): List<MediaItem> =
-        stationItems(containerId, list).ifEmpty { listOf(info("category", R.string.media_empty_category_title, R.string.media_empty_category_text)) }
+        stationItems(containerId, list).ifEmpty { listOf(info("category", R.string.media_empty_category)) }
 
     private fun folderItems(folderUri: String, items: List<LocalMediaItem>): List<MediaItem> =
-        localItemsOf(folderUri, items).ifEmpty { listOf(info("folder", R.string.media_empty_folder_title, R.string.media_empty_folder_text)) }
+        localItemsOf(folderUri, items).ifEmpty { listOf(info("folder", R.string.media_empty_folder)) }
 
     /** "Bugün" / "Dün" / "Daha önce" for history rows (contiguous because history is newest first). */
     private fun dayGroup(playedAtMillis: Long): String {
@@ -230,7 +230,7 @@ class MediaLibraryTree(
         val items = favs.map { stationItem(it, art).withGroup(context.getString(R.string.media_group_favorites)) } +
             rest.map { stationItem(it, art).withGroup(context.getString(R.string.media_group_stations)) }
         val result = items.ifEmpty {
-            if (q.isEmpty()) emptyList() else listOf(info("search", context.getString(R.string.media_empty_search_title, q), context.getString(R.string.media_empty_search_text)))
+            if (q.isEmpty()) emptyList() else listOf(info("search", context.getString(R.string.media_empty_search, q)))
         }
         return TreeResult.Ok(result.page(page, pageSize))
     }
@@ -415,23 +415,14 @@ class MediaLibraryTree(
         icon = R.drawable.ic_media_tab_more,
     )
 
-    /** Explanatory row that is neither browsable nor playable (empty states). */
-    private fun info(key: String, @StringRes title: Int, @StringRes text: Int): MediaItem =
-        info(key, context.getString(title), context.getString(text))
+    /** Empty-state row: a short title only, neither browsable nor playable. */
+    private fun info(key: String, @StringRes title: Int): MediaItem = info(key, context.getString(title))
 
-    private fun info(key: String, title: String, text: String): MediaItem {
+    private fun info(key: String, title: String): MediaItem {
         val metadata = MediaMetadata.Builder()
             .setTitle(title)
-            .setSubtitle(text)
-            .setArtist(text)
             .setIsBrowsable(false)
             .setIsPlayable(false)
-            .setArtworkUri(iconUri(R.drawable.ic_media_info))
-            .setExtras(
-                Bundle().apply {
-                    putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
-                },
-            )
             .build()
         return MediaItem.Builder().setMediaId(MediaId.Info(key).raw).setMediaMetadata(metadata).build()
     }

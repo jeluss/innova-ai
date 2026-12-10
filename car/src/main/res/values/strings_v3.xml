@@ -9,50 +9,29 @@
 
     <!-- Pharmacy -->
     <string name="car_pharmacy_title_on_duty">Nöbetçi eczaneler</string>
-    <string name="car_pharmacy_title_on_duty_province">Nöbetçi eczaneler • %1$s</string>
     <string name="car_pharmacy_title_unknown">Eczaneler</string>
     <string name="car_pharmacy_on_duty">Nöbetçi</string>
     <string name="car_pharmacy_on_duty_date">Nöbetçi (%1$s)</string>
     <string name="car_pharmacy_on_duty_from">Nöbetçi • %1$s itibarıyla</string>
-    <string name="car_pharmacy_unknown">Eczane (nöbet durumu bilinmiyor)</string>
-    <string name="car_pharmacy_verify">Gitmeden önce arayarak doğrulayın</string>
-    <string name="car_pharmacy_source">Kaynak: %1$s</string>
-    <string name="car_pharmacy_source_osm">Kaynak: © OpenStreetMap katkıcıları · OSM\'de nöbet bilgisi yoktur</string>
-    <string name="car_pharmacy_coverage">Nöbet listesi olan iller: %1$s</string>
-    <string name="car_pharmacy_empty">Yakında eczane bulunamadı.</string>
+    <string name="car_pharmacy_empty">Yakında eczane yok</string>
     <string name="car_pharmacy_status">Durum</string>
     <string name="car_pharmacy_note">Not</string>
     <string name="car_action_call">Ara</string>
     <string name="car_call_failed">Arama başlatılamadı.</string>
 
-    <!-- Earthquakes (post-event information, NOT early warning) -->
-    <string name="car_quake_title">Depremler • son 24 saat</string>
-    <string name="car_quake_disclaimer">Erken uyarı değildir · deprem sonrası bilgi</string>
-    <string name="car_quake_attribution">Kaynak: AFAD · Kandilli Rasathanesi (KRDAE)</string>
-    <string name="car_quake_failed_source">%1$s şu an yanıt vermiyor</string>
+    <!-- Earthquakes (last 24 h, M ≥ 3.0) -->
+    <string name="car_quake_title">Depremler</string>
     <string name="car_quake_row_title">M%1$s • %2$s</string>
     <string name="car_quake_depth">%1$s km derinlik</string>
     <string name="car_quake_distance">%1$s uzakta</string>
-    <string name="car_quake_none">Son 24 saatte M%1$s ve üzeri deprem yok</string>
-    <string name="car_quake_source_afad">AFAD</string>
-    <string name="car_quake_source_kandilli">Kandilli</string>
-    <string name="car_quake_other_magnitude">%1$s: M%2$s</string>
+    <string name="car_quake_none">Son 24 saatte M%1$s+ deprem yok</string>
 
     <!-- Speed limit (OSM; speed cameras are never shown, KTY md. 101) -->
     <string name="car_speed_title">Hız sınırı</string>
     <string name="car_speed_row_limit">Hız sınırı</string>
     <string name="car_speed_row_road">Yol</string>
-    <string name="car_speed_row_source">Kaynak</string>
     <string name="car_speed_value">%1$d km/s</string>
-    <string name="car_speed_osm_note">OSM · levhalar geçerlidir</string>
-    <string name="car_speed_default_note">varsayılan · OSM · levhalar geçerlidir</string>
     <string name="car_speed_none">—</string>
-    <string name="car_speed_no_limit">Bu yol için hız sınırı verisi yok</string>
-    <string name="car_speed_no_road">Yakında eşleşen yol yok</string>
-    <string name="car_speed_ambiguous">Yol kesin belirlenemedi; sınır gösterilmiyor</string>
-    <string name="car_speed_waiting">Konum bekleniyor…</string>
-    <string name="car_speed_unknown_road">Adı bilinmeyen yol</string>
-    <string name="car_speed_attribution">© OpenStreetMap katkıcıları (ODbL)</string>
-    <string name="car_speed_disabled">Hız sınırı gösterimi kapalı. Telefondaki INNOVA Drive ayarlarından açabilirsiniz.</string>
+    <string name="car_speed_disabled">Hız sınırı kapalı</string>
 
 </resources>

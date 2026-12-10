@@ -72,9 +72,9 @@ Bkz. `docs/API_RESEARCH.md` (2026-12-08 tarihli gerçek istekler). TomTom yalnı
 | 28 | 30 sn'den uzun duraklatma sonrası canlı yayına dönüyor (eski ses çalmıyor) | ⬜ |
 | 29 | .pls/.m3u adresli istasyonlar çalıyor | ⬜ |
 | 30 | Medya tuşu ile devam: "Bağlanınca çalmaya devam et" kapalıyken çalmıyor, açıkken çalıyor | ⬜ |
-| 31 | Boş favoriler/son çalınanlarda bilgi satırı görünüyor ve dokunulunca çalmaya çalışmıyor | ⬜ |
-| 32 | Nöbetçi eczane: İzmir/Ankara'da nöbet listesi, başka ilde "nöbet durumu bilinmiyor"; "Ara" çeviriciyi, "rota" Maps'i açıyor | ⬜ |
-| 33 | Depremler: "Erken uyarı değildir" notu ve AFAD/Kandilli kaynak satırı görünüyor | ⬜ |
+| 31 | Boş favoriler/son çalınanlarda kısa başlık ("Henüz favori yok") görünüyor ve dokunulunca çalmaya çalışmıyor | ⬜ |
+| 32 | Nöbetçi eczane: İzmir/Ankara'da "Nöbetçi" etiketli liste, başka ilde etiketsiz "Eczaneler"; "Ara" çeviriciyi, "rota" Maps'i açıyor | ⬜ |
+| 33 | Depremler: son 24 saatin M3+ depremleri en yeni üstte; boşsa "Son 24 saatte M3,0+ deprem yok" | ⬜ |
 | 34 | Hız sınırı: sürüşte güncelleniyor, "şablon kotası" hatası yok, kamera bilgisi yok | ⬜ |
 | 35 | Ana ızgarada sınır aşılınca "Diğer" kutusu; kalan kutular orada | ⬜ |
 | 36 | Araç hızı izni bağlantı başına en çok bir kez soruluyor | ⬜ |
