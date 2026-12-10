@@ -68,7 +68,7 @@ fun LoadingSkeleton(modifier: Modifier = Modifier, rows: Int = 4, withLeading: B
 @Composable
 fun InlineLoading(modifier: Modifier = Modifier, text: String = stringResource(R.string.innova_loading)) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        CircularProgressIndicator(Modifier.size(20.dp), color = InnovaTheme.colors.primary, strokeWidth = 2.dp, trackColor = Color.Transparent)
+        CircularProgressIndicator(Modifier.size(InnovaTheme.sizes.iconSmall), color = InnovaTheme.colors.primary, strokeWidth = 2.dp, trackColor = Color.Transparent)
         Spacer(Modifier.width(InnovaTheme.spacing.s))
         Text(text, style = InnovaTheme.typography.bodySmall, color = InnovaTheme.colors.textSecondary)
     }
@@ -84,9 +84,10 @@ fun MessageView(
     tone: AlertTone = AlertTone.INFO,
     action: (@Composable () -> Unit)? = null,
 ) {
+    val car = isCarSurface()
     Box(modifier.fillMaxSize().padding(InnovaTheme.spacing.l), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = 420.dp)) {
-            TintedIconCircle(icon, tone, size = 48.dp)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = if (car) 560.dp else 420.dp)) {
+            TintedIconCircle(icon, tone, size = if (car) 64.dp else 48.dp)
             Spacer(Modifier.height(InnovaTheme.spacing.m))
             Text(
                 title,
@@ -158,7 +159,7 @@ fun StaleDataCaption(
 ) {
     val time = TimeFormatter.withZone(zone).format(fetchedAt)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(InnovaIcons.Offline, null, tint = InnovaTheme.colors.warning, modifier = Modifier.size(14.dp))
+        Icon(InnovaIcons.Offline, null, tint = InnovaTheme.colors.warning, modifier = Modifier.size(if (isCarSurface()) 20.dp else 14.dp))
         Spacer(Modifier.width(InnovaTheme.spacing.xs))
         Text(
             stringResource(if (offline) R.string.innova_stale_caption_offline else R.string.innova_stale_caption, time),

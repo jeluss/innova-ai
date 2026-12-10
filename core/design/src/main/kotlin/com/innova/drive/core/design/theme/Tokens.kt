@@ -15,7 +15,8 @@ import androidx.compose.ui.unit.dp
  * `surfaceElevated` in both palettes; the focus ring reaches ≥ 3:1 on every resting surface.
  *
  * Elevation is tonal (shadows are invisible on dark head units): background → surface → surfaceElevated →
- * surfacePressed, plus a 1 dp [surfaceHighlight] top edge on raised panels.
+ * surfacePressed. Surfaces are filled, never stroked: content is grouped by spacing and alignment, and a screen
+ * uses at most one or two filled surfaces (e.g. the media hero). [outline] is for hairline dividers only.
  */
 @Immutable
 data class InnovaColors(
@@ -138,15 +139,15 @@ data class InnovaSizes(
 
 val CarSizes = InnovaSizes(
     minTouch = 76.dp,
-    primaryControl = 76.dp,
-    navRailWidth = 92.dp,
-    iconSmall = 20.dp,
-    icon = 26.dp,
-    iconLarge = 34.dp,
-    listRow = 76.dp,
+    primaryControl = 88.dp,
+    navRailWidth = 96.dp,
+    iconSmall = 24.dp,
+    icon = 28.dp,
+    iconLarge = 36.dp,
+    listRow = 84.dp,
     focusRing = 3.dp,
-    statusBar = 56.dp,
-    pill = 52.dp,
+    statusBar = 60.dp,
+    pill = 56.dp,
 )
 val PhoneSizes = InnovaSizes(minTouch = 48.dp, primaryControl = 56.dp, navRailWidth = 64.dp, listRow = 56.dp, focusRing = 2.dp, pill = 40.dp)
 

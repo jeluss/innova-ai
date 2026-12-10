@@ -1,7 +1,6 @@
 package com.innova.drive.ui.car.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -29,11 +28,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.components.AlertTone
@@ -44,7 +41,6 @@ import com.innova.drive.core.design.components.InnovaIconButton
 import com.innova.drive.core.design.components.ListRow
 import com.innova.drive.core.design.components.RowIcon
 import com.innova.drive.core.design.components.UiStateView
-import com.innova.drive.core.design.components.appErrorMessage
 import com.innova.drive.core.design.components.color
 import com.innova.drive.core.design.components.focusRing
 import com.innova.drive.core.design.components.rememberInteractionVisuals
@@ -78,13 +74,12 @@ internal fun NoticeBanner(icon: ImageVector, text: String, tone: AlertTone, modi
             .fillMaxWidth()
             .clip(shape)
             .background(c.copy(alpha = 0.12f), shape)
-            .border(1.dp, c.copy(alpha = 0.35f), shape)
             .padding(horizontal = InnovaTheme.spacing.m, vertical = InnovaTheme.spacing.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = c, modifier = Modifier.size(22.dp))
+        Icon(icon, null, tint = c, modifier = Modifier.size(InnovaTheme.sizes.iconSmall))
         Spacer(Modifier.width(InnovaTheme.spacing.s))
-        Text(text, style = InnovaTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium), color = InnovaTheme.colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(text, style = InnovaTheme.typography.bodySmall, color = InnovaTheme.colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -123,13 +118,13 @@ private fun PharmacyList(list: PharmacyList, onRefresh: () -> Unit, onNavigate: 
         }
         // The header carries the roster's own date, so an old list is visible as such without extra copy.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(header, style = type.label, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(header, style = type.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             InnovaIconButton(InnovaIcons.Refresh, stringResource(com.innova.drive.core.design.R.string.innova_retry), onClick = onRefresh, tint = colors.textSecondary)
         }
         if (list.pharmacies.isEmpty()) {
             EmptyView(stringResource(R.string.car_pharmacy_empty), icon = InnovaIcons.Pharmacy, modifier = Modifier.weight(1f))
         } else {
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                 items(list.pharmacies, key = { it.id }) { p -> PharmacyRow(p) { onNavigate(p) } }
             }
         }
@@ -171,14 +166,17 @@ internal fun EarthquakeScreen(state: EarthquakeScreenState) {
     val minMag by state.minMagnitude.collectAsState()
     val maxKm by state.maxDistanceKm.collectAsState()
     Column(Modifier.fillMaxSize().padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            InnovaChip(stringResource(R.string.car_quake_filter_all), filter == QuakeFilter.ALL, { state.setFilter(QuakeFilter.ALL) })
-            InnovaChip(stringResource(R.string.car_quake_filter_nearby, maxKm.roundToInt()), filter == QuakeFilter.NEARBY, { state.setFilter(QuakeFilter.NEARBY) }, icon = InnovaIcons.NearMe)
-            InnovaChip(stringResource(R.string.car_quake_filter_significant, oneDecimal(minMag)), filter == QuakeFilter.SIGNIFICANT, { state.setFilter(QuakeFilter.SIGNIFICANT) })
+        // Filters scroll on narrow panels; refresh stays pinned at the end.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                InnovaChip(stringResource(R.string.car_quake_filter_all), filter == QuakeFilter.ALL, { state.setFilter(QuakeFilter.ALL) })
+                InnovaChip(stringResource(R.string.car_quake_filter_nearby, maxKm.roundToInt()), filter == QuakeFilter.NEARBY, { state.setFilter(QuakeFilter.NEARBY) }, icon = InnovaIcons.NearMe)
+                InnovaChip(stringResource(R.string.car_quake_filter_significant, oneDecimal(minMag)), filter == QuakeFilter.SIGNIFICANT, { state.setFilter(QuakeFilter.SIGNIFICANT) })
+            }
             InnovaIconButton(InnovaIcons.Refresh, stringResource(com.innova.drive.core.design.R.string.innova_retry), onClick = state::refresh, tint = InnovaTheme.colors.textSecondary)
         }
         UiStateView(feed, Modifier.weight(1f).fillMaxWidth(), onRetry = state::refresh) { data, _ ->
@@ -187,7 +185,7 @@ internal fun EarthquakeScreen(state: EarthquakeScreenState) {
                 if (visible.isEmpty()) {
                     EmptyView(stringResource(R.string.car_quake_none), icon = InnovaIcons.Earthquake, modifier = Modifier.weight(1f))
                 } else {
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xs)) {
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                         items(visible, key = { it.id }) { e -> QuakeRow(e) }
                     }
                 }
@@ -241,29 +239,29 @@ private fun QuakeRow(e: Earthquake) {
             .fillMaxWidth()
             .defaultMinSize(minHeight = InnovaTheme.sizes.listRow)
             .clip(shape)
-            .background(if (visuals.focused) colors.focusFill else colors.surface, shape)
+            .background(if (visuals.focused) colors.focusFill else colors.background.copy(alpha = 0f), shape)
             .focusRing(visuals.focused, shape)
             .focusable(interactionSource = source)
-            .padding(horizontal = InnovaTheme.spacing.m, vertical = InnovaTheme.spacing.s),
+            .padding(horizontal = InnovaTheme.spacing.l, vertical = InnovaTheme.spacing.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
             Modifier
-                .size(56.dp)
+                .size(64.dp)
                 .clip(RoundedCornerShape(InnovaTheme.shapes.medium))
                 .background(tone.color().copy(alpha = 0.16f))
                 .semantics { contentDescription = magLabel },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(oneDecimal(e.magnitude), style = type.numeric.copy(fontWeight = FontWeight.Bold), color = tone.color(), maxLines = 1)
+            Text(oneDecimal(e.magnitude), style = type.numeric, color = tone.color(), maxLines = 1)
         }
-        Spacer(Modifier.width(InnovaTheme.spacing.m))
+        Spacer(Modifier.width(InnovaTheme.spacing.l))
         Column(Modifier.weight(1f)) {
-            Text(e.place, style = type.body.copy(fontWeight = FontWeight.Medium), color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(e.place, style = type.titleSmall, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 quakeTimeText(e.time),
-                style = type.caption,
+                style = type.bodySmall,
                 color = colors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -277,7 +275,7 @@ private fun QuakeRow(e: Earthquake) {
                         val second = stringResource(R.string.car_quake_agency_mag, agencyName(both.second.source), oneDecimal(both.second.magnitude))
                         Text(
                             "$first · $second",
-                            style = type.caption,
+                            style = type.bodySmall,
                             color = colors.textSecondary,
                             maxLines = 1,
                         )

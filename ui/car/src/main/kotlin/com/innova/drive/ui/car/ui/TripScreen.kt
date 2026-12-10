@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,12 +28,10 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.innova.drive.core.design.components.AlertCard
+import com.innova.drive.core.design.components.color
 import com.innova.drive.core.design.components.AlertTone
-import com.innova.drive.core.design.components.Panel
 import com.innova.drive.core.design.components.PrimaryButton
 import com.innova.drive.core.design.components.SecondaryButton
-import com.innova.drive.core.design.components.SectionHeader
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.NavigationTarget
@@ -55,15 +52,14 @@ internal fun TripScreen(state: TripScreenState) {
     val save by state.saveState.collectAsState()
     val navigate = rememberNavigateAction()
     val parkedName = stringResource(R.string.car_trip_parked_name)
-    val gutter = InnovaTheme.spacing.m
-    Row(Modifier.fillMaxSize().padding(ScreenPadding), horizontalArrangement = Arrangement.spacedBy(gutter)) {
-        Column(Modifier.weight(0.62f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
+    val gutter = GroupGap
+    Row(Modifier.fillMaxSize().padding(ScreenPadding), horizontalArrangement = Arrangement.spacedBy(gutter * 2)) {
+        Column(Modifier.weight(0.6f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
             val t = trip
             if (t == null) {
-                Panel(Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.car_trip_none), style = InnovaTheme.typography.titleSmall, color = InnovaTheme.colors.textPrimary)
-                    Text(stringResource(R.string.car_trip_none_body), style = InnovaTheme.typography.bodySmall, color = InnovaTheme.colors.textSecondary)
-                    Spacer(Modifier.height(InnovaTheme.spacing.m))
+                InfoBlock(InnovaIcons.Trip, stringResource(R.string.car_trip_none)) {
+                    BlockLine(stringResource(R.string.car_trip_none_body))
+                    Spacer(Modifier.height(InnovaTheme.spacing.s))
                     PrimaryButton(stringResource(R.string.car_trip_start), onClick = state::startTrip, icon = InnovaIcons.Play)
                 }
             } else {
@@ -81,7 +77,7 @@ internal fun TripScreen(state: TripScreenState) {
                 SecondaryButton(stringResource(R.string.car_trip_stop), onClick = state::stopTrip, icon = InnovaIcons.Close)
             }
         }
-        Column(Modifier.weight(0.38f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
+        Column(Modifier.weight(0.4f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
             HeadingCard(trip)
             ParkedCard(parked, save, onSave = state::saveParkedLocation, onRoute = { p ->
                 navigate(NavigationTarget(parkedName, p.location))
@@ -94,17 +90,17 @@ internal fun TripScreen(state: TripScreenState) {
 private fun BigStat(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, unit: String?, modifier: Modifier) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
-    Panel(modifier, contentPadding = PaddingValues(InnovaTheme.spacing.m)) {
+    Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = colors.primary, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(label, style = type.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(icon, null, tint = colors.primary, modifier = Modifier.size(InnovaTheme.sizes.iconSmall))
+            Spacer(Modifier.width(InnovaTheme.spacing.s))
+            Text(label, style = type.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(value, style = type.numericLarge.copy(fontSize = type.numericLarge.fontSize * 0.8f, lineHeight = type.numericLarge.lineHeight * 0.8f), color = colors.textPrimary, maxLines = 1)
+            Text(value, style = type.numericLarge, color = colors.textPrimary, maxLines = 1, softWrap = false)
             if (unit != null) {
-                Spacer(Modifier.width(4.dp))
-                Text(unit, style = type.body, color = colors.textSecondary, modifier = Modifier.padding(bottom = 6.dp))
+                Spacer(Modifier.width(InnovaTheme.spacing.xs))
+                Text(unit, style = type.body, color = colors.textSecondary, modifier = Modifier.padding(bottom = 10.dp))
             }
         }
     }
@@ -118,7 +114,9 @@ private fun BreakCard(status: BreakStatus) {
         is BreakStatus.Remaining -> AlertTone.SUCCESS to stringResource(R.string.car_trip_break_remaining, minutesText(status.minutes))
         BreakStatus.Due -> AlertTone.WARNING to stringResource(R.string.car_trip_break_due)
     }
-    AlertCard(InnovaIcons.Clock, stringResource(R.string.car_trip_break), tone, Modifier.fillMaxWidth(), body = body)
+    InfoBlock(InnovaIcons.Clock, stringResource(R.string.car_trip_break), Modifier.fillMaxWidth(), tint = tone.color()) {
+        BlockLine(body, color = if (tone == AlertTone.WARNING) tone.color() else InnovaTheme.colors.textSecondary)
+    }
 }
 
 @Composable
@@ -126,19 +124,19 @@ private fun HeadingCard(trip: TripStats?) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     val bearing = trip?.currentBearingDegrees
-    Panel(Modifier.fillMaxWidth(), contentPadding = PaddingValues(InnovaTheme.spacing.m)) {
+    Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Compass(bearing, Modifier.size(84.dp))
+            Compass(bearing, Modifier.size(96.dp))
             Spacer(Modifier.width(InnovaTheme.spacing.m))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.car_trip_heading), style = type.caption, color = colors.textSecondary)
+                Text(stringResource(R.string.car_trip_heading), style = type.bodySmall, color = colors.textSecondary)
                 Text(
                     bearing?.let { stringResource(R.string.car_bearing, compassLabel(it), (it.roundToInt() % 360 + 360) % 360) } ?: stringResource(R.string.car_no_value),
                     style = type.numeric,
                     color = colors.textPrimary,
                 )
                 Spacer(Modifier.height(InnovaTheme.spacing.s))
-                Text(stringResource(R.string.car_trip_altitude), style = type.caption, color = colors.textSecondary)
+                Text(stringResource(R.string.car_trip_altitude), style = type.bodySmall, color = colors.textSecondary)
                 Text(
                     trip?.currentAltitudeMeters?.let { stringResource(R.string.car_distance_m, it.roundToInt()) } ?: stringResource(R.string.car_no_value),
                     style = type.numeric,
@@ -187,15 +185,14 @@ private fun ParkedCard(parked: ParkedLocation?, save: SaveParkedState, onSave: (
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     val zone = LocalCarZone.current
-    Panel(Modifier.fillMaxWidth(), contentPadding = PaddingValues(InnovaTheme.spacing.m)) {
-        SectionHeader(stringResource(R.string.car_trip_parked))
+    InfoBlock(InnovaIcons.Parking, stringResource(R.string.car_trip_parked), Modifier.fillMaxWidth()) {
         if (parked == null) {
-            Text(stringResource(R.string.car_trip_parked_none), style = type.bodySmall, color = colors.textTertiary)
+            BlockLine(stringResource(R.string.car_trip_parked_none), color = colors.textTertiary)
         } else {
-            Text(stringResource(R.string.car_trip_parked_at, updatedText(parked.savedAt)), style = type.bodySmall, color = colors.textPrimary)
-            parked.note?.let { Text(it, style = type.caption, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            BlockLine(stringResource(R.string.car_trip_parked_at, updatedText(parked.savedAt)), color = colors.textPrimary)
+            parked.note?.let { BlockLine(it) }
         }
-        Spacer(Modifier.height(InnovaTheme.spacing.m))
+        Spacer(Modifier.height(InnovaTheme.spacing.s))
         PrimaryButton(
             stringResource(R.string.car_trip_save_parked),
             onClick = onSave,
@@ -204,8 +201,8 @@ private fun ParkedCard(parked: ParkedLocation?, save: SaveParkedState, onSave: (
             modifier = Modifier.fillMaxWidth(),
         )
         when (save) {
-            SaveParkedState.Saved -> Text(stringResource(R.string.car_trip_saved), style = type.caption, color = colors.success, modifier = Modifier.padding(top = 4.dp))
-            SaveParkedState.NoLocation -> Text(stringResource(R.string.car_trip_no_location), style = type.caption, color = colors.warning, modifier = Modifier.padding(top = 4.dp))
+            SaveParkedState.Saved -> Text(stringResource(R.string.car_trip_saved), style = type.bodySmall, color = colors.success, modifier = Modifier.padding(top = 4.dp))
+            SaveParkedState.NoLocation -> Text(stringResource(R.string.car_trip_no_location), style = type.bodySmall, color = colors.warning, modifier = Modifier.padding(top = 4.dp))
             else -> Unit
         }
         if (parked != null) {

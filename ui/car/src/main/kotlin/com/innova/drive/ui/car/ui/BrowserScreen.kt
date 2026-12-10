@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,7 +42,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.innova.drive.core.design.components.AlertTone
@@ -201,7 +199,7 @@ internal fun displayUrl(url: String): String = url.removePrefix("https://").remo
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun CarWebView(
+internal fun CarWebView(
     state: BrowserScreenState,
     onView: (WebView?) -> Unit,
     onHistory: (Boolean, Boolean) -> Unit,

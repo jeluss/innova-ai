@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.AppError
@@ -58,14 +59,17 @@ class CarScreensTest {
 
     private fun assertFuelLabels() {
         rule.waitForIdle()
-        assertTrue("missing-price label", exists("Fiyat bilgisi yok"))
         // Row caption: update time for station prices, a two-word kind for averages (never passed off as the station's).
         assertTrue("price kind label in row", exists("Dağıtıcı fiyatı"))
         assertFalse("no narration for plain station prices", exists("İstasyon fiyatı", substring = true))
         assertTrue("update stamp in detail", exists("Güncellendi", substring = true))
         assertFalse("no source footer", exists("Kaynak", substring = true))
         assertTrue("price with ₺ suffix", exists("43,62 ₺"))
-        rule.onNodeWithText("Google Maps ile rota").assertIsDisplayed()
+        rule.onNodeWithText("Rota").assertIsDisplayed()
+        // Narrow panels open the selected station in place, so the last rows may sit below the fold.
+        rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction())
+            .performScrollToNode(androidx.compose.ui.test.hasText("Fiyat bilgisi yok"))
+        assertTrue("missing-price label", exists("Fiyat bilgisi yok"))
     }
 
     @Test

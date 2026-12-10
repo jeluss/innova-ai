@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -22,7 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.coerceIn
 import com.innova.drive.core.design.components.Artwork
 import com.innova.drive.core.design.components.EmptyView
 import com.innova.drive.core.design.components.InlineLoading
@@ -39,7 +40,7 @@ import com.innova.drive.ui.car.playback.CarPlayback
 import com.innova.drive.ui.car.playback.MediaIds
 import com.innova.drive.ui.car.state.CarStateHolders
 
-/** Now Playing: square art left (≤ 240 dp), metadata right, seek + transport below, ambient wash ≤ 12 %. */
+/** Now Playing: square art left, metadata right, seek + transport below (stacked on narrow canvases), ambient wash ≤ 12 %. */
 @Composable
 internal fun NowPlayingScreen(holders: CarStateHolders, playback: CarPlayback) {
     val state by playback.state.collectAsState()
@@ -66,65 +67,103 @@ internal fun NowPlayingScreen(holders: CarStateHolders, playback: CarPlayback) {
     val station = stationId?.let { id -> (favorites.orEmpty() + recents.orEmpty()).firstOrNull { it.id == id } }
 
     BoxWithConstraints(Modifier.fillMaxSize().ambientWash(accent).padding(ScreenPadding)) {
-        // 240 dp on 800x480; grows to ~420 dp on 1280x720 so the artwork anchors the screen like the board.
-        val artSize = min(maxHeight - 8.dp, maxWidth * 0.38f).coerceAtMost(420.dp)
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            Artwork(
-                model = art,
-                contentDescription = stringResource(com.innova.drive.core.design.R.string.innova_artwork),
-                fallbackIcon = if (state.isLive) InnovaIcons.Radio else InnovaIcons.Media,
-                modifier = Modifier.size(artSize),
-                cornerRadius = InnovaTheme.shapes.large,
-            )
-            Spacer(Modifier.width(InnovaTheme.spacing.xl))
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
-                        if (state.isLive) {
-                            LiveBadge()
-                            Spacer(Modifier.height(InnovaTheme.spacing.s))
-                        }
-                        Text(state.title.orEmpty(), style = type.headline, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        state.subtitle?.let { Text(it, style = type.title.copy(fontWeight = type.body.fontWeight), color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        state.album?.takeIf { it != state.title }?.let { Text(it, style = type.body, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    }
-                    if (station != null) {
-                        val fav = station.id in favoriteIds
-                        InnovaIconButton(
-                            icon = if (fav) InnovaIcons.Favorite else InnovaIcons.FavoriteBorder,
-                            contentDescription = stringResource(if (fav) R.string.car_favorite_remove else R.string.car_favorite_add),
-                            onClick = { radio.toggleFavorite(station) },
-                            selected = fav,
-                        )
-                    }
+        val sizes = InnovaTheme.sizes
+        val gap = InnovaTheme.spacing.xl
+        // The transport row (shuffle, prev, play, next, repeat) never shrinks below its touch targets; the artwork
+        // takes what is left. When that would make the art small, art + text stack above a full-width transport.
+        val transportMin = sizes.minTouch * 4 + sizes.primaryControl + InnovaTheme.spacing.s * 4
+        val sideArt = minOf(maxHeight - 8.dp, maxWidth * 0.4f, maxWidth - gap - transportMin).coerceAtMost(480.dp)
+        val favorite: @Composable () -> Unit = {
+            if (station != null) {
+                val fav = station.id in favoriteIds
+                InnovaIconButton(
+                    icon = if (fav) InnovaIcons.Favorite else InnovaIcons.FavoriteBorder,
+                    contentDescription = stringResource(if (fav) R.string.car_favorite_remove else R.string.car_favorite_add),
+                    onClick = { radio.toggleFavorite(station) },
+                    selected = fav,
+                )
+            }
+        }
+        val meta: @Composable (Modifier) -> Unit = { m ->
+            Column(m) {
+                if (state.isLive) {
+                    LiveBadge()
+                    Spacer(Modifier.height(InnovaTheme.spacing.s))
                 }
+                Text(state.title.orEmpty(), style = type.headline, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                state.subtitle?.let { Text(it, style = type.title.copy(fontWeight = type.body.fontWeight), color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                state.album?.takeIf { it != state.title }?.let { Text(it, style = type.body, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 if (state.isBuffering) {
                     Spacer(Modifier.height(InnovaTheme.spacing.s))
                     InlineLoading(text = stringResource(R.string.car_np_buffering))
                 }
                 state.error?.let { err ->
                     Spacer(Modifier.height(InnovaTheme.spacing.s))
-                    Text(streamErrorMessage(err), style = type.caption, color = colors.warning)
+                    Text(streamErrorMessage(err), style = type.bodySmall, color = colors.warning, maxLines = 2)
+                }
+            }
+        }
+        val controls: @Composable () -> Unit = {
+            if (!state.isLive) {
+                Seekbar(state.positionMs, state.durationMs, onSeek = playback::seekTo, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(InnovaTheme.spacing.s))
+            }
+            TransportControls(
+                isPlaying = state.isPlaying,
+                onPlayPause = playback::togglePlayPause,
+                onPrevious = playback::previous,
+                onNext = playback::next,
+                canPrevious = state.canSkipPrevious,
+                canNext = state.canSkipNext,
+                loading = state.isBuffering,
+                shuffle = if (state.isLive) null else state.shuffle,
+                onShuffle = playback::toggleShuffle,
+                repeat = if (state.isLive) null else state.repeat,
+                onRepeat = playback::cycleRepeat,
+                spacing = InnovaTheme.spacing.s,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (sideArt >= 180.dp) {
+            // Ultra-wide panels: the group stays a readable width, centred, instead of a 1000 dp seek bar.
+            Row(
+                Modifier.fillMaxHeight().widthIn(max = 1200.dp).align(Alignment.Center),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Artwork(
+                    model = art,
+                    contentDescription = stringResource(com.innova.drive.core.design.R.string.innova_artwork),
+                    fallbackIcon = if (state.isLive) InnovaIcons.Radio else InnovaIcons.Media,
+                    modifier = Modifier.size(sideArt),
+                    cornerRadius = InnovaTheme.shapes.large,
+                )
+                Spacer(Modifier.width(gap))
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        meta(Modifier.weight(1f))
+                        favorite()
+                    }
+                    Spacer(Modifier.height(InnovaTheme.spacing.l))
+                    controls()
+                }
+            }
+        } else {
+            val artSize = (maxHeight * 0.4f).coerceIn(96.dp, 160.dp)
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Artwork(
+                        model = art,
+                        contentDescription = stringResource(com.innova.drive.core.design.R.string.innova_artwork),
+                        fallbackIcon = if (state.isLive) InnovaIcons.Radio else InnovaIcons.Media,
+                        modifier = Modifier.size(artSize),
+                        cornerRadius = InnovaTheme.shapes.large,
+                    )
+                    Spacer(Modifier.width(gap))
+                    meta(Modifier.weight(1f))
+                    favorite()
                 }
                 Spacer(Modifier.height(InnovaTheme.spacing.l))
-                if (!state.isLive) {
-                    Seekbar(state.positionMs, state.durationMs, onSeek = playback::seekTo, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(InnovaTheme.spacing.s))
-                }
-                TransportControls(
-                    isPlaying = state.isPlaying,
-                    onPlayPause = playback::togglePlayPause,
-                    onPrevious = playback::previous,
-                    onNext = playback::next,
-                    canPrevious = state.canSkipPrevious,
-                    canNext = state.canSkipNext,
-                    loading = state.isBuffering,
-                    shuffle = if (state.isLive) null else state.shuffle,
-                    onShuffle = playback::toggleShuffle,
-                    repeat = if (state.isLive) null else state.repeat,
-                    onRepeat = playback::cycleRepeat,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                controls()
             }
         }
     }

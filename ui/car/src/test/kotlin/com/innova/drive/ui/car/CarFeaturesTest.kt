@@ -193,18 +193,6 @@ class CarFeaturesTest {
     }
 
     @Test
-    fun youtube_homeAction_opensBrowserTab() {
-        val nav = CarNavState(CarSection.MEDIA, MediaTab.YOUTUBE)
-        rule.setContent { TestCarApp(fakeDeps(safety = FakeSafetyController(SafetyStates.parked)), nav) }
-        rule.waitForIdle()
-        rule.onNodeWithTag("yt_home").performClick()
-        rule.waitForIdle()
-        assertEquals(MediaTab.BROWSER, nav.mediaTab)
-        assertTrue(tagExists("browser_webview"))
-        assertTrue(exists("m.youtube.com"))
-    }
-
-    @Test
     fun browser_bookmarksList_showsDefaults() {
         rule.setContent { TestCarApp(fakeDeps(safety = FakeSafetyController(SafetyStates.parked)), CarNavState(CarSection.MEDIA, MediaTab.BROWSER)) }
         rule.waitForIdle()

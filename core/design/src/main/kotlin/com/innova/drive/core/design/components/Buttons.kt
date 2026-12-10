@@ -1,7 +1,6 @@
 package com.innova.drive.core.design.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +52,7 @@ fun PrimaryButton(
     loading: Boolean = false,
 ) = InnovaButton(ButtonKind.PRIMARY, text, onClick, modifier, icon, enabled, loading)
 
-/** Outlined button (1 dp `outlineStrong`), same metrics as [PrimaryButton]. */
+/** Tonal button (`surfaceElevated` fill, no stroke), same metrics as [PrimaryButton]. */
 @Composable
 fun SecondaryButton(
     text: String,
@@ -94,8 +93,8 @@ private fun InnovaButton(
         ButtonKind.PRIMARY -> (if (visuals.pressed && clickable) colors.primary.copy(alpha = 0.82f) else colors.primary) to colors.onPrimary
         ButtonKind.SECONDARY -> when {
             visuals.pressed && clickable -> colors.surfacePressed
-            visuals.focused -> colors.focusFill
-            else -> colors.surface.copy(alpha = 0f)
+            visuals.focused -> colors.focusFill.compositeOverOrSelf(colors.surfaceElevated)
+            else -> colors.surfaceElevated
         } to colors.textPrimary
         ButtonKind.GHOST -> when {
             visuals.pressed && clickable -> colors.surfacePressed
@@ -110,20 +109,19 @@ private fun InnovaButton(
             .alpha(if (enabled) 1f else DisabledAlpha)
             .clip(shape)
             .background(fill, shape)
-            .then(if (kind == ButtonKind.SECONDARY) Modifier.border(1.dp, colors.outlineStrong, shape) else Modifier)
             .focusRing(visuals.focused, shape)
             .clickable(interactionSource = source, indication = null, enabled = clickable, role = Role.Button, onClick = onClick)
             .semantics { if (loading) stateDescription = loadingLabel }
-            .padding(horizontal = InnovaTheme.spacing.l),
+            .padding(horizontal = if (isCarSurface()) InnovaTheme.spacing.xl else InnovaTheme.spacing.l),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (loading) {
-            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = content, strokeWidth = 2.dp, trackColor = Color.Transparent)
-            Spacer(Modifier.width(InnovaTheme.spacing.s))
+            CircularProgressIndicator(modifier = Modifier.size(InnovaTheme.sizes.iconSmall), color = content, strokeWidth = 2.dp, trackColor = Color.Transparent)
+            Spacer(Modifier.width(InnovaTheme.spacing.s + 2.dp))
         } else if (icon != null) {
             Icon(icon, contentDescription = null, tint = if (kind == ButtonKind.SECONDARY) colors.primary else content, modifier = Modifier.size(InnovaTheme.sizes.iconSmall + 2.dp))
-            Spacer(Modifier.width(InnovaTheme.spacing.s))
+            Spacer(Modifier.width(InnovaTheme.spacing.s + 2.dp))
         }
         Text(text, style = InnovaTheme.typography.label, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -184,8 +182,8 @@ fun InnovaIconButton(
 }
 
 /**
- * Filter/sort chip: `pill` tall visual (52 dp car / 40 dp phone) inside a `minTouch` tall hit area.
- * Selected = `primaryMuted` fill + `primary` text.
+ * Filter/sort chip: filled pill (no stroke), `pill` tall visual (56 dp car / 40 dp phone) inside a `minTouch` tall
+ * hit area. Resting = `surface` fill + `textSecondary`; selected = `primaryMuted` fill + `primary` text.
  */
 @Composable
 fun InnovaChip(
@@ -222,14 +220,13 @@ fun InnovaChip(
                 .height(InnovaTheme.sizes.pill)
                 .clip(shape)
                 .background(fill, shape)
-                .border(1.dp, if (selected) colors.primary.copy(alpha = 0.4f) else colors.outline, shape)
                 .focusRing(visuals.focused, shape)
-                .padding(horizontal = InnovaTheme.spacing.m + 2.dp),
+                .padding(horizontal = if (isCarSurface()) InnovaTheme.spacing.l + 4.dp else InnovaTheme.spacing.m + 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
-                Icon(icon, null, tint = if (selected) colors.primary else colors.textSecondary, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(InnovaTheme.spacing.xs + 2.dp))
+                Icon(icon, null, tint = if (selected) colors.primary else colors.textSecondary, modifier = Modifier.size(InnovaTheme.sizes.iconSmall))
+                Spacer(Modifier.width(InnovaTheme.spacing.s))
             }
             Text(
                 text,

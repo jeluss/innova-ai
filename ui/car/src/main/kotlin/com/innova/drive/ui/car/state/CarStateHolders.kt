@@ -37,6 +37,9 @@ class CarStateHolders(private val scope: CoroutineScope, val deps: CarUiDeps) {
     val earthquakes by lazy { EarthquakeScreenState(scope, deps.earthquakes, deps.location, deps.settings.settings) }
     val speedLimit by lazy { SpeedLimitState(deps.speedLimit, deps.settings.settings) }
     val browser by lazy { BrowserScreenState(scope, deps.bookmarks) }
+
+    /** Full-screen YouTube (m.youtube.com without address bar). Own session, no bookmarks; park-only like video. */
+    val youtubeKiosk by lazy { BrowserScreenState(scope, InMemoryBookmarkStore(emptyList())) }
 }
 
 /**
@@ -60,26 +63,53 @@ enum class CarSection(val railPriority: Int) {
 
 enum class MediaTab { RADIO, SPOTIFY, LOCAL, TV, YOUTUBE, BROWSER }
 
-/** In-memory navigation of the car UI (no back stack beyond one sub-level per section). */
+/**
+ * In-memory navigation of the car UI (no back stack beyond one sub-level per section).
+ * Immersive states ([youtubeKiosk], [tvFullscreen]) hide the rail, status bar and mini player; Back leaves them first.
+ */
 @Stable
 class CarNavState(initialSection: CarSection = CarSection.HOME, initialTab: MediaTab = MediaTab.RADIO) {
     var section by mutableStateOf(initialSection)
     var mediaTab by mutableStateOf(initialTab)
     var nowPlayingOpen by mutableStateOf(false)
 
+    /** Home sub-page with every section as a launcher tile ("Tümü"). */
+    var allAppsOpen by mutableStateOf(false)
+
+    /** m.youtube.com full screen, no URL chrome. Only opened while video is allowed; closed when the gate closes. */
+    var youtubeKiosk by mutableStateOf(false)
+
+    /** TV player full screen. Closed when the gate closes. */
+    var tvFullscreen by mutableStateOf(false)
+
+    /** True while the frame chrome (rail, status bar, mini player) is hidden. */
+    val immersive: Boolean get() = youtubeKiosk || (tvFullscreen && section == CarSection.MEDIA && mediaTab == MediaTab.TV)
+
     fun open(target: CarSection) {
         section = target
+        allAppsOpen = false
+        youtubeKiosk = false
+        tvFullscreen = false
         if (target != CarSection.MEDIA) nowPlayingOpen = false
     }
 
     fun openMedia(tab: MediaTab) {
-        section = CarSection.MEDIA
+        open(CarSection.MEDIA)
         mediaTab = tab
         nowPlayingOpen = false
     }
 
     fun openNowPlaying() {
-        section = CarSection.MEDIA
+        open(CarSection.MEDIA)
         nowPlayingOpen = true
+    }
+
+    /**
+     * YouTube entry point (home shortcut, media hub tab, YouTube section): the full-screen mobile site when video is
+     * allowed ([videoAllowed]), otherwise the YouTube tab, which explains the lock.
+     */
+    fun openYouTube(videoAllowed: Boolean) {
+        openMedia(MediaTab.YOUTUBE)
+        youtubeKiosk = videoAllowed
     }
 }

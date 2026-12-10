@@ -8,11 +8,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * Typography scale tuned for an 8" head unit viewed from ~70 cm.
- * Numbers (temperature, price, time) use tabular figures via [numeric].
+ * Typography scale. Numbers (temperature, price, time) use tabular figures via [numeric].
  *
- * Car scale (`innovaTypography(car = true)`): nothing below 13 sp, body 17 sp, so captions stay legible at arm's
- * length on 120–160 dpi panels. Phone scale is unchanged.
+ * Car scale (`innovaTypography(car = true)`), read from ~70 cm on an 8" panel: primary text ≥ 24 sp (`titleSmall`,
+ * `title`, `headline`), secondary ≥ 18 sp (`body`, `bodySmall`), nothing below 16 sp (`caption`), big numerals for
+ * temperature / price / speed. Two weights only (Normal, Medium). Phone scale is unchanged.
  */
 @Immutable
 data class InnovaTypography(
@@ -28,26 +28,49 @@ data class InnovaTypography(
     val numeric: TextStyle,
     /** Glanceable hero number (speed-limit roundel, big temperature on wide screens). */
     val numericHero: TextStyle = numericLarge.copy(fontSize = numericLarge.fontSize * 1.3f, lineHeight = numericLarge.lineHeight * 1.3f, fontWeight = FontWeight.SemiBold),
-    /** Small section label above card content ("En uygun Benzin", "Saatlik tahmin"). */
+    /** Small section label above content ("En uygun Benzin", "Saatlik"). */
     val overline: TextStyle = label.copy(letterSpacing = 0.6.sp, fontWeight = FontWeight.Medium),
 )
 
 private val Base = FontFamily.SansSerif
 
-fun innovaTypography(scale: Float = 1f, car: Boolean = false): InnovaTypography {
-    // Car bumps the small sizes only; titles/numerics already read well from the driver's seat.
-    fun s(phone: Int, carSize: Int = phone) = ((if (car) carSize else phone) * scale).sp
+fun innovaTypography(scale: Float = 1f, car: Boolean = false): InnovaTypography = if (car) carTypography(scale) else phoneTypography(scale)
+
+private fun phoneTypography(scale: Float): InnovaTypography {
+    fun s(v: Int) = (v * scale).sp
     return InnovaTypography(
-        display = TextStyle(fontFamily = Base, fontWeight = FontWeight.Light, fontSize = s(44, 46), lineHeight = s(50, 52), letterSpacing = (-0.5).sp),
-        headline = TextStyle(fontFamily = Base, fontWeight = FontWeight.Medium, fontSize = s(26, 28), lineHeight = s(32, 34)),
-        title = TextStyle(fontFamily = Base, fontWeight = FontWeight.Medium, fontSize = s(20, 21), lineHeight = s(26, 27)),
-        titleSmall = TextStyle(fontFamily = Base, fontWeight = FontWeight.Medium, fontSize = s(17, 18), lineHeight = s(22, 23)),
-        body = TextStyle(fontFamily = Base, fontWeight = FontWeight.Normal, fontSize = s(16, 17), lineHeight = s(22, 23)),
-        bodySmall = TextStyle(fontFamily = Base, fontWeight = FontWeight.Normal, fontSize = s(14, 15), lineHeight = s(19, 20)),
-        label = TextStyle(fontFamily = Base, fontWeight = FontWeight.Medium, fontSize = s(14, 15), lineHeight = s(18, 19), letterSpacing = 0.2.sp),
-        caption = TextStyle(fontFamily = Base, fontWeight = FontWeight.Normal, fontSize = s(12, 13), lineHeight = s(16, 17), letterSpacing = 0.2.sp),
+        display = TextStyle(fontFamily = Base, fontWeight = FontWeight.Light, fontSize = s(44), lineHeight = s(50), letterSpacing = (-0.5).sp),
+        headline = TextStyle(fontFamily = Base, fontWeight = FontWeight.Medium, fontSize = s(26), lineHeight = s(32)),
+        title = TextStyle(fontFamily = Base, fontWeight = FontWeight.Medium, fontSize = s(20), lineHeight = s(26)),
+        titleSmall = TextStyle(fontFamily = Base, fontWeight = FontWeight.Medium, fontSize = s(17), lineHeight = s(22)),
+        body = TextStyle(fontFamily = Base, fontWeight = FontWeight.Normal, fontSize = s(16), lineHeight = s(22)),
+        bodySmall = TextStyle(fontFamily = Base, fontWeight = FontWeight.Normal, fontSize = s(14), lineHeight = s(19)),
+        label = TextStyle(fontFamily = Base, fontWeight = FontWeight.Medium, fontSize = s(14), lineHeight = s(18), letterSpacing = 0.2.sp),
+        caption = TextStyle(fontFamily = Base, fontWeight = FontWeight.Normal, fontSize = s(12), lineHeight = s(16), letterSpacing = 0.2.sp),
         numericLarge = TextStyle(fontFamily = Base, fontWeight = FontWeight.Light, fontSize = s(52), lineHeight = s(56), fontFeatureSettings = "tnum"),
-        numeric = TextStyle(fontFamily = Base, fontWeight = FontWeight.Medium, fontSize = s(18, 19), lineHeight = s(22, 23), fontFeatureSettings = "tnum"),
+        numeric = TextStyle(fontFamily = Base, fontWeight = FontWeight.Medium, fontSize = s(18), lineHeight = s(22), fontFeatureSettings = "tnum"),
+    )
+}
+
+private fun carTypography(scale: Float): InnovaTypography {
+    fun s(v: Int) = (v * scale).sp
+    val normal = FontWeight.Normal
+    val medium = FontWeight.Medium
+    val numericLarge = TextStyle(fontFamily = Base, fontWeight = normal, fontSize = s(56), lineHeight = s(62), fontFeatureSettings = "tnum")
+    val label = TextStyle(fontFamily = Base, fontWeight = medium, fontSize = s(20), lineHeight = s(26))
+    return InnovaTypography(
+        display = TextStyle(fontFamily = Base, fontWeight = normal, fontSize = s(56), lineHeight = s(62), fontFeatureSettings = "tnum"),
+        headline = TextStyle(fontFamily = Base, fontWeight = medium, fontSize = s(32), lineHeight = s(40)),
+        title = TextStyle(fontFamily = Base, fontWeight = medium, fontSize = s(26), lineHeight = s(32)),
+        titleSmall = TextStyle(fontFamily = Base, fontWeight = medium, fontSize = s(24), lineHeight = s(30)),
+        body = TextStyle(fontFamily = Base, fontWeight = normal, fontSize = s(20), lineHeight = s(26)),
+        bodySmall = TextStyle(fontFamily = Base, fontWeight = normal, fontSize = s(18), lineHeight = s(24)),
+        label = label,
+        caption = TextStyle(fontFamily = Base, fontWeight = normal, fontSize = s(16), lineHeight = s(20)),
+        numericLarge = numericLarge,
+        numeric = TextStyle(fontFamily = Base, fontWeight = medium, fontSize = s(24), lineHeight = s(30), fontFeatureSettings = "tnum"),
+        numericHero = numericLarge.copy(fontSize = s(80), lineHeight = s(84)),
+        overline = TextStyle(fontFamily = Base, fontWeight = medium, fontSize = s(18), lineHeight = s(24), letterSpacing = 0.4.sp),
     )
 }
 

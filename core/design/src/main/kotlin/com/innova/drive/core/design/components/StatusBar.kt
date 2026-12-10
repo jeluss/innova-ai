@@ -1,6 +1,7 @@
 package com.innova.drive.core.design.components
 
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,7 +40,7 @@ fun InnovaWordmark(modifier: Modifier = Modifier) {
     val product = stringResource(R.string.innova_product)
     Text(
         buildAnnotatedString {
-            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, letterSpacing = InnovaTheme.typography.titleSmall.letterSpacing)) { append(brand) }
+            withStyle(SpanStyle(fontWeight = FontWeight.Medium, letterSpacing = InnovaTheme.typography.titleSmall.letterSpacing)) { append(brand) }
             append(" ")
             withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append(product) }
         },
@@ -71,7 +72,7 @@ fun InnovaStatusBar(
         modifier
             .fillMaxWidth()
             .height(InnovaTheme.sizes.statusBar)
-            .padding(end = InnovaTheme.spacing.l),
+            .padding(end = InnovaTheme.spacing.xl),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
@@ -83,7 +84,7 @@ fun InnovaStatusBar(
                 iconSize = 24.dp,
             )
         } else {
-            Spacer(Modifier.width(InnovaTheme.spacing.l))
+            Spacer(Modifier.width(InnovaTheme.spacing.xl))
         }
         if (showWordmark) {
             InnovaWordmark()
@@ -102,7 +103,7 @@ fun InnovaStatusBar(
             )
         }
         Spacer(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.l), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xl), verticalAlignment = Alignment.CenterVertically) {
             if (parked) ParkChip()
             ConnectivityIcon(connectivity)
             Text(clock, style = type.numeric, color = colors.textPrimary, maxLines = 1)
@@ -118,21 +119,23 @@ fun InnovaStatusBar(
     }
 }
 
-/** "P  Park modu" chip, outline `primary`. */
+/** "P  Park modu" chip, `primaryMuted` fill + `primary` text. */
 @Composable
 fun ParkChip(modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
     val shape = RoundedCornerShape(InnovaTheme.shapes.small)
+    val car = isCarSurface()
     Row(
         modifier
-            .height(28.dp)
-            .border(1.dp, colors.primary, shape)
-            .padding(horizontal = InnovaTheme.spacing.s),
+            .height(if (car) 36.dp else 28.dp)
+            .clip(shape)
+            .background(colors.primaryMuted, shape)
+            .padding(horizontal = InnovaTheme.spacing.s + 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(InnovaIcons.Parking, null, tint = colors.primary, modifier = Modifier.size(16.dp))
+        Icon(InnovaIcons.Parking, null, tint = colors.primary, modifier = Modifier.size(if (car) 20.dp else 16.dp))
         Spacer(Modifier.width(InnovaTheme.spacing.xs))
-        Text(stringResource(R.string.innova_park_chip), style = InnovaTheme.typography.caption, color = colors.primary, maxLines = 1)
+        Text(stringResource(R.string.innova_park_chip), style = InnovaTheme.typography.caption.copy(fontWeight = FontWeight.Medium), color = colors.primary, maxLines = 1)
     }
 }
 

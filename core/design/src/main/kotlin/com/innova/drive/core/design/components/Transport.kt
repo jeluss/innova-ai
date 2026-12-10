@@ -1,7 +1,6 @@
 package com.innova.drive.core.design.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -18,13 +17,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.R
 import com.innova.drive.core.design.icons.InnovaIcons
@@ -34,8 +31,7 @@ enum class RepeatState { OFF, ALL, ONE }
 
 /**
  * Transport row: [shuffle] / previous / play-pause / next / [repeat].
- * Previous/next icons in `minTouch` boxes, play/pause `primaryControl` filled disc (compact: ≤ 64 dp inside the
- * row's `minTouch` height). Shuffle/repeat, active = `primary`.
+ * Previous/next icons in `minTouch` boxes, play/pause `primaryControl` filled disc (compact: `minTouch`). Shuffle/repeat, active = `primary`.
  * Pass `null` for [shuffle]/[repeat] to hide those buttons (e.g. live radio).
  */
 @Composable
@@ -76,7 +72,7 @@ fun TransportControls(
             enabled = canPrevious,
             iconSize = if (compact) 28.dp else InnovaTheme.sizes.iconLarge,
         )
-        PlayPauseButton(isPlaying, onPlayPause, loading = loading, size = if (compact) InnovaTheme.sizes.minTouch.coerceAtMost(64.dp) else InnovaTheme.sizes.primaryControl)
+        PlayPauseButton(isPlaying, onPlayPause, loading = loading, size = if (compact) InnovaTheme.sizes.minTouch else InnovaTheme.sizes.primaryControl)
         InnovaIconButton(
             icon = InnovaIcons.Next,
             contentDescription = stringResource(R.string.innova_next),

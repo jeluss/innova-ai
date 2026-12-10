@@ -1,7 +1,6 @@
 package com.innova.drive.core.design.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,16 +17,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.theme.InnovaTheme
 
 /**
- * Content panel: `surface` fill, 1 dp `outline` border, radius `medium` (or [radius]), 1 dp `surfaceHighlight` top
- * edge (tonal elevation). Clickable when [onClick] is set (pressed/focused/disabled states included).
+ * Filled content surface: `surface` fill (or `surfaceElevated` when [selected] / [elevated]), radius `medium` (or
+ * [radius]), no stroke. Use sparingly: group by spacing first, and keep at most one or two filled surfaces per
+ * screen. Clickable when [onClick] is set (pressed/focused/disabled states included).
  */
 @Composable
 fun Panel(
@@ -45,22 +43,7 @@ fun Panel(
     val colors = InnovaTheme.colors
     val shape = RoundedCornerShape(radius)
     val fill = if (selected || elevated) colors.surfaceElevated else colors.surface
-    val borderColor = if (selected) colors.primary.copy(alpha = 0.4f) else colors.outline
-    val highlight = colors.surfaceHighlight
-    val base = modifier
-        .clip(shape)
-        .border(1.dp, borderColor, shape)
-        .then(
-            if (highlight.alpha > 0f) {
-                Modifier.drawWithContent {
-                    drawContent()
-                    val r = radius.toPx()
-                    drawLine(highlight, Offset(r, 1.dp.toPx()), Offset(size.width - r, 1.dp.toPx()), strokeWidth = 1.dp.toPx())
-                }
-            } else {
-                Modifier
-            },
-        )
+    val base = modifier.clip(shape)
     val interactive = if (onClick != null) {
         base.innovaClickable(
             enabled = enabled,
@@ -90,9 +73,9 @@ fun SectionHeader(
     ) {
         Text(
             text,
-            style = InnovaTheme.typography.label,
+            style = InnovaTheme.typography.overline,
             color = InnovaTheme.colors.textSecondary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )

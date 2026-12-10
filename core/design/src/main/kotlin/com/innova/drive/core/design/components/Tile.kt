@@ -4,11 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,15 +20,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.theme.InnovaTheme
 
 /**
- * Home shortcut tile: surface panel, outline icon in a tinted 12 dp rounded square, title `titleSmall`, subtitle
- * `caption` secondary. [compact] lays icon and text side by side in a single `minTouch` tall row (800×480 class);
- * otherwise the icon sits top-left above the text. Use equal weights in a row.
+ * Launcher tile, flat (no card, no stroke): an outline icon in a filled rounded well with a short one-word label
+ * underneath (`label`, `textPrimary`). Pressed / focused fill the whole tile. [compact] puts icon and title side by
+ * side in one `minTouch` tall row instead (category grids). Labels must be short: callers choose how many tiles fit
+ * (see [launcherTileWidth]) instead of shrinking or truncating them. [accent] tints the icon (default `primary`).
  */
 @Composable
 fun Tile(
@@ -39,68 +41,68 @@ fun Tile(
     subtitle: String? = null,
     enabled: Boolean = true,
     compact: Boolean = false,
-    /** Icon tint; `primary` by default. Semantic colours (warning, danger) for alert tiles. */
+    /** Icon tint; `primary` by default. */
     accent: Color? = null,
 ) {
     val tint = accent ?: InnovaTheme.colors.primary
+    val shape = RoundedCornerShape(InnovaTheme.shapes.large)
+    val type = InnovaTheme.typography
+    val colors = InnovaTheme.colors
+    val car = isCarSurface()
     if (compact) {
-        Panel(
-            modifier = modifier.defaultMinSize(minHeight = InnovaTheme.sizes.minTouch),
-            onClick = onClick,
-            enabled = enabled,
-            contentPadding = PaddingValues(horizontal = InnovaTheme.spacing.m, vertical = InnovaTheme.spacing.s),
-            verticalArrangement = Arrangement.Center,
+        Row(
+            modifier
+                .defaultMinSize(minHeight = InnovaTheme.sizes.minTouch)
+                .innovaClickable(enabled = enabled, shape = shape, onClick = onClick)
+                .padding(InnovaTheme.spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TileIcon(icon, tint, 40.dp)
-                Spacer(Modifier.width(InnovaTheme.spacing.m))
-                Column(Modifier.weight(1f)) { TileText(title, subtitle) }
+            TileIcon(icon, tint, if (car) LauncherIconCar else 40.dp)
+            Spacer(Modifier.width(InnovaTheme.spacing.m))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = type.titleSmall, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (subtitle != null) {
+                    Text(subtitle, style = if (car) type.bodySmall else type.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     } else {
-        Panel(
-            modifier = modifier.defaultMinSize(minHeight = 112.dp),
-            onClick = onClick,
-            enabled = enabled,
-            contentPadding = PaddingValues(InnovaTheme.spacing.m),
-            verticalArrangement = Arrangement.Top,
+        Column(
+            modifier
+                .defaultMinSize(minHeight = if (car) LauncherTileHeightCar else 96.dp)
+                .innovaClickable(enabled = enabled, shape = shape, onClick = onClick)
+                .padding(vertical = InnovaTheme.spacing.s, horizontal = InnovaTheme.spacing.xs),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            TileIcon(icon, tint, 44.dp)
-            Spacer(Modifier.height(InnovaTheme.spacing.m))
-            TileText(title, subtitle)
+            TileIcon(icon, tint, if (car) LauncherIconCar else 48.dp)
+            Spacer(Modifier.height(InnovaTheme.spacing.s))
+            Text(title, style = type.label, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            if (subtitle != null) {
+                Text(subtitle, style = type.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            }
         }
     }
 }
+
+/** Car launcher icon well. */
+val LauncherIconCar: Dp = 56.dp
+
+/** Minimum height of a car launcher tile (well + gap + one label line + padding). */
+val LauncherTileHeightCar: Dp = 104.dp
+
+/** Width a launcher tile needs so that a label of [labelWidth] fits on one line; never below the touch size. */
+fun launcherTileWidth(labelWidth: Dp, minTouch: Dp): Dp = maxOf(minTouch + 16.dp, labelWidth + 20.dp)
 
 @Composable
 private fun TileIcon(icon: ImageVector, tint: Color, size: Dp) {
     Box(
         Modifier
             .size(size)
-            .clip(RoundedCornerShape(InnovaTheme.shapes.medium))
-            .background(tint.copy(alpha = 0.16f)),
+            .clip(RoundedCornerShape(InnovaTheme.shapes.large))
+            .background(InnovaTheme.colors.surfaceElevated),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.58f))
-    }
-}
-
-@Composable
-private fun TileText(title: String, subtitle: String?) {
-    Text(
-        title,
-        style = InnovaTheme.typography.titleSmall,
-        color = InnovaTheme.colors.textPrimary,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
-    if (subtitle != null) {
-        Text(
-            subtitle,
-            style = InnovaTheme.typography.caption,
-            color = InnovaTheme.colors.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.5f))
     }
 }

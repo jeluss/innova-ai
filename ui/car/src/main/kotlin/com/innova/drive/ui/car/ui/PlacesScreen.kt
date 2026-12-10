@@ -16,7 +16,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.components.EmptyView
 import com.innova.drive.core.design.components.InnovaIconButton
 import com.innova.drive.core.design.components.ListRow
@@ -50,9 +49,9 @@ internal fun PlacesScreen(state: PlacesScreenState) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(
                     when {
-                        LocalCarLayout.current.ultraWide -> 6
-                        compact -> 3
-                        else -> 4
+                        LocalCarLayout.current.ultraWide -> 4
+                        compact -> 2
+                        else -> 3
                     },
                 ),
                 horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
@@ -69,7 +68,7 @@ internal fun PlacesScreen(state: PlacesScreenState) {
                     EmptyView(stringResource(R.string.car_place_none), icon = placeCategoryIcon(c))
                 } else {
                     Column(Modifier.fillMaxSize()) {
-                        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                             items(list, key = { it.id }) { place -> PlaceRow(place) { navigate(NavigationTarget(place.name, place.location, place.address)) } }
                         }
                     }

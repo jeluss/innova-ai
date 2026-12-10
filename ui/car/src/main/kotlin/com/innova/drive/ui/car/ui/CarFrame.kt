@@ -109,11 +109,24 @@ internal val LocalCarLayout = staticCompositionLocalOf { CarLayout(728.dp, 432.d
 /** Shows a transient message pill at the bottom of the frame. */
 internal val LocalCarToast = staticCompositionLocalOf<(String) -> Unit> { {} }
 
+/** Back handling of the full-screen YouTube page, provided by the frame. */
+internal val LocalKioskBack = staticCompositionLocalOf { KioskBack() }
+
 /** Display target for video gating. */
 internal val LocalDisplayTarget = staticCompositionLocalOf { DisplayTarget.CAR_SCREEN }
 
-/** Standard outer padding of screen content. */
-internal val ScreenPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp)
+/** Standard outer padding of screen content: generous sides, content starts right under the status bar. */
+internal val ScreenPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp)
+
+/** Gap between content groups (spacing groups content; no outlines). */
+internal val GroupGap = 24.dp
+
+/** Back action of the full-screen YouTube page (page history first, then close). Set by the kiosk while shown. */
+@androidx.compose.runtime.Stable
+internal class KioskBack {
+    var canGoBack by mutableStateOf(false)
+    var goBack: () -> Unit = {}
+}
 
 /** Insets in dp (left/top/right/bottom, absolute). */
 @Immutable
@@ -199,6 +212,10 @@ internal fun CarFrame(
     val focusManager = LocalFocusManager.current
     val railFocus = remember { FocusRequester() }
     var frameHasFocus by remember { mutableStateOf(false) }
+    // Rotary / D-pad users must never be left without a focused control when a screen is swapped out from under
+    // the focus (e.g. leaving Now Playing): focus returns to the selected rail item. Touch mode is left alone.
+    var focusDropped by remember { mutableStateOf(0) }
+    val hostView = androidx.compose.ui.platform.LocalView.current
     var consumeBackUp by remember { mutableStateOf(false) }
 
     val placesCategory by holders.places.category.collectAsState()
@@ -207,9 +224,14 @@ internal fun CarFrame(
     val ytSelected by holders.youtube.selected.collectAsState()
     val spotifyStack by holders.spotify.browseStack.collectAsState()
 
-    // One level up inside the current section; null at a section root.
+    val kioskBack = remember { KioskBack() }
+
+    // One level up inside the current section; null at a section root. Immersive states are left first.
     val subBack: (() -> Unit)? = when (nav.section) {
+        CarSection.HOME -> if (nav.allAppsOpen) { { nav.allAppsOpen = false } } else null
         CarSection.MEDIA -> when {
+            nav.youtubeKiosk -> { { if (kioskBack.canGoBack) kioskBack.goBack() else nav.youtubeKiosk = false } }
+            nav.tvFullscreen && nav.mediaTab == MediaTab.TV -> { { nav.tvFullscreen = false } }
             nav.nowPlayingOpen -> { { nav.nowPlayingOpen = false } }
             nav.mediaTab == MediaTab.YOUTUBE && ytSelected != null -> { { holders.youtube.closePlayer() } }
             nav.mediaTab == MediaTab.LOCAL && (localFolder != null || localVideo != null) -> { { holders.local.back() } }
@@ -224,6 +246,7 @@ internal fun CarFrame(
         LocalCarToast provides { msg: String -> toast = msg },
         LocalDisplayTarget provides displayTarget,
         LocalCarNow provides now,
+        LocalKioskBack provides kioskBack,
     ) {
         BoxWithConstraints(modifier.fillMaxSize().background(colors.background)) {
             val dir = LocalLayoutDirection.current
@@ -251,6 +274,7 @@ internal fun CarFrame(
                     CarSection.MEDIA -> {
                         nav.nowPlayingOpen = false
                     }
+                    CarSection.HOME -> nav.allAppsOpen = false
                     CarSection.PLACES -> holders.places.back()
                     else -> Unit
                 }
@@ -292,11 +316,24 @@ internal fun CarFrame(
                 }
             }
 
+            LaunchedEffect(focusDropped) {
+                if (focusDropped > 0) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    if (!frameHasFocus && !hostView.isInTouchMode) {
+                        val ok = runCatching { railFocus.requestFocus() }.isSuccess
+                        if (!ok) focusManager.moveFocus(FocusDirection.Enter)
+                    }
+                }
+            }
+
             Row(
                 Modifier
                     .fillMaxSize()
                     .padding(start = safe.left, top = safe.top, end = safe.right, bottom = safe.bottom)
-                    .onFocusChanged { frameHasFocus = it.hasFocus }
+                    .onFocusChanged {
+                        if (frameHasFocus && !it.hasFocus) focusDropped++
+                        frameHasFocus = it.hasFocus
+                    }
                     .onPreviewKeyEvent(::onKey)
                     // Rotary controllers (knobs): rotate = move focus to the next / previous control.
                     .onRotaryScrollEvent { e ->
@@ -304,29 +341,38 @@ internal fun CarFrame(
                         true
                     },
             ) {
-                NavRail(
-                    entries = railSections.map { NavRailEntry(it, sectionIcon(it), sectionLabel(it)) },
-                    selected = nav.section.takeIf { inRail },
-                    onSelect = { s -> if (s == nav.section) popToRoot(s) else nav.open(s) },
-                    selectedFocusRequester = railFocus,
-                    modifier = Modifier.testTag("car_rail"),
-                )
+                // Immersive (YouTube full screen, TV full screen): no rail, no status bar, no mini player. The content
+                // keeps its place in the tree, so a playing TV stream is not restarted when toggling full screen.
+                val immersive = nav.immersive
+                if (!immersive) {
+                    NavRail(
+                        entries = railSections.map { NavRailEntry(it, sectionIcon(it), sectionLabel(it)) },
+                        selected = nav.section.takeIf { inRail },
+                        onSelect = { s -> if (s == nav.section) popToRoot(s) else nav.open(s) },
+                        selectedFocusRequester = railFocus,
+                        modifier = Modifier.testTag("car_rail"),
+                    )
+                }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     val title: String? = when (nav.section) {
-                        CarSection.HOME -> null
+                        CarSection.HOME -> if (nav.allAppsOpen) stringResource(R.string.car_all_apps_title) else null
                         CarSection.MEDIA -> if (nav.nowPlayingOpen) stringResource(R.string.car_now_playing_title) else sectionLabel(CarSection.MEDIA)
                         CarSection.PLACES -> placesCategory?.let { placeCategoryLabel(it) } ?: sectionLabel(CarSection.PLACES)
                         else -> sectionLabel(nav.section)
                     }
-                    InnovaStatusBar(
-                        clock = now?.let { formatClock(it, zone) } ?: "",
-                        title = title,
-                        showWordmark = nav.section == CarSection.HOME,
-                        onBack = back,
-                        parked = safety.motion == MotionState.PARKED,
-                        connectivity = network.toConnectivity(),
-                        temperatureC = (weather as? UiState.Ready)?.data?.current?.temperatureC?.roundToInt(),
-                    )
+                    if (!immersive) {
+                        InnovaStatusBar(
+                            clock = now?.let { formatClock(it, zone) } ?: "",
+                            title = title,
+                            showWordmark = nav.section == CarSection.HOME && !nav.allAppsOpen,
+                            onBack = back,
+                            parked = safety.motion == MotionState.PARKED,
+                            connectivity = network.toConnectivity(),
+                            // Home and Weather show the temperature large; never twice on one screen.
+                            temperatureC = (weather as? UiState.Ready)?.data?.current?.temperatureC?.roundToInt()
+                                ?.takeIf { nav.section != CarSection.HOME && nav.section != CarSection.WEATHER },
+                        )
+                    }
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                         CompositionLocalProvider(LocalCarLayout provides CarLayout(maxWidth, maxHeight)) {
                             if (motion.enabled) {
@@ -358,7 +404,10 @@ internal fun CarFrame(
                             }
                         }
                     }
-                    val showMini = playbackState.hasMedia && when (nav.section) {
+                    // Short panels (800×480 / CN7 class) give the height to the content: the Home hero, the playing
+                    // row in media lists and the steering-wheel keys carry playback there.
+                    val roomForMini = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 560
+                    val showMini = !immersive && roomForMini && playbackState.hasMedia && when (nav.section) {
                         CarSection.HOME -> false
                         CarSection.MEDIA -> !nav.nowPlayingOpen && (nav.mediaTab == MediaTab.RADIO || nav.mediaTab == MediaTab.LOCAL)
                         else -> true
@@ -372,7 +421,7 @@ internal fun CarFrame(
                             state = playbackState,
                             playback = playback,
                             onOpen = { nav.openNowPlaying() },
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
                         )
                     }
                 }
