@@ -4,6 +4,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.LocalParking
+import androidx.compose.material.icons.outlined.AltRoute
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material.icons.outlined.Toll
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AppSettingsAlt
 import androidx.compose.material.icons.outlined.Apps
@@ -80,4 +84,8 @@ object PhoneIcons {
     val Shield: ImageVector get() = Icons.Outlined.Shield
     val Walk: ImageVector get() = Icons.AutoMirrored.Outlined.DirectionsWalk
     val Parking: ImageVector get() = Icons.Outlined.LocalParking
+    val Toll: ImageVector get() = Icons.Outlined.Toll
+    val Motorway: ImageVector get() = Icons.Outlined.Route
+    val SavedRoute: ImageVector get() = Icons.Outlined.AltRoute
+    val Edit: ImageVector get() = Icons.Outlined.Edit
 }

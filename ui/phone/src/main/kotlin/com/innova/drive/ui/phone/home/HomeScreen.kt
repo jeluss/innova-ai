@@ -134,6 +134,7 @@ object HomeLinks {
     const val COMPAT = "settings/compat"
     const val PHARMACY = "home/pharmacy"
     const val EARTHQUAKES = "home/earthquakes"
+    const val TOLL = "home/toll"
 }
 
 @Composable
@@ -183,6 +184,7 @@ fun HomeScreen(
                 listOf(
                     QuickTileSpec("pharmacy", InnovaIcons.Pharmacy, stringResource(R.string.phone_v3_pharmacy_title), stringResource(R.string.phone_v3_tile_pharmacy_sub), AlertTone.SUCCESS) { onNavigate(HomeLinks.PHARMACY) },
                     QuickTileSpec("earthquakes", PhoneIcons.Earthquake, stringResource(R.string.phone_v3_quake_title), stringResource(R.string.phone_v3_tile_quake_sub), AlertTone.WARNING) { onNavigate(HomeLinks.EARTHQUAKES) },
+                    QuickTileSpec("toll", PhoneIcons.Toll, stringResource(R.string.phone_toll_title), stringResource(R.string.phone_toll_tile_sub)) { onNavigate(HomeLinks.TOLL) },
                     QuickTileSpec("trip", InnovaIcons.Trip, stringResource(R.string.phone_trip_title), stringResource(R.string.phone_home_trip_sub)) { onNavigate(HomeLinks.TRIP) },
                     QuickTileSpec("sources", PhoneIcons.VideoLibrary, stringResource(R.string.phone_sources_title), stringResource(R.string.phone_v3_tile_sources_sub)) { onNavigate(HomeLinks.SOURCES) },
                     QuickTileSpec("compat", PhoneIcons.Compatibility, stringResource(R.string.phone_v3_compat_title), stringResource(R.string.phone_v3_tile_compat_sub)) { onNavigate(HomeLinks.COMPAT) },

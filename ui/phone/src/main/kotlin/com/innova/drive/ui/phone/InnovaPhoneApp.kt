@@ -18,6 +18,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -37,7 +39,11 @@ import com.innova.drive.ui.phone.keys.ApiKeysRoute
 import com.innova.drive.ui.phone.media.MediaHubRoute
 import com.innova.drive.ui.phone.media.rememberPhonePlayback
 import com.innova.drive.ui.phone.onboarding.OnboardingRoute
+import com.innova.drive.ui.phone.settings.DataSourcesRoute
 import com.innova.drive.ui.phone.settings.SettingsRoute
+import com.innova.drive.ui.phone.toll.TollRoute
+import com.innova.drive.ui.phone.toll.TollRouteBuilderRoute
+import com.innova.drive.ui.phone.toll.TollRouteViewModel
 import com.innova.drive.ui.phone.settings.SettingsViewModel
 import com.innova.drive.ui.phone.sources.MediaSourcesRoute
 import com.innova.drive.ui.phone.traffic.TrafficSettingsRoute
@@ -63,6 +69,12 @@ object PhoneRoutes {
     const val EARTHQUAKES = "home/earthquakes"
     const val COMPAT = "settings/compat"
     const val DATA_SOURCES = "settings/data_sources"
+    const val TOLL = "home/toll"
+    const val TOLL_ROUTE = "home/toll/route?${TollRouteViewModel.ARG_ID}={${TollRouteViewModel.ARG_ID}}"
+
+    /** Route builder for [id], or a new route. */
+    fun tollRoute(id: String?): String =
+        if (id == null) "home/toll/route" else "home/toll/route?${TollRouteViewModel.ARG_ID}=${android.net.Uri.encode(id)}"
 
     val tabs = listOf(HOME, MEDIA, TRIP, SETTINGS)
 
@@ -138,7 +150,12 @@ private fun PhoneMain(onOpenCarPreview: () -> Unit) {
             composable(PhoneRoutes.PHARMACY) { PharmacyRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.EARTHQUAKES) { EarthquakeRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.COMPAT) { CarCompatibilityRoute(onBack = { nav.popBackStack() }) }
-            composable(PhoneRoutes.DATA_SOURCES) { com.innova.drive.ui.phone.settings.DataSourcesScreen(onBack = { nav.popBackStack() }) }
+            composable(PhoneRoutes.DATA_SOURCES) { DataSourcesRoute(onBack = { nav.popBackStack() }) }
+            composable(PhoneRoutes.TOLL) { TollRoute(onBack = { nav.popBackStack() }, onOpenRoute = { nav.go(PhoneRoutes.tollRoute(it)) }) }
+            composable(
+                PhoneRoutes.TOLL_ROUTE,
+                arguments = listOf(navArgument(TollRouteViewModel.ARG_ID) { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { TollRouteBuilderRoute(onDone = { nav.popBackStack() }) }
             composable(PhoneRoutes.LOCAL_VIDEO) { LocalVideoRoute(playback, onBack = { nav.popBackStack() }, onOpenSources = { nav.go(PhoneRoutes.SOURCES) }) }
         }
         PhoneBottomBar(
