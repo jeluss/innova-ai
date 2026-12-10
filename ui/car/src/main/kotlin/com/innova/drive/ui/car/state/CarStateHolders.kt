@@ -32,22 +32,26 @@ class CarStateHolders(private val scope: CoroutineScope, val deps: CarUiDeps) {
     val tv by lazy { TvScreenState(scope, deps.tv) }
     val youtube by lazy { YouTubeScreenState(scope, deps.youtube) }
     val local by lazy { LocalMediaScreenState(scope, deps.localMedia) }
-    val spotify by lazy { SpotifyScreenState(scope, deps.spotify, deps.externalMedia) }
+    /** Other apps' media sessions (Spotify without a client id); shared by Home and the Spotify tab. */
+    val externalMedia by lazy { ExternalMediaState(scope, deps.externalMedia) }
+    val spotify by lazy { SpotifyScreenState(scope, deps.spotify, deps.externalMedia, externalMedia) }
     val pharmacy by lazy { PharmacyScreenState(scope, deps.pharmacy, deps.location) }
     val earthquakes by lazy { EarthquakeScreenState(scope, deps.earthquakes, deps.location, deps.settings.settings) }
     val speedLimit by lazy { SpeedLimitState(deps.speedLimit, deps.settings.settings) }
+    val trafficMap by lazy { TrafficMapState(scope, deps.location, deps.favorites) }
     val browser by lazy { BrowserScreenState(scope, deps.bookmarks) }
 
     /** Full-screen YouTube (m.youtube.com without address bar). Own session, no bookmarks; park-only like video. */
-    val youtubeKiosk by lazy { BrowserScreenState(scope, InMemoryBookmarkStore(emptyList())) }
+    val youtubeKiosk by lazy { BrowserScreenState(scope, InMemoryBookmarkStore(emptyList()), home = BrowserDefaults.YOUTUBE_HOME) }
 }
 
 /**
  * Car sections. [railPriority]: when the screen is too short for every rail item at 76 dp, the lowest priorities
  * leave the rail first (they stay reachable from the Home tiles). Settings is kept so it is never lost.
+ * Sections outside [railOrder] (Trafik) are reached from Home only and show a back arrow to Home.
  */
 enum class CarSection(val railPriority: Int) {
-    HOME(0), MEDIA(1), FUEL(2), TRIP(6), WEATHER(4), PLACES(5), PHARMACY(7), EARTHQUAKE(8), SETTINGS(3);
+    HOME(0), MEDIA(1), FUEL(2), TRIP(6), WEATHER(4), PLACES(5), PHARMACY(7), EARTHQUAKE(8), SETTINGS(3), TRAFFIC(Int.MAX_VALUE);
 
     companion object {
         /** Rail order (top → bottom). */
@@ -55,7 +59,7 @@ enum class CarSection(val railPriority: Int) {
 
         /** The [capacity] highest-priority sections, in rail order (pure, unit tested). */
         fun railFor(capacity: Int): List<CarSection> {
-            val keep = entries.sortedBy { it.railPriority }.take(capacity.coerceIn(1, entries.size)).toSet()
+            val keep = railOrder.sortedBy { it.railPriority }.take(capacity.coerceIn(1, railOrder.size)).toSet()
             return railOrder.filter { it in keep }
         }
     }

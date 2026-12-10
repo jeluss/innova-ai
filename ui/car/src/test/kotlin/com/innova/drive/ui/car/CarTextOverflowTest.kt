@@ -7,6 +7,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.innova.drive.core.model.DataResult
+import com.innova.drive.core.model.ExternalPlayback
+import com.innova.drive.core.model.MediaSessionAccess
+import com.innova.drive.ui.car.fakes.FakeExternalMedia
 import com.innova.drive.ui.car.fakes.FakePlayback
 import com.innova.drive.ui.car.fakes.FakeSafetyController
 import com.innova.drive.ui.car.fakes.FakeSpeedLimitRepository
@@ -37,11 +40,11 @@ class CarTextOverflowTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private fun show(nav: CarNavState, playing: Boolean) {
+    private fun show(nav: CarNavState, playing: Boolean, external: FakeExternalMedia = FakeExternalMedia()) {
         val speed = FakeSpeedLimitRepository(DataResult.Success(InfoTestData.reading(50), TestData.provenance))
         rule.setContent {
             TestCarApp(
-                fakeDeps(safety = FakeSafetyController(SafetyStates.moving), speedLimit = speed),
+                fakeDeps(safety = FakeSafetyController(SafetyStates.moving), speedLimit = speed, external = external),
                 nav,
                 if (playing) FakePlayback(samplePlaying()) else FakePlayback(),
             )
@@ -74,6 +77,16 @@ class CarTextOverflowTest {
 
     private fun home() { show(CarNavState(CarSection.HOME), playing = true); assertNoOverflow() }
     private fun homeIdle() { show(CarNavState(CarSection.HOME), playing = false); assertNoOverflow() }
+    private fun homeSpotify() {
+        val spotify = ExternalPlayback(
+            packageName = "com.spotify.music", appName = "Spotify", title = "Gece Yolu", artist = "Örnek Sanatçı", album = null,
+            durationMs = 214_000, positionMs = 61_000, isPlaying = true, canPlayPause = true, canSkipNext = true,
+            canSkipPrevious = true, artworkKey = null,
+        )
+        show(CarNavState(CarSection.HOME), playing = false, external = FakeExternalMedia(MediaSessionAccess.GRANTED, spotify))
+        assertNoOverflow()
+    }
+    private fun traffic() { show(CarNavState(CarSection.TRAFFIC), playing = false); assertNoOverflow() }
     private fun allApps() { show(CarNavState(CarSection.HOME).apply { allAppsOpen = true }, playing = false); assertNoOverflow() }
 
     @Test @Config(qualifiers = "w914dp-h411dp-land-mdpi") fun home_914x411() = home()
@@ -88,6 +101,16 @@ class CarTextOverflowTest {
     @Test @Config(qualifiers = "w1920dp-h720dp-land-mdpi") fun homeIdle_1920x720() = homeIdle()
     @Test @Config(qualifiers = "w700dp-h480dp-land-mdpi") fun homeIdle_cn7700x480() = homeIdle()
     @Test @Config(qualifiers = "w640dp-h360dp-land-xhdpi") fun homeIdle_640x360_xhdpi() = homeIdle()
+    @Test @Config(qualifiers = "w914dp-h411dp-land-mdpi") fun homeSpotify_914x411() = homeSpotify()
+    @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun homeSpotify_800x480() = homeSpotify()
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeSpotify_1280x720() = homeSpotify()
+    @Test @Config(qualifiers = "w1920dp-h720dp-land-mdpi") fun homeSpotify_1920x720() = homeSpotify()
+    @Test @Config(qualifiers = "w700dp-h480dp-land-mdpi") fun homeSpotify_cn7700x480() = homeSpotify()
+    @Test @Config(qualifiers = "w640dp-h360dp-land-xhdpi") fun homeSpotify_640x360_xhdpi() = homeSpotify()
+    @Test @Config(qualifiers = "w914dp-h411dp-land-mdpi") fun traffic_914x411() = traffic()
+    @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun traffic_800x480() = traffic()
+    @Test @Config(qualifiers = "w700dp-h480dp-land-mdpi") fun traffic_cn7700x480() = traffic()
+    @Test @Config(qualifiers = "w640dp-h360dp-land-xhdpi") fun traffic_640x360_xhdpi() = traffic()
     @Test @Config(qualifiers = "w914dp-h411dp-land-mdpi") fun allApps_914x411() = allApps()
     @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun allApps_800x480() = allApps()
     @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun allApps_1280x720() = allApps()

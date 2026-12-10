@@ -25,4 +25,5 @@
     <string name="car_ext_idle">Şu an çalan müzik yok</string>
     <string name="car_ext_idle_body">Spotify\'da ya da başka bir müzik uygulamasında çalmaya başlayın.</string>
     <string name="car_ext_untitled">Başlık bildirilmedi</string>
+    <string name="car_home_ext_access_hint">Spotify için telefonda bildirim erişimini açın</string>
 </resources>

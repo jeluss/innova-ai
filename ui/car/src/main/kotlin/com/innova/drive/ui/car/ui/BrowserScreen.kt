@@ -93,7 +93,7 @@ private fun BrowserContent(state: BrowserScreenState) {
             InnovaIconButton(InnovaIcons.Back, stringResource(R.string.car_browser_back), onClick = { webView?.goBack() }, enabled = canBack)
             InnovaIconButton(InnovaIcons.Forward, stringResource(R.string.car_browser_forward), onClick = { webView?.goForward() }, enabled = canForward)
             InnovaIconButton(InnovaIcons.Refresh, stringResource(R.string.car_browser_reload), onClick = { webView?.reload() })
-            InnovaIconButton(InnovaIcons.Home, stringResource(R.string.car_browser_home), onClick = { state.open(BrowserDefaults.YOUTUBE_HOME) })
+            InnovaIconButton(InnovaIcons.Home, stringResource(R.string.car_browser_home), onClick = state::goHome)
             CarSearchField(
                 value = if (typing) query else displayUrl(url),
                 hint = stringResource(R.string.car_browser_address_hint),

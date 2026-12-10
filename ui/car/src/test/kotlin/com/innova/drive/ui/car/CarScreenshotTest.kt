@@ -9,6 +9,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.innova.drive.core.model.DataResult
+import com.innova.drive.core.model.ExternalPlayback
+import com.innova.drive.core.model.FavoriteKind
+import com.innova.drive.core.model.FavoriteLocation
+import com.innova.drive.core.model.MediaSessionAccess
+import com.innova.drive.ui.car.fakes.FakeExternalMedia
+import com.innova.drive.ui.car.fakes.FakeFavorites
 import com.innova.drive.ui.car.fakes.FakePlayback
 import com.innova.drive.ui.car.fakes.FakeSafetyController
 import com.innova.drive.ui.car.fakes.FakeSpeedLimitRepository
@@ -52,12 +58,50 @@ class CarScreenshotTest {
         File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun show(nav: CarNavState, parked: Boolean = false, playing: Boolean = true, sign: Boolean = false) {
+    private fun show(
+        nav: CarNavState,
+        parked: Boolean = false,
+        playing: Boolean = true,
+        sign: Boolean = false,
+        external: FakeExternalMedia = FakeExternalMedia(),
+        favorites: FakeFavorites = FakeFavorites(),
+    ) {
         val speed = if (sign) FakeSpeedLimitRepository(DataResult.Success(InfoTestData.reading(50), TestData.provenance)) else FakeSpeedLimitRepository()
         val safety = FakeSafetyController(if (parked) SafetyStates.parked else SafetyStates.moving)
         rule.setContent {
-            TestCarApp(fakeDeps(safety = safety, speedLimit = speed), nav, if (playing) FakePlayback(samplePlaying()) else FakePlayback())
+            TestCarApp(
+                fakeDeps(safety = safety, speedLimit = speed, external = external, favorites = favorites),
+                nav,
+                if (playing) FakePlayback(samplePlaying()) else FakePlayback(),
+            )
         }
+    }
+
+    /** Our player idle, Spotify playing on the phone (system media session). */
+    private fun homeSpotify(name: String) {
+        val spotify = ExternalPlayback(
+            packageName = "com.spotify.music", appName = "Spotify", title = "Gece Yolu (Akustik)", artist = "Örnek Sanatçı",
+            album = "Örnek Albüm", durationMs = 214_000, positionMs = 61_000, isPlaying = true, canPlayPause = true,
+            canSkipNext = true, canSkipPrevious = true, artworkKey = null,
+        )
+        show(CarNavState(CarSection.HOME), playing = false, sign = true, external = FakeExternalMedia(MediaSessionAccess.GRANTED, spotify))
+        capture(name)
+    }
+
+    private fun traffic(name: String) {
+        val places = FakeFavorites(
+            listOf(
+                FavoriteLocation(1, FavoriteKind.HOME, "Ev", TestData.here, null),
+                FavoriteLocation(2, FavoriteKind.WORK, "İş", TestData.here, null),
+            ),
+        )
+        show(CarNavState(CarSection.TRAFFIC), favorites = places)
+        capture(name)
+    }
+
+    private fun trafficNoPlaces(name: String) {
+        show(CarNavState(CarSection.TRAFFIC), playing = false)
+        capture(name)
     }
 
     private fun home(name: String) {
@@ -146,6 +190,18 @@ class CarScreenshotTest {
     @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun home_1280x720() = home("home_1280x720")
     @Test @Config(qualifiers = "w1920dp-h720dp-land-mdpi") fun home_1920x720() = home("home_1920x720")
     @Test @Config(qualifiers = "w700dp-h480dp-land-mdpi") fun home_cn7700x480() = home("home_cn7_700x480")
+    @Test @Config(qualifiers = "w914dp-h411dp-land-mdpi") fun homeSpotify_914x411() = homeSpotify("home_spotify_914x411")
+    @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun homeSpotify_800x480() = homeSpotify("home_spotify_800x480")
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeSpotify_1280x720() = homeSpotify("home_spotify_1280x720")
+    @Test @Config(qualifiers = "w1920dp-h720dp-land-mdpi") fun homeSpotify_1920x720() = homeSpotify("home_spotify_1920x720")
+    @Test @Config(qualifiers = "w700dp-h480dp-land-mdpi") fun homeSpotify_cn7700x480() = homeSpotify("home_spotify_cn7_700x480")
+    @Test @Config(qualifiers = "w914dp-h411dp-land-mdpi") fun traffic_914x411() = traffic("traffic_914x411")
+    @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun traffic_800x480() = traffic("traffic_800x480")
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun traffic_1280x720() = traffic("traffic_1280x720")
+    @Test @Config(qualifiers = "w1920dp-h720dp-land-mdpi") fun traffic_1920x720() = traffic("traffic_1920x720")
+    @Test @Config(qualifiers = "w700dp-h480dp-land-mdpi") fun traffic_cn7700x480() = traffic("traffic_cn7_700x480")
+    @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun trafficNoPlaces_800x480() = trafficNoPlaces("traffic_no_places_800x480")
+    @Test @Config(qualifiers = "w700dp-h480dp-land-mdpi") fun trafficNoPlaces_cn7700x480() = trafficNoPlaces("traffic_no_places_cn7_700x480")
     @Test @Config(qualifiers = "w914dp-h411dp-land-mdpi") fun homeIdle_914x411() = homeIdle("home_idle_914x411")
     @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun homeIdle_800x480() = homeIdle("home_idle_800x480")
     @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeIdle_1280x720() = homeIdle("home_idle_1280x720")

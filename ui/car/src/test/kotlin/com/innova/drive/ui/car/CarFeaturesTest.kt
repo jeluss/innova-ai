@@ -208,14 +208,14 @@ class CarFeaturesTest {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val first = SharedPrefsBookmarkStore(ctx)
         assertEquals(
-            listOf(BrowserDefaults.YOUTUBE_HOME, BrowserDefaults.GOOGLE_HOME, BrowserDefaults.TABII_HOME),
+            listOf(BrowserDefaults.GOOGLE_HOME, BrowserDefaults.YOUTUBE_HOME, BrowserDefaults.TABII_HOME),
             first.bookmarks.first().map { it.url },
         )
         first.remove(BrowserDefaults.TABII_HOME)
         first.add(Bookmark("Örnek\tSite", "https://example.org/"))
         val reopened = SharedPrefsBookmarkStore(ctx)
         val list = reopened.bookmarks.first()
-        assertEquals(listOf(BrowserDefaults.YOUTUBE_HOME, BrowserDefaults.GOOGLE_HOME, "https://example.org/"), list.map { it.url })
+        assertEquals(listOf(BrowserDefaults.GOOGLE_HOME, BrowserDefaults.YOUTUBE_HOME, "https://example.org/"), list.map { it.url })
         assertEquals("Örnek Site", list.last().title)
         // Removed defaults are not re-seeded; non-web URLs are never accepted from storage.
         assertTrue(SharedPrefsBookmarkStore.decode("x\tfile:///sdcard/a\ny\tjavascript:alert(1)\nz\thttps://ok.example/").map { it.url } == listOf("https://ok.example/"))

@@ -32,8 +32,8 @@ object BrowserDefaults {
 
     /** Seeded once on first use; the user can remove them. Titles are brand names (not translated). */
     val bookmarks: List<Bookmark> = listOf(
-        Bookmark("YouTube", YOUTUBE_HOME),
         Bookmark("Google", GOOGLE_HOME),
+        Bookmark("YouTube", YOUTUBE_HOME),
         Bookmark("tabii (TRT)", TABII_HOME),
     )
 
@@ -80,8 +80,8 @@ class SharedPrefsBookmarkStore(context: Context) : BookmarkStore {
     private val prefs: SharedPreferences = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     private val defaults: List<Bookmark> = context.applicationContext.resources.let { r ->
         listOf(
-            Bookmark(r.getString(R.string.car_bookmark_youtube), BrowserDefaults.YOUTUBE_HOME),
             Bookmark(r.getString(R.string.car_bookmark_google), BrowserDefaults.GOOGLE_HOME),
+            Bookmark(r.getString(R.string.car_bookmark_youtube), BrowserDefaults.YOUTUBE_HOME),
             Bookmark(r.getString(R.string.car_bookmark_tabii), BrowserDefaults.TABII_HOME),
         )
     }
@@ -132,15 +132,17 @@ class SharedPrefsBookmarkStore(context: Context) : BookmarkStore {
 
 /**
  * Browser session state that survives the WebView leaving composition (gate closed, section change): the URL to
- * (re)open. The WebView itself is created/destroyed by the UI behind the video gate.
+ * (re)open. The WebView itself is created/destroyed by the UI behind the video gate. [home] is the start page and
+ * the target of the home button: Google for the Tarayıcı section, m.youtube.com for the YouTube kiosk.
  */
 class BrowserScreenState(
     private val scope: CoroutineScope,
     private val store: BookmarkStore,
+    val home: String = BrowserDefaults.GOOGLE_HOME,
 ) {
     val bookmarks: StateFlow<List<Bookmark>> = store.bookmarks.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    private val _url = MutableStateFlow(BrowserDefaults.YOUTUBE_HOME)
+    private val _url = MutableStateFlow(home)
     /** URL the WebView should show; updated as the user navigates. */
     val url: StateFlow<String> = _url.asStateFlow()
 
@@ -156,6 +158,8 @@ class BrowserScreenState(
         _url.value = url
         _loadRequest.value += 1
     }
+
+    fun goHome() = open(home)
 
     fun openInput(input: String) {
         BrowserDefaults.resolveInput(input)?.let(::open)

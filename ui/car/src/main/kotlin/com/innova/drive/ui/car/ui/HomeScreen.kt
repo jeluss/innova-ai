@@ -21,17 +21,24 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.components.AlertTone
@@ -49,6 +56,7 @@ import com.innova.drive.core.design.components.color
 import com.innova.drive.core.design.components.innovaClickable
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
+import com.innova.drive.core.model.MediaSessionAccess
 import com.innova.drive.core.model.PriceKind
 import com.innova.drive.core.model.RoadRiskEstimate
 import com.innova.drive.core.model.RoadRiskLevel
@@ -56,11 +64,14 @@ import com.innova.drive.core.model.UiState
 import com.innova.drive.core.model.WeatherReport
 import com.innova.drive.ui.car.R
 import com.innova.drive.ui.car.playback.CarPlayback
+import com.innova.drive.ui.car.playback.HomeMediaSource
+import com.innova.drive.ui.car.playback.homeMediaSource
 import com.innova.drive.ui.car.playback.PlaybackUiState
 import com.innova.drive.ui.car.state.BestFuel
 import com.innova.drive.ui.car.state.CarNavState
 import com.innova.drive.ui.car.state.CarSection
 import com.innova.drive.ui.car.state.CarStateHolders
+import com.innova.drive.ui.car.state.ExternalMediaState
 import com.innova.drive.ui.car.state.MediaTab
 import com.innova.drive.ui.car.state.SpeedSign
 import com.innova.drive.ui.car.state.videoLockReason
@@ -81,6 +92,11 @@ internal fun HomeScreen(holders: CarStateHolders, playback: CarPlayback, nav: Ca
         return
     }
     val playbackState by playback.state.collectAsState()
+    val externalAccess by holders.externalMedia.access.collectAsState()
+    val externalPlayback by holders.externalMedia.playback.collectAsState()
+    // The user may have granted notification access on the phone since the last visit.
+    LaunchedEffect(Unit) { holders.externalMedia.refreshAccess() }
+    val mediaSource = homeMediaSource(playbackState, externalPlayback)
     val weather by holders.weather.weather.collectAsState()
     val bestFuel by holders.home.bestFuel.collectAsState()
     val signs = remember(holders) { holders.speedLimit.signs() }
@@ -97,11 +113,13 @@ internal fun HomeScreen(holders: CarStateHolders, playback: CarPlayback, nav: Ca
         }
         val dashboard: @Composable (Modifier) -> Unit = { m ->
             Row(m, horizontalArrangement = Arrangement.spacedBy(GroupGap)) {
-                MediaHero(
-                    state = playbackState,
+                HomeMedia(
+                    source = mediaSource,
+                    own = playbackState,
                     playback = playback,
-                    onOpen = { nav.openNowPlaying() },
-                    onOpenRadio = { nav.openMedia(MediaTab.RADIO) },
+                    external = holders.externalMedia,
+                    externalAccess = externalAccess,
+                    nav = nav,
                     modifier = Modifier.weight(heroWeight).fillMaxHeight(),
                 )
                 GlanceColumn(
@@ -138,42 +156,164 @@ private val MinDashboardHeight = 176.dp
 
 // ---------------- Media hero ----------------
 
+/** Everything the hero shows, taken from one session (ours or another app's). Nothing is filled in. */
+@Immutable
+private data class HeroModel(
+    val title: String,
+    val subtitle: String?,
+    /** App that owns another app's session ("Spotify"); null for our own session. */
+    val sourceApp: String? = null,
+    /** Artwork URI (our session) or encoded bytes (other apps); null = icon. */
+    val artwork: Any?,
+    val fallbackIcon: ImageVector,
+    val isLive: Boolean,
+    val isPlaying: Boolean,
+    val loading: Boolean,
+    val canPrevious: Boolean,
+    val canNext: Boolean,
+    /** 0..1, null = no progress line (live / unknown duration). */
+    val progress: Float?,
+    val error: StreamError?,
+)
+
+/**
+ * Home media hero: INNOVA's own session while it plays, otherwise what another app (Spotify, …) reports through the
+ * system media session, otherwise the idle state. Controls always go to the session that is shown.
+ */
+@Composable
+private fun HomeMedia(
+    source: HomeMediaSource,
+    own: PlaybackUiState,
+    playback: CarPlayback,
+    external: ExternalMediaState,
+    externalAccess: MediaSessionAccess?,
+    nav: CarNavState,
+    modifier: Modifier = Modifier,
+) {
+    val lowData = LocalLowDataMode.current
+    when (source) {
+        HomeMediaSource.Idle -> IdleHero(
+            unavailable = own.unavailable,
+            accessHint = externalAccess == MediaSessionAccess.NOT_GRANTED,
+            onOpenRadio = { nav.openMedia(MediaTab.RADIO) },
+            modifier = modifier,
+        )
+        is HomeMediaSource.Own -> {
+            val s = source.state
+            MediaHero(
+                model = HeroModel(
+                    title = s.title.orEmpty(),
+                    subtitle = s.subtitle,
+                    artwork = if (lowData) null else s.artworkUri,
+                    fallbackIcon = if (s.isLive) InnovaIcons.Radio else InnovaIcons.Media,
+                    isLive = s.isLive,
+                    isPlaying = s.isPlaying,
+                    loading = s.isBuffering,
+                    canPrevious = s.canSkipPrevious,
+                    canNext = s.canSkipNext,
+                    progress = if (!s.isLive && s.durationMs > 0) s.positionMs.toFloat() / s.durationMs else null,
+                    error = s.error,
+                ),
+                onPlayPause = playback::togglePlayPause,
+                onPrevious = playback::previous,
+                onNext = playback::next,
+                onOpen = { nav.openNowPlaying() },
+                modifier = modifier,
+            )
+        }
+        is HomeMediaSource.External -> {
+            val p = source.playback
+            val image by produceState<ByteArray?>(null, p.artworkKey, lowData) {
+                value = if (lowData || p.artworkKey == null) null else external.artwork()
+            }
+            val position = rememberSessionPosition(p)
+            val duration = p.durationMs
+            MediaHero(
+                model = HeroModel(
+                    title = p.title ?: stringResource(R.string.car_ext_untitled),
+                    subtitle = p.artist,
+                    sourceApp = p.appName,
+                    artwork = image,
+                    fallbackIcon = InnovaIcons.Media,
+                    isLive = false,
+                    isPlaying = p.isPlaying,
+                    loading = false,
+                    canPrevious = p.canSkipPrevious,
+                    canNext = p.canSkipNext,
+                    progress = if (duration != null && duration > 0 && p.positionMs != null) (position.toFloat() / duration).coerceIn(0f, 1f) else null,
+                    error = null,
+                ),
+                onPlayPause = external::playPause,
+                onPrevious = external::previous,
+                onNext = external::next,
+                onOpen = { nav.openMedia(MediaTab.SPOTIFY) },
+                modifier = modifier.testTag("home_hero_external"),
+            )
+        }
+    }
+}
+
+/** Nothing playing: "Çalan bir şey yok" + "Radyoyu aç"; a quiet pointer to notification access when it is missing. */
+@Composable
+private fun IdleHero(unavailable: Boolean, accessHint: Boolean, onOpenRadio: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = InnovaTheme.colors
+    val shape = RoundedCornerShape(InnovaTheme.shapes.large)
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        // The hint only where it fits under the button, measured (short dashboards keep the plain idle state).
+        val pad = InnovaTheme.spacing.xl
+        val gap = InnovaTheme.spacing.l
+        val hint = stringResource(R.string.car_home_ext_access_hint)
+        val hintStyle = InnovaTheme.typography.bodySmall
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val iconSmall = InnovaTheme.sizes.iconSmall
+        val textWidth = maxWidth - pad * 2 - iconSmall - InnovaTheme.spacing.s
+        val roomForHint = accessHint && textWidth > 0.dp && with(density) {
+            val layout = measurer.measure(hint, hintStyle, maxLines = 2, constraints = Constraints(maxWidth = textWidth.roundToPx()))
+            val needed = pad * 2 + 64.dp + gap * 2 + InnovaTheme.sizes.minTouch + layout.size.height.toDp()
+            !layout.hasVisualOverflow && needed <= maxHeight
+        }
+        Column(
+            Modifier.fillMaxWidth().clip(shape).background(colors.surface, shape).padding(InnovaTheme.spacing.xl).testTag("home_hero"),
+            verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.l),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HeroIconWell()
+                Spacer(Modifier.width(InnovaTheme.spacing.l))
+                Text(
+                    stringResource(R.string.car_np_nothing),
+                    style = InnovaTheme.typography.title,
+                    color = colors.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            PrimaryButton(stringResource(R.string.car_home_open_radio), onOpenRadio, icon = InnovaIcons.Radio)
+            if (unavailable) {
+                Text(stringResource(R.string.car_media_service_unavailable), style = InnovaTheme.typography.bodySmall, color = colors.warning, maxLines = 2)
+            } else if (roomForHint) {
+                // Other apps' music (Spotify, …) needs notification access, which can only be granted on the phone.
+                Row(Modifier.testTag("home_ext_access_hint"), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(InnovaIcons.Phone, null, tint = colors.textSecondary, modifier = Modifier.size(InnovaTheme.sizes.iconSmall))
+                    Spacer(Modifier.width(InnovaTheme.spacing.s))
+                    Text(hint, style = hintStyle, color = colors.textSecondary, maxLines = 2)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun MediaHero(
-    state: PlaybackUiState,
-    playback: CarPlayback,
+    model: HeroModel,
+    onPlayPause: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
     onOpen: () -> Unit,
-    onOpenRadio: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = InnovaTheme.colors
     val shape = RoundedCornerShape(InnovaTheme.shapes.large)
-    if (!state.hasMedia) {
-        Box(modifier, contentAlignment = Alignment.Center) {
-            Column(
-                Modifier.fillMaxWidth().clip(shape).background(colors.surface, shape).padding(InnovaTheme.spacing.xl).testTag("home_hero"),
-                verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.l),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    HeroIconWell()
-                    Spacer(Modifier.width(InnovaTheme.spacing.l))
-                    Text(
-                        stringResource(R.string.car_np_nothing),
-                        style = InnovaTheme.typography.title,
-                        color = colors.textPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                PrimaryButton(stringResource(R.string.car_home_open_radio), onOpenRadio, icon = InnovaIcons.Radio)
-                if (state.unavailable) {
-                    Text(stringResource(R.string.car_media_service_unavailable), style = InnovaTheme.typography.bodySmall, color = colors.warning, maxLines = 2)
-                }
-            }
-        }
-        return
-    }
-    val lowData = LocalLowDataMode.current
     val source = remember { MutableInteractionSource() }
     BoxWithConstraints(modifier) {
         val pad = if (maxHeight < 240.dp) InnovaTheme.spacing.l else InnovaTheme.spacing.xl
@@ -188,24 +328,24 @@ private fun MediaHero(
         val art: @Composable (Dp) -> Unit = { size ->
             Box {
                 Artwork(
-                    model = if (lowData) null else state.artworkUri,
+                    model = model.artwork,
                     contentDescription = stringResource(com.innova.drive.core.design.R.string.innova_artwork),
-                    fallbackIcon = if (state.isLive) InnovaIcons.Radio else InnovaIcons.Media,
+                    fallbackIcon = model.fallbackIcon,
                     modifier = Modifier.size(size),
                     cornerRadius = InnovaTheme.shapes.medium,
                 )
-                if (state.isLive) LiveBadge(Modifier.align(Alignment.TopStart).padding(InnovaTheme.spacing.s))
+                if (model.isLive) LiveBadge(Modifier.align(Alignment.TopStart).padding(InnovaTheme.spacing.s))
             }
         }
         val transport: @Composable (Modifier) -> Unit = { m ->
             TransportControls(
-                isPlaying = state.isPlaying,
-                onPlayPause = playback::togglePlayPause,
-                onPrevious = playback::previous,
-                onNext = playback::next,
-                canPrevious = state.canSkipPrevious,
-                canNext = state.canSkipNext,
-                loading = state.isBuffering,
+                isPlaying = model.isPlaying,
+                onPlayPause = onPlayPause,
+                onPrevious = onPrevious,
+                onNext = onNext,
+                canPrevious = model.canPrevious,
+                canNext = model.canNext,
+                loading = model.loading,
                 compact = !big,
                 spacing = InnovaTheme.spacing.m,
                 modifier = m,
@@ -221,11 +361,11 @@ private fun MediaHero(
                     art(sideArt)
                     Spacer(Modifier.width(InnovaTheme.spacing.xl))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xl)) {
-                        HeroText(state, large = big)
+                        HeroText(model, large = big)
                         transport(Modifier)
                     }
                 }
-                HeroProgress(state)
+                HeroProgress(model.progress)
             }
         } else {
             val artSize = (innerH - transportH - InnovaTheme.spacing.m).coerceIn(56.dp, minOf(120.dp, innerW * 0.3f))
@@ -234,11 +374,11 @@ private fun MediaHero(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         art(artSize)
                         Spacer(Modifier.width(InnovaTheme.spacing.l))
-                        HeroText(state, large = false, modifier = Modifier.weight(1f))
+                        HeroText(model, large = false, modifier = Modifier.weight(1f))
                     }
                     transport(Modifier.fillMaxWidth())
                 }
-                HeroProgress(state)
+                HeroProgress(model.progress)
             }
         }
     }
@@ -246,22 +386,22 @@ private fun MediaHero(
 
 /** Thin progress line along the hero's bottom edge (not for live streams). */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.HeroProgress(state: PlaybackUiState) {
-    if (!state.isLive && state.durationMs > 0) {
+private fun androidx.compose.foundation.layout.BoxScope.HeroProgress(progress: Float?) {
+    if (progress != null) {
         ThinProgressBar(
-            state.positionMs.toFloat() / state.durationMs,
+            progress,
             Modifier.align(Alignment.BottomCenter).padding(horizontal = InnovaTheme.spacing.l).padding(bottom = 6.dp),
         )
     }
 }
 
 @Composable
-private fun HeroText(state: PlaybackUiState, large: Boolean, modifier: Modifier = Modifier) {
+private fun HeroText(state: HeroModel, large: Boolean, modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     Column(modifier) {
         Text(
-            state.title.orEmpty(),
+            state.title,
             style = if (large) type.headline else type.titleSmall,
             color = colors.textPrimary,
             maxLines = 2,
@@ -269,6 +409,9 @@ private fun HeroText(state: PlaybackUiState, large: Boolean, modifier: Modifier 
         )
         state.subtitle?.let {
             Text(it, style = type.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        state.sourceApp?.let {
+            Text(it, style = type.caption, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("home_hero_app"))
         }
         state.error?.let { err ->
             Text(streamErrorMessage(err), style = type.bodySmall, color = colors.warning, maxLines = 2, overflow = TextOverflow.Ellipsis)

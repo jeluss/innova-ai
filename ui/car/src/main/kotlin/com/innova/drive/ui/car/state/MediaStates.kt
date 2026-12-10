@@ -368,25 +368,46 @@ class LocalMediaScreenState(
 
 // ---------------- Spotify ----------------
 
+/**
+ * Keyless "now playing" of other apps (Spotify or any other player) through the system MediaSessionManager, once the
+ * user grants notification access on the phone. One instance per car UI, shared by Home and the Spotify tab, so the
+ * platform session listener is registered once. Null [controller] → access null, nothing playing.
+ */
+class ExternalMediaState(
+    private val scope: CoroutineScope,
+    private val controller: ExternalMediaController?,
+) {
+    val access: StateFlow<MediaSessionAccess?> =
+        (controller?.access ?: flowOf(null)).stateIn(scope, SharingStarted.Eagerly, null)
+    val playback: StateFlow<ExternalPlayback?> =
+        (controller?.nowPlaying ?: flowOf(null)).stateIn(scope, SharingStarted.Eagerly, null)
+
+    fun refreshAccess() { controller?.refreshAccess() }
+    fun playPause() { scope.launch { runCatching { controller?.playPause() } } }
+    fun next() { scope.launch { runCatching { controller?.skipNext() } } }
+    fun previous() { scope.launch { runCatching { controller?.skipPrevious() } } }
+    suspend fun artwork(): ByteArray? = runCatching { controller?.artwork() }.getOrNull()
+}
+
 class SpotifyScreenState(
     private val scope: CoroutineScope,
     private val controller: SpotifyController,
-    private val external: ExternalMediaController? = null,
+    external: ExternalMediaController? = null,
+    /** Shared keyless session state; by default a private one over [external]. */
+    private val externalState: ExternalMediaState = ExternalMediaState(scope, external),
 ) {
     /**
      * Keyless path (no Spotify client id): the phone's active media session of Spotify or another player, read via the
      * system MediaSessionManager once the user grants notification access. Null when no controller is wired.
      */
-    val externalAccess: StateFlow<MediaSessionAccess?> =
-        (external?.access ?: flowOf(null)).stateIn(scope, SharingStarted.Eagerly, null)
-    val externalPlayback: StateFlow<ExternalPlayback?> =
-        (external?.nowPlaying ?: flowOf(null)).stateIn(scope, SharingStarted.Eagerly, null)
+    val externalAccess: StateFlow<MediaSessionAccess?> get() = externalState.access
+    val externalPlayback: StateFlow<ExternalPlayback?> get() = externalState.playback
 
-    fun refreshExternalAccess() { external?.refreshAccess() }
-    fun externalPlayPause() { scope.launch { runCatching { external?.playPause() } } }
-    fun externalNext() { scope.launch { runCatching { external?.skipNext() } } }
-    fun externalPrevious() { scope.launch { runCatching { external?.skipPrevious() } } }
-    suspend fun externalArtwork(): ByteArray? = runCatching { external?.artwork() }.getOrNull()
+    fun refreshExternalAccess() = externalState.refreshAccess()
+    fun externalPlayPause() = externalState.playPause()
+    fun externalNext() = externalState.next()
+    fun externalPrevious() = externalState.previous()
+    suspend fun externalArtwork(): ByteArray? = externalState.artwork()
 
     /** Null until the controller reports its first state. */
     val connection: StateFlow<SpotifyConnectionState?> = controller.connectionState.stateIn(scope, SharingStarted.Eagerly, null)

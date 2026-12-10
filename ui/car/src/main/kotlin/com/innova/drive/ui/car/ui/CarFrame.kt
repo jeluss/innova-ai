@@ -172,6 +172,7 @@ internal fun sectionIcon(section: CarSection) = when (section) {
     CarSection.PHARMACY -> InnovaIcons.Pharmacy
     CarSection.EARTHQUAKE -> InnovaIcons.Earthquake
     CarSection.SETTINGS -> InnovaIcons.Settings
+    CarSection.TRAFFIC -> InnovaIcons.Traffic
 }
 
 @Composable
@@ -186,6 +187,7 @@ internal fun sectionLabel(section: CarSection): String = stringResource(
         CarSection.PHARMACY -> R.string.car_nav_pharmacy
         CarSection.EARTHQUAKE -> R.string.car_nav_earthquake
         CarSection.SETTINGS -> R.string.car_nav_settings
+        CarSection.TRAFFIC -> R.string.car_nav_traffic
     },
 )
 
@@ -448,6 +450,7 @@ private fun SectionContent(section: CarSection, holders: CarStateHolders, nav: C
         CarSection.PHARMACY -> PharmacyScreen(holders.pharmacy)
         CarSection.EARTHQUAKE -> EarthquakeScreen(holders.earthquakes)
         CarSection.SETTINGS -> SettingsScreen(holders.settingsScreen, onRequestExit)
+        CarSection.TRAFFIC -> TrafficScreen(holders.trafficMap)
     }
 }
 

@@ -42,7 +42,7 @@ internal fun dockShortcuts(nav: CarNavState, videoAllowed: Boolean): List<HomeSh
     HomeShortcut(InnovaIcons.Media, stringResource(R.string.car_tile_media)) { nav.open(CarSection.MEDIA) },
     HomeShortcut(InnovaIcons.Fuel, stringResource(R.string.car_tile_fuel)) { nav.open(CarSection.FUEL) },
     HomeShortcut(InnovaIcons.Weather, stringResource(R.string.car_tile_weather)) { nav.open(CarSection.WEATHER) },
-    HomeShortcut(InnovaIcons.Traffic, stringResource(R.string.car_tile_traffic)) { nav.open(CarSection.WEATHER) },
+    HomeShortcut(InnovaIcons.Traffic, stringResource(R.string.car_tile_traffic)) { nav.open(CarSection.TRAFFIC) },
     HomeShortcut(InnovaIcons.YouTube, stringResource(R.string.car_media_tab_youtube)) { nav.openYouTube(videoAllowed) },
     HomeShortcut(InnovaIcons.Trip, stringResource(R.string.car_tile_trip)) { nav.open(CarSection.TRIP) },
     HomeShortcut(InnovaIcons.Places, stringResource(R.string.car_tile_places_short)) { nav.open(CarSection.PLACES) },

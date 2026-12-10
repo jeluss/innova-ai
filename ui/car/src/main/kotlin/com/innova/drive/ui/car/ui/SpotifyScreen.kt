@@ -161,15 +161,8 @@ private fun ExternalPlayer(state: SpotifyScreenState, p: ExternalPlayback) {
     val image by produceState<ByteArray?>(null, p.artworkKey, lowData) {
         value = if (lowData || p.artworkKey == null) null else state.externalArtwork()
     }
-    // Sessions report position snapshots; advance locally between updates while playing.
     val duration = p.durationMs
-    var position by remember(p) { mutableLongStateOf(p.positionMs ?: 0L) }
-    LaunchedEffect(p) {
-        while (p.isPlaying && p.positionMs != null && (duration == null || position < duration)) {
-            delay(1_000)
-            position = if (duration != null) (position + 1_000).coerceAtMost(duration) else position + 1_000
-        }
-    }
+    val position = rememberSessionPosition(p)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Artwork(image, null, InnovaIcons.Media, Modifier.size(112.dp))
         Spacer(Modifier.width(InnovaTheme.spacing.l))
@@ -194,6 +187,20 @@ private fun ExternalPlayer(state: SpotifyScreenState, p: ExternalPlayback) {
         compact = LocalCarLayout.current.compact,
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/** Sessions report position snapshots; this advances the position locally between updates while playing. */
+@Composable
+internal fun rememberSessionPosition(p: ExternalPlayback): Long {
+    val duration = p.durationMs
+    var position by remember(p) { mutableLongStateOf(p.positionMs ?: 0L) }
+    LaunchedEffect(p) {
+        while (p.isPlaying && p.positionMs != null && (duration == null || position < duration)) {
+            delay(1_000)
+            position = if (duration != null) (position + 1_000).coerceAtMost(duration) else position + 1_000
+        }
+    }
+    return position
 }
 
 @Composable

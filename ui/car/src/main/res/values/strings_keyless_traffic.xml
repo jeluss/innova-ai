@@ -11,4 +11,9 @@
     <string name="car_traffic_show_map">Haritada trafik</string>
     <string name="car_traffic_map_failed">Google Maps açılamadı</string>
     <string name="car_traffic_invalid_key_note">TomTom anahtarı geçersiz</string>
+    <!-- Trafik section (Waze Live Map) -->
+    <string name="car_nav_traffic">Trafik</string>
+    <string name="car_traffic_map_load_failed">Harita yüklenemedi</string>
+    <string name="car_traffic_recenter">Konumum</string>
+    <string name="car_traffic_no_places_short">Ev ve iş konumunu telefonda kaydedin</string>
 </resources>
