@@ -10,4 +10,16 @@
     <string name="parking_auto_note">Otomatik kaydedildi (Android Auto bağlantısı kesildi)</string>
     <string name="parking_saved_title">Park yeri kaydedildi</string>
     <string name="parking_saved_text">Arabanıza yürüyerek dönmek için dokunun.</string>
+    <string name="weather_alert_channel">Yol hava durumu uyarıları</string>
+    <string name="weather_alert_title">Yolda dikkat: hava riski (tahmini)</string>
+    <string name="weather_alert_line_moderate">%1$s: %2$s riski</string>
+    <string name="weather_alert_line_high">%1$s: YÜKSEK %2$s riski</string>
+    <string name="weather_alert_place_here">Bulunduğunuz yer</string>
+    <string name="weather_alert_place_home">Ev</string>
+    <string name="weather_alert_place_work">İş</string>
+    <string name="weather_alert_risk_icing">buzlanma</string>
+    <string name="weather_alert_risk_fog">sis</string>
+    <string name="weather_alert_risk_wind">kuvvetli rüzgâr</string>
+    <string name="weather_alert_risk_rain">yoğun yağış</string>
+    <string name="weather_alert_disclaimer">Open-Meteo tahminine dayanır; yol yüzeyi ölçülmez. Hızınızı koşullara göre ayarlayın.</string>
 </resources>

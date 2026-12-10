@@ -68,6 +68,7 @@ class SettingsRepositoryImpl @Inject constructor(
         val QUAKE_MAX_KM = doublePreferencesKey("earthquake_max_distance_km")
         val SPEED_LIMIT = booleanPreferencesKey("speed_limit_enabled")
         val AUTO_PARKING = booleanPreferencesKey("auto_save_parking")
+        val PRE_TRIP_WEATHER = booleanPreferencesKey("pre_trip_weather_alerts")
     }
 
     internal companion object {
@@ -110,6 +111,7 @@ class SettingsRepositoryImpl @Inject constructor(
                 ?: DEFAULTS.earthquakeMaxDistanceKm,
             speedLimitEnabled = p[Keys.SPEED_LIMIT] ?: DEFAULTS.speedLimitEnabled,
             autoSaveParking = p[Keys.AUTO_PARKING] ?: DEFAULTS.autoSaveParking,
+            preTripWeatherAlerts = p[Keys.PRE_TRIP_WEATHER] ?: DEFAULTS.preTripWeatherAlerts,
         )
 
         /** Rejects values outside sane ranges instead of persisting them. */
@@ -152,6 +154,7 @@ class SettingsRepositoryImpl @Inject constructor(
             p[Keys.QUAKE_MAX_KM] = s.earthquakeMaxDistanceKm
             p[Keys.SPEED_LIMIT] = s.speedLimitEnabled
             p[Keys.AUTO_PARKING] = s.autoSaveParking
+            p[Keys.PRE_TRIP_WEATHER] = s.preTripWeatherAlerts
         }
     }
 }

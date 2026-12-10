@@ -37,6 +37,8 @@ data class AppSettings(
     val speedLimitEnabled: Boolean = true,
     /** Save the car's position automatically when Android Auto disconnects ("Arabam nerede?"). */
     val autoSaveParking: Boolean = true,
+    /** On Android Auto connect: warn about estimated road-weather risk here and at saved Ev/İş places. */
+    val preTripWeatherAlerts: Boolean = true,
 )
 
 /** Keys for secrets kept encrypted with Android Keystore. Never logged. */

@@ -7,6 +7,7 @@ import com.innova.drive.core.common.ApplicationScope
 import com.innova.drive.core.model.SettingsRepository
 import com.innova.drive.parking.ParkingAutoSaver
 import com.innova.drive.quake.EarthquakeAlertWorker
+import com.innova.drive.weather.PreTripWeatherAlert
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -22,6 +23,7 @@ class InnovaApplication : Application() {
     @Inject lateinit var settingsRepository: SettingsRepository
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
     @Inject lateinit var parkingAutoSaver: ParkingAutoSaver
+    @Inject lateinit var preTripWeatherAlert: PreTripWeatherAlert
 
     override fun onCreate() {
         super.onCreate()
@@ -31,6 +33,8 @@ class InnovaApplication : Application() {
         carComponentSwitcher.bind(appScope, settingsRepository)
         // "Arabam nerede?": remember where the car is when Android Auto disconnects.
         parkingAutoSaver.start()
+        // Estimated road-weather risk here and at Ev/İş when a drive starts (Android Auto connects).
+        preTripWeatherAlert.start()
         // Post-event earthquake notifications follow the user's setting (on by default).
         appScope.launch {
             settingsRepository.settings.map { it.earthquakeAlertsEnabled }.distinctUntilChanged().collect {
