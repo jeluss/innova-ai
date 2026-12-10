@@ -37,7 +37,7 @@ class HomeAndTripViewModelTest {
     @Test
     fun `without location permission nothing is fetched`() = runTest {
         val env = FakeEnvironment()
-        val vm = HomeViewModel(settings, FakeSafetyController(), fuel, weather, env)
+        val vm = HomeViewModel(settings, FakeSafetyController(), fuel, weather, env, FakeTripRepository(parked = null))
         keepActive(vm.state)
         vm.refresh()
         val s = vm.state.value
@@ -50,7 +50,7 @@ class HomeAndTripViewModelTest {
     @Test
     fun `loads cheapest fuel of the default type and weather`() = runTest {
         val env = FakeEnvironment(granted = setOf(PhonePermission.FINE_LOCATION))
-        val vm = HomeViewModel(settings, FakeSafetyController(), fuel, weather, env)
+        val vm = HomeViewModel(settings, FakeSafetyController(), fuel, weather, env, FakeTripRepository(parked = null))
         vm.state.test {
             awaitItem()
             vm.loadIfNeeded()
@@ -72,7 +72,7 @@ class HomeAndTripViewModelTest {
     fun `cached data after an error is shown as stale`() = runTest {
         fuel.result = DataResult.Error(AppError.NoNetwork, cached = TestData.stations, cachedProvenance = TestData.provenance)
         val env = FakeEnvironment(granted = setOf(PhonePermission.COARSE_LOCATION))
-        val vm = HomeViewModel(settings, FakeSafetyController(), fuel, weather, env)
+        val vm = HomeViewModel(settings, FakeSafetyController(), fuel, weather, env, FakeTripRepository(parked = null))
         keepActive(vm.state)
         vm.refresh()
         val f = vm.state.value.fuel
@@ -82,10 +82,28 @@ class HomeAndTripViewModelTest {
     @Test
     fun `location unavailable is reported as such`() = runTest {
         val env = FakeEnvironment(granted = setOf(PhonePermission.FINE_LOCATION), location = null)
-        val vm = HomeViewModel(settings, FakeSafetyController(), fuel, weather, env)
+        val vm = HomeViewModel(settings, FakeSafetyController(), fuel, weather, env, FakeTripRepository(parked = null))
         keepActive(vm.state)
         vm.refresh()
         assertEquals(UiState.Failed(AppError.LocationUnavailable), vm.state.value.weather)
+    }
+
+    @Test
+    fun `parked location follows the trip repository and disappears when cleared`() = runTest {
+        val trips = FakeTripRepository()
+        val vm = HomeViewModel(settings, FakeSafetyController(), fuel, weather, FakeEnvironment(), trips)
+        keepActive(vm.state)
+        assertEquals(TestData.parked, vm.state.value.parked)
+        trips.parkedFlow.value = null
+        assertEquals(null, vm.state.value.parked)
+    }
+
+    @Test
+    fun `walking navigation uri uses walk mode and dot decimals`() {
+        assertEquals(
+            "google.navigation:q=41.010000,29.020000&mode=w",
+            com.innova.drive.ui.phone.common.PhoneIntents.walkingNavigationUri(41.01, 29.02),
+        )
     }
 
     @Test

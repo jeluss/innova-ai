@@ -125,11 +125,6 @@ fun MediaHubScreen(
                 SpotifyCard(state, onConnectSpotify, { onNavigate(MediaLinks.KEYS) }, onSpotifyPlayPause, onSpotifyPrevious, onSpotifyNext)
             }
         }
-        if (youTubeFailed) {
-            item(key = "yt_failed") {
-                MessageBanner(stringResource(R.string.phone_v3_youtube_open_failed), AlertTone.WARNING, { youTubeFailed = false })
-            }
-        }
         item(key = "video") {
             SettingsGroup(
                 stringResource(R.string.phone_video_title),
@@ -151,6 +146,15 @@ fun MediaHubScreen(
                     onClick = { if (state.videoAllowed) youTubeFailed = !onOpenYouTubeApp() },
                     modifier = Modifier.testTag("row_youtube_app"),
                 )
+                if (youTubeFailed) {
+                    // Shown right under the row that was tapped (a banner above the list could be scrolled out of view).
+                    MessageBanner(
+                        stringResource(R.string.phone_v3_youtube_open_failed),
+                        AlertTone.WARNING,
+                        { youTubeFailed = false },
+                        Modifier.padding(horizontal = InnovaTheme.spacing.s).testTag("youtube_open_failed"),
+                    )
+                }
                 GroupDivider()
                 PhoneRow(
                     stringResource(R.string.phone_video_tv),

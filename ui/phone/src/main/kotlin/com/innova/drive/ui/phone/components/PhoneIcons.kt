@@ -1,7 +1,9 @@
 package com.innova.drive.ui.phone.components
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
+import androidx.compose.material.icons.outlined.LocalParking
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AppSettingsAlt
 import androidx.compose.material.icons.outlined.Apps
@@ -76,4 +78,6 @@ object PhoneIcons {
     val Web: ImageVector get() = Icons.Outlined.Public
     val Battery: ImageVector get() = Icons.Outlined.BatterySaver
     val Shield: ImageVector get() = Icons.Outlined.Shield
+    val Walk: ImageVector get() = Icons.AutoMirrored.Outlined.DirectionsWalk
+    val Parking: ImageVector get() = Icons.Outlined.LocalParking
 }

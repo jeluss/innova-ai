@@ -106,7 +106,8 @@ fun PharmacyScreen(
     onRefresh: () -> Unit,
     actions: PharmacyActions,
 ) {
-    var actionFailed by rememberSaveable { mutableStateOf(false) }
+    // Where the last call/navigate/open failed: shown right there, so it is never scrolled out of view.
+    var failedAt by rememberSaveable { mutableStateOf<String?>(null) }
     PhoneScreen(
         title = stringResource(R.string.phone_v3_pharmacy_title),
         onBack = onBack,
@@ -127,12 +128,7 @@ fun PharmacyScreen(
                 state.coverage.forEach { add(PharmacyMode.Province(it.plateCode) to it.provinceName) }
                 add(PharmacyMode.Osm to stringResource(R.string.phone_v3_pharmacy_mode_osm))
             }
-            ChoiceChips(options, state.mode, onSelect, testTagPrefix = "pharmacy_mode")
-        }
-        if (actionFailed) {
-            item(key = "action_failed") {
-                MessageBanner(stringResource(R.string.phone_v3_action_failed), AlertTone.WARNING, { actionFailed = false })
-            }
+            ChoiceChips(options, state.mode, onSelect, testTagPrefix = "pharmacy_mode", tagOf = { it.key() })
         }
         when (val c = state.content) {
             UiState.Loading -> item(key = "loading") { Panel(Modifier.fillMaxWidth()) { LoadingSkeleton(rows = 4) } }
@@ -162,8 +158,10 @@ fun PharmacyScreen(
                             PharmacyCard(
                                 p,
                                 Modifier.enterMotion(i + 1),
-                                onCall = { phone -> if (!actions.call(phone)) actionFailed = true },
-                                onNavigate = { if (!actions.navigate(p)) actionFailed = true },
+                                failed = failedAt == p.id,
+                                onDismissFailure = { failedAt = null },
+                                onCall = { phone -> failedAt = if (actions.call(phone)) null else p.id },
+                                onNavigate = { failedAt = if (actions.navigate(p)) null else p.id },
                             )
                         }
                     }
@@ -171,7 +169,10 @@ fun PharmacyScreen(
             }
         }
         item(key = "coverage_title") { SectionTitle(stringResource(R.string.phone_v3_pharmacy_coverage), supporting = stringResource(R.string.phone_v3_pharmacy_coverage_sub)) }
-        item(key = "coverage") { CoverageList(state.coverage, onOpen = { if (!actions.openUrl(it)) actionFailed = true }) }
+        if (failedAt == COVERAGE) {
+            item(key = "coverage_failed") { MessageBanner(stringResource(R.string.phone_v3_action_failed), AlertTone.WARNING, { failedAt = null }) }
+        }
+        item(key = "coverage") { CoverageList(state.coverage, onOpen = { failedAt = if (actions.openUrl(it)) null else COVERAGE }) }
         item(key = "osm_attr") {
             Text(
                 stringResource(R.string.phone_v3_osm_attribution),
@@ -230,8 +231,17 @@ private fun ListHeader(list: PharmacyList, state: PharmacyUiState) {
     }
 }
 
+private const val COVERAGE = "coverage"
+
 @Composable
-private fun PharmacyCard(p: Pharmacy, modifier: Modifier, onCall: (String) -> Unit, onNavigate: () -> Unit) {
+private fun PharmacyCard(
+    p: Pharmacy,
+    modifier: Modifier,
+    failed: Boolean,
+    onDismissFailure: () -> Unit,
+    onCall: (String) -> Unit,
+    onNavigate: () -> Unit,
+) {
     val colors = InnovaTheme.colors
     Panel(modifier.fillMaxWidth().testTag("pharmacy_${p.id}")) {
         Row(verticalAlignment = Alignment.Top) {
@@ -281,6 +291,14 @@ private fun PharmacyCard(p: Pharmacy, modifier: Modifier, onCall: (String) -> Un
                 icon = InnovaIcons.Navigate,
                 enabled = p.location != null || p.address != null,
                 modifier = Modifier.weight(1f).testTag("nav_${p.id}"),
+            )
+        }
+        if (failed) {
+            MessageBanner(
+                stringResource(R.string.phone_v3_action_failed),
+                AlertTone.WARNING,
+                onDismissFailure,
+                Modifier.padding(top = InnovaTheme.spacing.s).testTag("action_failed_${p.id}"),
             )
         }
         Text(

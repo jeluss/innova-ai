@@ -60,8 +60,11 @@ class OnboardingViewModelTest {
         assertEquals(OnboardingStep.LANGUAGE, vm.state.value.step)
         vm.next()
         vm.next()
+        assertEquals(OnboardingStep.AA_ALL_SCREENS, vm.state.value.step)
+        assertEquals(OnboardingStep.AA_ALL_SCREENS.ordinal, steps.step)
+        vm.next()
         assertEquals(OnboardingStep.PERMISSIONS, vm.state.value.step)
-        assertEquals(OnboardingStep.PERMISSIONS.ordinal, steps.step)
+        vm.back()
         vm.back()
         assertEquals(OnboardingStep.ANDROID_AUTO, vm.state.value.step)
         vm.goTo(OnboardingStep.SUMMARY.ordinal)
@@ -167,8 +170,9 @@ class OnboardingViewModelTest {
         assertEquals(Readiness.OPTIONAL, none[SummaryItem.SPOTIFY])
         assertEquals(Readiness.OPTIONAL, none[SummaryItem.TRAFFIC])
         assertEquals(Readiness.OPTIONAL, none[SummaryItem.CAR_CONNECTION])
+        assertEquals("sideloaded builds need Unknown sources", Readiness.OPTIONAL, none[SummaryItem.AA_ALL_SCREENS])
         val all = buildSummary(
-            EnvironmentSnapshot(TestData.apps[KnownPackages.ANDROID_AUTO], TestData.apps[KnownPackages.GOOGLE_MAPS], null, true, true, true, true),
+            EnvironmentSnapshot(TestData.apps[KnownPackages.ANDROID_AUTO], TestData.apps[KnownPackages.GOOGLE_MAPS], null, true, true, true, true, installer = "com.android.vending"),
             setOf(SecretKey.SPOTIFY_CLIENT_ID, SecretKey.TOMTOM_API_KEY),
             carConnected = true,
         )

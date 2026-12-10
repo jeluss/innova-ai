@@ -504,6 +504,7 @@ fun <K> ChoiceChips(
     onSelect: (K) -> Unit,
     modifier: Modifier = Modifier,
     testTagPrefix: String? = null,
+    tagOf: (K) -> String = { it.toString() },
 ) {
     Row(
         modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -514,7 +515,7 @@ fun <K> ChoiceChips(
                 label,
                 selected = key == selected,
                 onClick = { onSelect(key) },
-                modifier = if (testTagPrefix != null) Modifier.testTag("${testTagPrefix}_$key") else Modifier,
+                modifier = if (testTagPrefix != null) Modifier.testTag("${testTagPrefix}_${tagOf(key)}") else Modifier,
             )
         }
     }

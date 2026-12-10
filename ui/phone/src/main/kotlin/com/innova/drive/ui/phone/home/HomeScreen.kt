@@ -22,6 +22,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.innova.drive.ui.phone.common.formatTime
+import com.innova.drive.ui.phone.common.relativeTimeText
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -48,6 +53,7 @@ import com.innova.drive.core.design.components.appErrorMessage
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.AppError
+import com.innova.drive.core.model.ParkedLocation
 import com.innova.drive.core.model.RoadRiskLevel
 import com.innova.drive.core.model.UiState
 import com.innova.drive.core.model.WeatherReport
@@ -102,6 +108,7 @@ fun HomeRoute(
         onPauseOrDispose { }
     }
     val context = LocalContext.current
+    val parkedLabel = stringResource(R.string.phone_trip_parked_title)
     HomeScreen(
         state = state,
         nowPlaying = np,
@@ -113,6 +120,7 @@ fun HomeRoute(
         onGrantLocation = { PhoneIntents.openAppSettings(context) },
         onNavigate = onNavigate,
         traffic = { HomeTrafficRoute(onOpenSettings = { onNavigate(TrafficLinks.SETTINGS) }) },
+        onWalkToCar = { p -> PhoneIntents.walkTo(context, p.location.latitude, p.location.longitude, p.note ?: parkedLabel) },
     )
 }
 
@@ -141,12 +149,17 @@ fun HomeScreen(
     onNavigate: (String) -> Unit,
     /** Keyless traffic card (Google Maps traffic, Ev/İş routes); hosted by [HomeRoute]. */
     traffic: @Composable () -> Unit = {},
+    /** Opens walking navigation to the saved parking spot; returns false when no map app could be opened. */
+    onWalkToCar: (ParkedLocation) -> Boolean = { true },
 ) {
     PhoneScreen(
         title = stringResource(R.string.phone_tab_home),
         header = { HomeHeader(state) },
     ) {
         item(key = "car") { CarConnectionCard(state, onOpenCarPreview, onOpenCompat = { onNavigate(HomeLinks.COMPAT) }, Modifier.enterMotion(0)) }
+        state.parked?.let { parked ->
+            item(key = "parked") { ParkedCarCard(parked, onWalkToCar, Modifier.enterMotion(1)) }
+        }
         item(key = "np_header") { SectionTitle(stringResource(R.string.phone_np_title)) }
         item(key = "np") {
             NowPlayingCard(nowPlaying, onPlayPause, onPrevious, onNext, onOpenMedia = { onNavigate(HomeLinks.MEDIA) }, modifier = Modifier.enterMotion(1))
@@ -353,6 +366,55 @@ private fun WeatherSummaryCard(state: UiState<WeatherReport>, onRetry: () -> Uni
                     StaleDataCaption(prov.fetchedAt, Modifier.padding(top = InnovaTheme.spacing.s))
                 }
             }
+        }
+    }
+}
+
+/** "Arabam nerede?": shown only when a parking spot was saved (manually or on Android Auto disconnect). */
+@Composable
+private fun ParkedCarCard(parked: ParkedLocation, onWalk: (ParkedLocation) -> Boolean, modifier: Modifier = Modifier) {
+    val colors = InnovaTheme.colors
+    val zone = LocalPhoneZone.current
+    val now = LocalPhoneClock.current.instant()
+    var failed by rememberSaveable { mutableStateOf(false) }
+    Panel(modifier.fillMaxWidth().testTag("home_parked_card")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TintedIconCircle(PhoneIcons.Parking, AlertTone.INFO, size = 44.dp)
+            Spacer(Modifier.width(InnovaTheme.spacing.m))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.phone_v3_parked_title),
+                    style = InnovaTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.textPrimary,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    stringResource(R.string.phone_v3_parked_saved, relativeTimeText(parked.savedAt, now, zone), formatTime(parked.savedAt, zone)),
+                    style = InnovaTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                    modifier = Modifier.testTag("home_parked_time"),
+                )
+            }
+        }
+        parked.note?.takeIf { it.isNotBlank() }?.let { note ->
+            Spacer(Modifier.height(InnovaTheme.spacing.s))
+            Text(note, style = InnovaTheme.typography.body, color = colors.textPrimary, modifier = Modifier.testTag("home_parked_note"))
+        }
+        Spacer(Modifier.height(InnovaTheme.spacing.m))
+        PrimaryButton(
+            stringResource(R.string.phone_v3_parked_walk),
+            { failed = !onWalk(parked) },
+            icon = PhoneIcons.Walk,
+            modifier = Modifier.fillMaxWidth().testTag("home_parked_walk"),
+        )
+        if (failed) {
+            Spacer(Modifier.height(InnovaTheme.spacing.s))
+            Text(
+                stringResource(R.string.phone_v3_parked_walk_failed),
+                style = InnovaTheme.typography.bodySmall,
+                color = colors.danger,
+                modifier = Modifier.testTag("home_parked_walk_failed"),
+            )
         }
     }
 }

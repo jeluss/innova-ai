@@ -3,6 +3,23 @@ package com.innova.drive.ui.phone.ui
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.lifecycle.SavedStateHandle
+import com.innova.drive.ui.phone.common.AaSettingsOutcome
+import com.innova.drive.ui.phone.compat.CarCompatibilityScreen
+import com.innova.drive.ui.phone.compat.CompatActions
+import com.innova.drive.ui.phone.compat.CompatUiState
+import com.innova.drive.ui.phone.earthquake.EarthquakeActions
+import com.innova.drive.ui.phone.earthquake.EarthquakeScreen
+import com.innova.drive.ui.phone.earthquake.EarthquakeViewModel
+import com.innova.drive.ui.phone.fakes.FakeEarthquakeRepository
+import com.innova.drive.ui.phone.fakes.FakePharmacyRepository
+import com.innova.drive.ui.phone.pharmacy.PharmacyActions
+import com.innova.drive.ui.phone.pharmacy.PharmacyScreen
+import com.innova.drive.ui.phone.pharmacy.PharmacyViewModel
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.innova.drive.core.common.NetworkStatus
@@ -88,28 +105,34 @@ class PhoneScreenshotTest {
         capture(name)
     }
 
-    private fun home(name: String, theme: ThemeMode = ThemeMode.DARK) {
+    private fun home(name: String, theme: ThemeMode = ThemeMode.DARK, fontScale: Float = 1f) {
         val state = HomeUiState(
             safety = SafetyStates.connectedStopped,
             network = NetworkStatus(online = true, metered = true),
             fuel = UiState.Ready(summarizeFuel(TestData.stations, FuelType.GASOLINE), TestData.provenance),
             weather = UiState.Ready(TestData.weather, TestData.provenance),
+            parked = TestData.parked,
         )
         rule.setContent {
-            PhoneTestTheme(theme) {
-                HomeScreen(state, TestData.samplePlaying(), {}, {}, {}, {}, {}, {}, {})
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                PhoneTestTheme(theme) {
+                    HomeScreen(state, TestData.samplePlaying(), {}, {}, {}, {}, {}, {}, {})
+                }
             }
         }
         capture(name)
     }
 
     @Test fun onboarding_step2_androidAuto() = onboarding(OnboardingStep.ANDROID_AUTO, "onboarding_2_android_auto")
-    @Test fun onboarding_step6_fuel() = onboarding(OnboardingStep.FUEL, "onboarding_6_fuel")
-    @Test fun onboarding_step9_summary() = onboarding(OnboardingStep.SUMMARY, "onboarding_9_summary")
+    @Test fun onboarding_step3_allScreens() = onboarding(OnboardingStep.AA_ALL_SCREENS, "onboarding_3_all_screens")
+    @Test fun onboarding_step7_fuel() = onboarding(OnboardingStep.FUEL, "onboarding_7_fuel")
+    @Test fun onboarding_step10_summary() = onboarding(OnboardingStep.SUMMARY, "onboarding_10_summary")
 
     @Test fun home() = home("home")
     @Test fun home_light() = home("home_light", ThemeMode.LIGHT)
     @Test @Config(qualifiers = LANDSCAPE) fun home_landscape() = home("home_landscape")
+    @Test fun home_fontScale130() = home("home_font_1_3", fontScale = 1.3f)
 
     @Test
     fun settings() {
@@ -151,5 +174,42 @@ class PhoneScreenshotTest {
             }
         }
         capture("media_hub_locked")
+    }
+
+    @Test
+    fun pharmacy() {
+        val vm = PharmacyViewModel(FakePharmacyRepository(), FakeEnvironment(granted = setOf(PhonePermission.FINE_LOCATION)), SavedStateHandle())
+        vm.loadIfNeeded()
+        val actions = PharmacyActions({ true }, { true }, { true }, {})
+        rule.setContent { PhoneTestTheme { PharmacyScreen(vm.state.collectAsState().value, {}, vm::select, { vm.refresh() }, actions) } }
+        capture("pharmacy")
+    }
+
+    @Test
+    fun earthquakes() {
+        val vm = EarthquakeViewModel(
+            FakeEarthquakeRepository(),
+            FakeSettingsRepository(AppSettings(earthquakeAlertsEnabled = true)),
+            FakeEnvironment(granted = setOf(PhonePermission.FINE_LOCATION, PhonePermission.NOTIFICATIONS)),
+            SavedStateHandle(),
+        )
+        vm.loadIfNeeded()
+        rule.setContent { PhoneTestTheme { EarthquakeScreen(vm.state.collectAsState().value, {}, vm, EarthquakeActions({}, {}, {})) } }
+        capture("earthquakes")
+    }
+
+    @Test
+    fun compat() {
+        val state = CompatUiState(
+            androidAuto = TestData.apps.values.first(),
+            googleMaps = TestData.apps.values.last(),
+            fineLocation = true,
+            locationService = true,
+            notificationsEnabled = true,
+            safety = SafetyStates.disconnected,
+        )
+        val actions = CompatActions({ AaSettingsOutcome.SETTINGS }, {}, {}, {}, {}, {})
+        rule.setContent { PhoneTestTheme { CarCompatibilityScreen(state, {}, actions) } }
+        capture("car_compat")
     }
 }

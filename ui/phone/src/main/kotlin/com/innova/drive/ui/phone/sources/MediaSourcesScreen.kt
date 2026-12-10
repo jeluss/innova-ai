@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -133,7 +135,10 @@ fun MediaSourcesScreen(state: MediaSourcesUiState, actions: MediaSourcesActions,
     var removeFolder by remember { mutableStateOf<LocalFolder?>(null) }
     val zone = LocalPhoneZone.current
 
-    PhoneScreen(title = stringResource(R.string.phone_sources_title), onBack = onBack) {
+    val listState = rememberLazyListState()
+    // The result banner is inserted above the first item; LazyColumn keeps its key-anchored position, so bring it into view.
+    LaunchedEffect(state.message) { if (state.message != null) listState.animateScrollToItem(0) }
+    PhoneScreen(title = stringResource(R.string.phone_sources_title), onBack = onBack, listState = listState) {
         state.message?.let { m ->
             item(key = "msg") {
                 MessageBanner(sourceMessageText(m), if (m is SourceMessage.Failed) AlertTone.WARNING else AlertTone.SUCCESS, actions.messageShown)

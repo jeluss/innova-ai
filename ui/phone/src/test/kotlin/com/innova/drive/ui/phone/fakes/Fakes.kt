@@ -121,6 +121,9 @@ class FakeEnvironment(
     override val sdkInt: Int = 35,
     var location: GeoPoint? = TestData.here,
     network: NetworkStatus = NetworkStatus(online = true, metered = false),
+    var installer: String? = null,
+    var locationServiceOn: Boolean? = true,
+    var notificationsOn: Boolean? = null,
 ) : PhoneEnvironment {
     override val appVersion: String = "1.0.0-test"
     override val androidRelease: String = "15"
@@ -129,6 +132,9 @@ class FakeEnvironment(
     val appliedLanguages = mutableListOf<String>()
     var locationCalls = 0
     override fun installedApp(packageName: String): InstalledApp? = apps[packageName]
+    override fun installerPackage(): String? = installer
+    override fun isLocationServiceEnabled(): Boolean? = locationServiceOn
+    override fun notificationsEnabled(): Boolean = notificationsOn ?: isGranted(PhonePermission.NOTIFICATIONS)
     override fun isGranted(permission: PhonePermission): Boolean = !applies(permission) || permission in granted
     override suspend fun currentLocation(): GeoPoint? {
         locationCalls++

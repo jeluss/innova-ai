@@ -91,6 +91,23 @@ object PhoneIntents {
     fun mapSearch(context: Context, query: String): Boolean =
         start(context, Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(query))))
 
+    /**
+     * Walking navigation to [lat],[lon] in Google Maps (`google.navigation:…&mode=w`), falling back to a plain
+     * `geo:` pin in any map app. Returns false when no map app can handle either.
+     */
+    fun walkTo(context: Context, lat: Double, lon: Double, label: String): Boolean {
+        val maps = Intent(Intent.ACTION_VIEW, Uri.parse(walkingNavigationUri(lat, lon))).setPackage(MAPS_PACKAGE)
+        if (start(context, maps)) return true
+        val geo = String.format(java.util.Locale.US, "geo:%.6f,%.6f?q=%.6f,%.6f(%s)", lat, lon, lat, lon, Uri.encode(label))
+        return start(context, Intent(Intent.ACTION_VIEW, Uri.parse(geo)))
+    }
+
+    /** Google Maps walking-navigation URI; pure so tests can check it. */
+    fun walkingNavigationUri(lat: Double, lon: Double): String =
+        String.format(java.util.Locale.US, "google.navigation:q=%.6f,%.6f&mode=w", lat, lon)
+
+    private const val MAPS_PACKAGE = "com.google.android.apps.maps"
+
     /** Opens an http(s) link in the browser. Other schemes are refused. */
     fun openUrl(context: Context, url: String): Boolean {
         val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return false

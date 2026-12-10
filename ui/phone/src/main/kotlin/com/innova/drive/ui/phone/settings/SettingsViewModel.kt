@@ -78,6 +78,8 @@ class SettingsViewModel @Inject constructor(
     /** OSM speed-limit display. Speed cameras are never shown (KTY md. 101). */
     fun setSpeedLimit(v: Boolean) = update { it.copy(speedLimitEnabled = v) }
     fun setEarthquakeAlerts(v: Boolean) = update { it.copy(earthquakeAlertsEnabled = v) }
+    fun setAutoSaveParking(v: Boolean) = update { it.copy(autoSaveParking = v) }
+    fun setPreTripWeatherAlerts(v: Boolean) = update { it.copy(preTripWeatherAlerts = v) }
 
     /**
      * Experimental car screen. The `:car` CarComponentSwitcher observes this setting and swaps the POI and

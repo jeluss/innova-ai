@@ -217,6 +217,24 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
                     icon = InnovaIcons.Speed,
                     modifier = Modifier.testTag("switch_speed_limit"),
                 )
+                GroupDivider()
+                PhoneSwitchRow(
+                    stringResource(R.string.phone_v3_auto_parking),
+                    s.autoSaveParking,
+                    vm::setAutoSaveParking,
+                    subtitle = stringResource(R.string.phone_v3_auto_parking_note),
+                    icon = PhoneIcons.Parking,
+                    modifier = Modifier.testTag("switch_auto_parking"),
+                )
+                GroupDivider()
+                PhoneSwitchRow(
+                    stringResource(R.string.phone_v3_pretrip_weather),
+                    s.preTripWeatherAlerts,
+                    vm::setPreTripWeatherAlerts,
+                    subtitle = stringResource(R.string.phone_v3_pretrip_weather_note),
+                    icon = InnovaIcons.Weather,
+                    modifier = Modifier.testTag("switch_pretrip_weather"),
+                )
             }
         }
         item(key = "alerts") {

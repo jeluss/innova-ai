@@ -232,4 +232,16 @@
     <string name="phone_v3_quake_attribution">Kaynak: T.C. İçişleri Bakanlığı AFAD Deprem Dairesi Başkanlığı; Boğaziçi Üniversitesi Kandilli Rasathanesi ve Deprem Araştırma Enstitüsü (KRDAE) Bölgesel Deprem-Tsunami İzleme ve Değerlendirme Merkezi.</string>
     <string name="phone_v3_src_afad" translatable="false">AFAD</string>
     <string name="phone_v3_src_kandilli" translatable="false">Kandilli</string>
+
+    <!-- Arabam nerede? (home) -->
+    <string name="phone_v3_parked_title">Arabam nerede?</string>
+    <string name="phone_v3_parked_saved">Kaydedildi: %1$s (%2$s)</string>
+    <string name="phone_v3_parked_walk">Yürüyerek git</string>
+    <string name="phone_v3_parked_walk_failed">Harita uygulaması açılamadı. Google Haritalar yüklü mü?</string>
+
+    <!-- Settings: parking + pre-trip weather -->
+    <string name="phone_v3_auto_parking">Park yerini otomatik kaydet (Android Auto bağlantısı kesilince)</string>
+    <string name="phone_v3_auto_parking_note">Bağlantı kesildiğinde telefonun son konumu kaydedilir; konum izni gerekir ve konum yaklaşık olabilir.</string>
+    <string name="phone_v3_pretrip_weather">Yola çıkarken hava riski uyarısı (tahmini)</string>
+    <string name="phone_v3_pretrip_weather_note">Android Auto bağlanınca bulunduğunuz yer ve kayıtlı Ev/İş için tahmini yol-hava riski gösterilir. Resmî uyarı değildir.</string>
 </resources>

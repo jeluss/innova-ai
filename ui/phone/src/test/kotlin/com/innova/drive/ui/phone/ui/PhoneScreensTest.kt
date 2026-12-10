@@ -67,10 +67,10 @@ class PhoneScreensTest {
         val vm = onboardingVm()
         rule.setContent { PhoneTestTheme { OnboardingFlow(vm, RecordingPlatform().actions) } }
         rule.onNodeWithTag("onboarding_title").assertTextEquals("Hoş geldiniz")
-        rule.onNodeWithTag("onboarding_step").assertTextEquals("Adım 1 / 9")
+        rule.onNodeWithTag("onboarding_step").assertTextEquals("Adım 1 / 10")
         rule.onNodeWithTag("onboarding_next").performClick()
         rule.onNodeWithTag("onboarding_title").assertTextEquals("Android Auto uyumluluğu")
-        rule.onNodeWithTag("onboarding_step").assertTextEquals("Adım 2 / 9")
+        rule.onNodeWithTag("onboarding_step").assertTextEquals("Adım 2 / 10")
         assertEquals(1, obSteps.step)
         rule.onNodeWithTag("onboarding_back").performClick()
         rule.onNodeWithTag("onboarding_title").assertTextEquals("Hoş geldiniz")
@@ -173,6 +173,9 @@ class PhoneScreensTest {
             "switch_winter" to { it.winterMode },
             "switch_reduce_animations" to { it.reduceAnimations },
             "switch_trip_recording" to { it.tripRecordingEnabled },
+            "switch_speed_limit" to { it.speedLimitEnabled },
+            "switch_auto_parking" to { it.autoSaveParking },
+            "switch_pretrip_weather" to { it.preTripWeatherAlerts },
         )) {
             val before = read(repo.state.value)
             rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag(tag))

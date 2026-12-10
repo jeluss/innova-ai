@@ -8,16 +8,18 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.ThemeMode
+import com.innova.drive.ui.phone.common.LocalPhoneClock
 import com.innova.drive.ui.phone.common.LocalPhoneZone
 import com.innova.drive.ui.phone.fakes.TestData
 import com.innova.drive.ui.phone.onboarding.OnboardingPlatformActions
+import java.time.Clock
 import java.util.TimeZone
 
 /** Dark phone theme, Istanbul time zone, full-bleed background — same as the real app root. */
 @Composable
 fun PhoneTestTheme(themeMode: ThemeMode = ThemeMode.DARK, content: @Composable () -> Unit) {
     TimeZone.setDefault(TimeZone.getTimeZone(TestData.zone))
-    CompositionLocalProvider(LocalPhoneZone provides TestData.zone) {
+    CompositionLocalProvider(LocalPhoneZone provides TestData.zone, LocalPhoneClock provides Clock.fixed(TestData.now, TestData.zone)) {
         InnovaTheme(themeMode = themeMode) {
             Box(Modifier.fillMaxSize().background(InnovaTheme.colors.background)) { content() }
         }

@@ -10,9 +10,11 @@ import com.innova.drive.core.model.FuelRepository
 import com.innova.drive.core.model.FuelSort
 import com.innova.drive.core.model.FuelStation
 import com.innova.drive.core.model.FuelType
+import com.innova.drive.core.model.ParkedLocation
 import com.innova.drive.core.model.SafetyController
 import com.innova.drive.core.model.SafetyState
 import com.innova.drive.core.model.SettingsRepository
+import com.innova.drive.core.model.TripRepository
 import com.innova.drive.core.model.UiState
 import com.innova.drive.core.model.WeatherReport
 import com.innova.drive.core.model.WeatherRepository
@@ -28,6 +30,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
@@ -48,6 +51,8 @@ data class HomeUiState(
     val network: NetworkStatus? = null,
     val fuel: UiState<FuelSummary> = UiState.Loading,
     val weather: UiState<WeatherReport> = UiState.Loading,
+    /** Last saved parking spot ("Arabam nerede?"); null hides the card. */
+    val parked: ParkedLocation? = null,
 )
 
 /** Pure: picks cheapest (by default fuel price) and nearest stations. */
@@ -70,12 +75,18 @@ class HomeViewModel @Inject constructor(
     private val fuel: FuelRepository,
     private val weather: WeatherRepository,
     private val environment: PhoneEnvironment,
+    trips: TripRepository,
 ) : ViewModel() {
 
     private val data = MutableStateFlow(HomeUiState())
 
-    val state: StateFlow<HomeUiState> = combine(data, safety.state, environment.network) { d, s, n ->
-        d.copy(safety = s, network = n)
+    val state: StateFlow<HomeUiState> = combine(
+        data,
+        safety.state,
+        environment.network,
+        trips.lastParkedLocation.catch { emit(null) },
+    ) { d, s, n, p ->
+        d.copy(safety = s, network = n, parked = p)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), data.value)
 
     private var loaded = false
