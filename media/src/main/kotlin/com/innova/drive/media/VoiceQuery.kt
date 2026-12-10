@@ -57,7 +57,8 @@ object VoiceQuery {
 
     /** Folded query without filler words; may be empty when the query was only fillers ("radyo aç"). */
     fun clean(query: String): String {
-        val words = fold(query).split(' ').filter { it.isNotEmpty() }.toMutableList()
+        // Turkish writes case suffixes of names after an apostrophe: "Power Türk'ü", "Kral FM'i" → name only.
+        val words = fold(query.replace(APOSTROPHE_SUFFIX, "")).split(' ').filter { it.isNotEmpty() }.toMutableList()
         // Turkish accusative/possessive suffixes glued to the last word: "kralfm'i" → folded "kralfmi" is
         // ambiguous, so only whole filler words are removed, from both ends.
         while (words.isNotEmpty() && words.last() in FILLERS) words.removeAt(words.lastIndex)
@@ -101,4 +102,5 @@ object VoiceQuery {
 
     private const val MIN_CONTAINS = 3
     private val WHITESPACE = Regex("\\s+")
+    private val APOSTROPHE_SUFFIX = Regex("['’`]\\p{L}+")
 }
