@@ -1,5 +1,6 @@
 package com.innova.drive.ui.car.ui
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -127,7 +128,9 @@ internal fun RadioScreen(state: RadioScreenState, playback: CarPlayback, searchA
                                 if (s is RadioSection.Search) {
                                     com.innova.drive.core.design.components.SectionHeader(stringResource(R.string.car_radio_search_results, s.query))
                                 }
-                                StationList(list, currentId, favoriteIds, onPlay = { play(it, list) }, onFavorite = state::toggleFavorite)
+                                Box(Modifier.weight(1f)) {
+                                    StationList(list, currentId, favoriteIds, onPlay = { play(it, list) }, onFavorite = state::toggleFavorite)
+                                }
                             }
                         }
                     }

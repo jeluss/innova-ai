@@ -129,6 +129,8 @@ class SettingsScreenState(
     fun setDefaultFuel(type: FuelType) = update { it.copy(defaultFuelType = type) }
     fun setLowDataMode(enabled: Boolean) = update { it.copy(lowDataMode = enabled) }
     fun setReduceAnimations(enabled: Boolean) = update { it.copy(reduceAnimations = enabled) }
+    fun setSpeedLimitEnabled(enabled: Boolean) = update { it.copy(speedLimitEnabled = enabled) }
+    fun setEarthquakeAlerts(enabled: Boolean) = update { it.copy(earthquakeAlertsEnabled = enabled) }
 
     private fun update(transform: (AppSettings) -> AppSettings) {
         scope.launch { repository.update(transform) }

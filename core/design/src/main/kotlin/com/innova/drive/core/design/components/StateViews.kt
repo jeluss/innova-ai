@@ -211,19 +211,60 @@ fun serviceName(service: ApiService): String = stringResource(
     },
 )
 
+/** String resource + format args describing an [AppError]. Pure, so the mapping is unit-testable. */
+data class ErrorText(val resId: Int, val args: List<Any> = emptyList())
+
+/**
+ * Turkish text for every [AppError], including the machine reasons repositories put into
+ * [AppError.Unsupported] / [AppError.PermissionDenied] / [AppError.Http] (never shown raw).
+ * Missing/invalid keys need the service name and are formatted by [appErrorMessage].
+ */
+fun appErrorText(error: AppError): ErrorText = when (error) {
+    AppError.NoNetwork -> ErrorText(R.string.innova_error_no_network)
+    AppError.Timeout -> ErrorText(R.string.innova_error_timeout)
+    is AppError.Http -> when (error.code) {
+        401, 403, 451 -> ErrorText(R.string.innova_error_http_forbidden, listOf(error.code))
+        404, 410 -> ErrorText(R.string.innova_error_http_not_found, listOf(error.code))
+        in 500..599 -> ErrorText(R.string.innova_error_http_server, listOf(error.code))
+        else -> ErrorText(R.string.innova_error_http, listOf(error.code))
+    }
+    is AppError.RateLimited -> error.retryAfterSeconds?.takeIf { it in 1..3_600 }
+        ?.let { ErrorText(R.string.innova_error_rate_limited_seconds, listOf(it.toInt())) }
+        ?: ErrorText(R.string.innova_error_rate_limited)
+    is AppError.MissingApiKey -> ErrorText(R.string.innova_missing_key_title)
+    is AppError.InvalidApiKey -> ErrorText(R.string.innova_invalid_key_title)
+    is AppError.PermissionDenied -> when {
+        error.permission.contains("LOCATION", ignoreCase = true) -> ErrorText(R.string.innova_error_permission_location)
+        error.permission.contains("NOTIFICATION", ignoreCase = true) -> ErrorText(R.string.innova_error_permission_notifications)
+        else -> ErrorText(R.string.innova_error_permission)
+    }
+    AppError.LocationUnavailable -> ErrorText(R.string.innova_error_location)
+    is AppError.Unsupported -> unsupportedText(error.reason)
+    AppError.NoData -> ErrorText(R.string.innova_error_no_data)
+    is AppError.Parse -> ErrorText(R.string.innova_error_parse_server)
+    is AppError.Unknown -> ErrorText(R.string.innova_error_unknown)
+}
+
+private fun unsupportedText(reason: String): ErrorText = when {
+    reason == "pharmacy-duty:country" -> ErrorText(R.string.innova_error_pharmacy_country)
+    reason.startsWith("pharmacy-duty") -> ErrorText(R.string.innova_error_pharmacy_province)
+    reason.startsWith("earthquake:no-source") -> ErrorText(R.string.innova_error_earthquake_no_source)
+    reason == "spotify_not_installed" -> ErrorText(R.string.innova_error_spotify_not_installed)
+    reason == "spotify_version" -> ErrorText(R.string.innova_error_spotify_version)
+    reason == "spotify_not_connected" -> ErrorText(R.string.innova_error_spotify_not_connected)
+    reason == "source_too_large" -> ErrorText(R.string.innova_error_source_too_large)
+    reason.startsWith("unsupported_scheme") -> ErrorText(R.string.innova_error_unsupported_scheme)
+    reason.contains("LocationManager", ignoreCase = true) -> ErrorText(R.string.innova_error_location)
+    else -> ErrorText(R.string.innova_error_unsupported)
+}
+
 /** User-presentable Turkish message for an [AppError]. */
 @Composable
 fun appErrorMessage(error: AppError): String = when (error) {
-    AppError.NoNetwork -> stringResource(R.string.innova_error_no_network)
-    AppError.Timeout -> stringResource(R.string.innova_error_timeout)
-    is AppError.Http -> stringResource(R.string.innova_error_http, error.code)
-    is AppError.RateLimited -> stringResource(R.string.innova_error_rate_limited)
     is AppError.MissingApiKey -> stringResource(R.string.innova_missing_key_title, serviceName(error.service))
     is AppError.InvalidApiKey -> stringResource(R.string.innova_invalid_key_title, serviceName(error.service))
-    is AppError.PermissionDenied -> stringResource(R.string.innova_error_permission)
-    AppError.LocationUnavailable -> stringResource(R.string.innova_error_location)
-    is AppError.Unsupported -> stringResource(R.string.innova_error_unsupported)
-    AppError.NoData -> stringResource(R.string.innova_error_no_data)
-    is AppError.Parse -> stringResource(R.string.innova_error_parse)
-    is AppError.Unknown -> stringResource(R.string.innova_error_unknown)
+    else -> {
+        val t = appErrorText(error)
+        stringResource(t.resId, *t.args.toTypedArray())
+    }
 }

@@ -192,7 +192,7 @@ private fun ParkedCard(parked: ParkedLocation?, save: SaveParkedState, onSave: (
         if (parked == null) {
             Text(stringResource(R.string.car_trip_parked_none), style = type.bodySmall, color = colors.textTertiary)
         } else {
-            Text(stringResource(R.string.car_trip_parked_at, formatClock(parked.savedAt, zone)), style = type.bodySmall, color = colors.textPrimary)
+            Text(stringResource(R.string.car_trip_parked_at, updatedText(parked.savedAt)), style = type.bodySmall, color = colors.textPrimary)
             parked.note?.let { Text(it, style = type.caption, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
         Spacer(Modifier.height(InnovaTheme.spacing.m))

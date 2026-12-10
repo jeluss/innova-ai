@@ -1,5 +1,6 @@
 package com.innova.drive.ui.car.ui
 
+import com.innova.drive.core.design.components.PrimaryButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,7 +56,7 @@ import com.innova.drive.ui.car.state.videoLockReason
  * and only while video is allowed (Android Auto restricts typing while driving); the IFrame player behind the safety gate.
  */
 @Composable
-internal fun YouTubeScreen(state: YouTubeScreenState, safety: SafetyController, playback: CarPlayback) {
+internal fun YouTubeScreen(state: YouTubeScreenState, safety: SafetyController, playback: CarPlayback, onOpenHome: () -> Unit = {}) {
     val selected by state.selected.collectAsState()
     val video = selected
     if (video != null) {
@@ -74,6 +75,7 @@ internal fun YouTubeScreen(state: YouTubeScreenState, safety: SafetyController, 
     var section by remember { mutableStateOf<YtSection?>(null) }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
+        YouTubeHomeCard(locked = !searchAllowed, onOpen = onOpenHome)
         if (hasKey == true) {
             CarSearchField(
                 value = query,
@@ -148,6 +150,26 @@ internal fun YouTubeScreen(state: YouTubeScreenState, safety: SafetyController, 
 }
 
 private enum class YtSection { CHANNELS, FAVORITES, RECENTS }
+
+/** Primary action: the real YouTube mobile site in the park-only browser. Channels / shared links stay below. */
+@Composable
+private fun YouTubeHomeCard(locked: Boolean, onOpen: () -> Unit) {
+    val colors = InnovaTheme.colors
+    Panel(Modifier.fillMaxWidth().testTag("yt_home_card"), contentPadding = PaddingValues(horizontal = InnovaTheme.spacing.m, vertical = InnovaTheme.spacing.s)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PrimaryButton(
+                stringResource(R.string.car_yt_home),
+                onClick = onOpen,
+                icon = if (locked) InnovaIcons.Lock else InnovaIcons.YouTube,
+                modifier = Modifier.testTag("yt_home"),
+            )
+            Spacer(Modifier.width(InnovaTheme.spacing.m))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.car_yt_home_sub), style = InnovaTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
 
 @Composable
 private fun sectionLabel(section: YtSection): String = stringResource(

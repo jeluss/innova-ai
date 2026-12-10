@@ -18,6 +18,7 @@ import com.innova.drive.ui.car.playback.CarPlayback
 import com.innova.drive.ui.car.playback.MediaControllerPlayback
 import com.innova.drive.ui.car.state.CarNavState
 import com.innova.drive.ui.car.state.CarStateHolders
+import com.innova.drive.ui.car.state.SharedPrefsBookmarkStore
 import com.innova.drive.ui.car.ui.CarFrame
 import com.innova.drive.ui.car.ui.LocalLowDataMode
 import dagger.hilt.android.EntryPointAccessors
@@ -27,7 +28,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
 /**
- * Root of the INNOVA car-screen UI (landscape, 800×480 … 1280×720).
+ * Root of the INNOVA car-screen UI (800×480 … 1920×720 ultra-wide and ~4:3 panels, 120–320 dpi; touch, rotary,
+ * D-pad and touchpad input).
  *
  * Hosted by `:car` in a `Presentation` on the Android Auto surface (pass `SurfaceCallback.onVisibleAreaChanged`
  * as [visibleInsets]) and by the phone app's car preview. Dependencies come from [CarUiEntryPoint]; no
@@ -40,10 +42,18 @@ fun InnovaCarRoot(
     visibleInsets: PaddingValues = PaddingValues(0.dp),
     displayTarget: DisplayTarget = DisplayTarget.CAR_SCREEN,
     onRequestExit: () -> Unit = {},
+    /**
+     * Head unit day/night (`CarContext.isDarkMode`) when the host knows it. With ThemeMode.AUTO the car UI follows it;
+     * null keeps the previous behaviour (dark on the car screen, system setting in the phone preview).
+     */
+    carDarkMode: Boolean? = null,
 ) {
     val context = LocalContext.current
     val deps = remember(context) {
-        CarUiDeps.from(EntryPointAccessors.fromApplication(context.applicationContext, CarUiEntryPoint::class.java))
+        CarUiDeps.from(
+            EntryPointAccessors.fromApplication(context.applicationContext, CarUiEntryPoint::class.java),
+            bookmarks = SharedPrefsBookmarkStore(context),
+        )
     }
     val scope = rememberCoroutineScope()
     val playback = remember(context) { MediaControllerPlayback(context, scope) }
@@ -57,6 +67,7 @@ fun InnovaCarRoot(
         visibleInsets = visibleInsets,
         displayTarget = displayTarget,
         onRequestExit = onRequestExit,
+        carDarkMode = carDarkMode,
     )
 }
 
@@ -75,6 +86,7 @@ internal fun CarApp(
     onRequestExit: () -> Unit = {},
     holders: CarStateHolders? = null,
     nav: CarNavState? = null,
+    carDarkMode: Boolean? = null,
 ) {
     val scope = rememberCoroutineScope()
     val h = holders ?: remember(deps) { CarStateHolders(scope, deps) }
@@ -83,8 +95,9 @@ internal fun CarApp(
     InnovaTheme(
         themeMode = settings.themeMode,
         surface = InnovaSurface.CAR,
-        // Head units run the car UI dark unless the user explicitly picks the light theme.
-        carNightMode = if (displayTarget == DisplayTarget.CAR_SCREEN) true else null,
+        // AUTO follows the head unit's day/night when the host reports it; otherwise the car screen stays dark
+        // (most head units and Android Auto itself are dark) and the phone preview follows the system.
+        carNightMode = carDarkMode ?: if (displayTarget == DisplayTarget.CAR_SCREEN) true else null,
         reduceMotion = settings.reduceAnimations,
     ) {
         CompositionLocalProvider(LocalLowDataMode provides settings.lowDataMode) {

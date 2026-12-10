@@ -1,16 +1,30 @@
 package com.innova.drive.ui.car.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -27,15 +41,30 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.rotary.onRotaryScrollEvent
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.common.NetworkStatus
+import com.innova.drive.core.design.components.InnovaStatusBar
 import com.innova.drive.core.design.components.NavRail
 import com.innova.drive.core.design.components.NavRailEntry
-import com.innova.drive.core.design.components.InnovaStatusBar
 import com.innova.drive.core.design.components.StatusConnectivity
+import com.innova.drive.core.design.components.navRailCapacity
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.DisplayTarget
@@ -54,12 +83,24 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 
-/** Size class of the content area (right of the rail, below the status bar). */
+/**
+ * Size class of the content area (right of the rail, below the status bar). Head units range from 800×480 to
+ * 1920×720 ultra-wide and ~4:3 portrait-ish panels, at 120–320 dpi; screens pick a layout from these flags
+ * instead of testing pixel sizes.
+ */
 @Immutable
 internal data class CarLayout(val width: Dp, val height: Dp) {
-    /** 800×480-class head unit. */
+    /** 800×480-class head unit (or a high-dpi panel with few dp). */
     val compact: Boolean get() = width < 900.dp
+    /** Very little height (e.g. 1280×720 px at 320 dpi = 640×360 dp, or large insets). */
     val short: Boolean get() = height < 400.dp
+    /** Room for board-sized artwork and two rows of cards. */
+    val tall: Boolean get() = height >= 600.dp
+    private val aspect: Float get() = if (height.value <= 0f) 1f else width.value / height.value
+    /** 1920×720-class ultra-wide panels: three columns instead of stretched cards. */
+    val ultraWide: Boolean get() = aspect >= 2.2f
+    /** ~4:3 panels (1440×1080 class): stack vertically instead of side by side. */
+    val portraitish: Boolean get() = aspect < 1.45f
 }
 
 internal val LocalCarLayout = staticCompositionLocalOf { CarLayout(728.dp, 432.dp) }
@@ -73,6 +114,30 @@ internal val LocalDisplayTarget = staticCompositionLocalOf { DisplayTarget.CAR_S
 /** Standard outer padding of screen content. */
 internal val ScreenPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp)
 
+/** Insets in dp (left/top/right/bottom, absolute). */
+@Immutable
+internal data class FrameInsets(val left: Dp, val top: Dp, val right: Dp, val bottom: Dp)
+
+/**
+ * Applies the host's visible-area insets but never lets them eat more than 40 % of either axis: a misreported or
+ * transient visible area (some hosts briefly report a tiny area) must not collapse the UI into nothing.
+ * Negative values are treated as 0. Pure, unit tested.
+ */
+internal fun clampInsets(insets: FrameInsets, width: Dp, height: Dp): FrameInsets {
+    fun axis(a: Dp, b: Dp, total: Dp): Pair<Dp, Dp> {
+        val x = a.coerceAtLeast(0.dp)
+        val y = b.coerceAtLeast(0.dp)
+        val sum = x + y
+        val max = total * 0.4f
+        if (sum <= max || sum.value <= 0f) return x to y
+        val k = max / sum
+        return x * k to y * k
+    }
+    val (l, r) = axis(insets.left, insets.right, width)
+    val (t, b) = axis(insets.top, insets.bottom, height)
+    return FrameInsets(l, t, r, b)
+}
+
 /** Navigate action that reports failure through the frame toast. */
 @Composable
 internal fun rememberNavigateAction(): (NavigationTarget) -> Unit {
@@ -81,6 +146,34 @@ internal fun rememberNavigateAction(): (NavigationTarget) -> Unit {
     val failed = stringResource(R.string.car_nav_failed)
     return remember(navigator, toast, failed) { { target -> if (!navigator.navigate(target)) toast(failed) } }
 }
+
+@Composable
+internal fun sectionIcon(section: CarSection) = when (section) {
+    CarSection.HOME -> InnovaIcons.Home
+    CarSection.MEDIA -> InnovaIcons.Media
+    CarSection.FUEL -> InnovaIcons.Fuel
+    CarSection.TRIP -> InnovaIcons.Trip
+    CarSection.WEATHER -> InnovaIcons.Weather
+    CarSection.PLACES -> InnovaIcons.Places
+    CarSection.PHARMACY -> InnovaIcons.Pharmacy
+    CarSection.EARTHQUAKE -> InnovaIcons.Earthquake
+    CarSection.SETTINGS -> InnovaIcons.Settings
+}
+
+@Composable
+internal fun sectionLabel(section: CarSection): String = stringResource(
+    when (section) {
+        CarSection.HOME -> R.string.car_nav_home
+        CarSection.MEDIA -> R.string.car_nav_media
+        CarSection.FUEL -> R.string.car_nav_fuel
+        CarSection.TRIP -> R.string.car_nav_trip
+        CarSection.WEATHER -> R.string.car_nav_weather
+        CarSection.PLACES -> R.string.car_nav_places
+        CarSection.PHARMACY -> R.string.car_nav_pharmacy
+        CarSection.EARTHQUAKE -> R.string.car_nav_earthquake
+        CarSection.SETTINGS -> R.string.car_nav_settings
+    },
+)
 
 @Composable
 internal fun CarFrame(
@@ -94,6 +187,7 @@ internal fun CarFrame(
     modifier: Modifier = Modifier,
 ) {
     val colors = InnovaTheme.colors
+    val motion = InnovaTheme.motion
     val safety by holders.safety.collectAsState()
     val network by holders.deps.network.collectAsState()
     val now by clock.collectAsState(initial = null)
@@ -101,104 +195,203 @@ internal fun CarFrame(
     val playbackState by playback.state.collectAsState()
     val zone = LocalCarZone.current
     var toast by remember { mutableStateOf<String?>(null) }
-
-    val entries = listOf(
-        NavRailEntry(CarSection.HOME, InnovaIcons.Home, stringResource(R.string.car_nav_home)),
-        NavRailEntry(CarSection.MEDIA, InnovaIcons.Media, stringResource(R.string.car_nav_media)),
-        NavRailEntry(CarSection.FUEL, InnovaIcons.Fuel, stringResource(R.string.car_nav_fuel)),
-        NavRailEntry(CarSection.TRIP, InnovaIcons.Trip, stringResource(R.string.car_nav_trip)),
-        NavRailEntry(CarSection.WEATHER, InnovaIcons.Weather, stringResource(R.string.car_nav_weather)),
-        NavRailEntry(CarSection.PLACES, InnovaIcons.Places, stringResource(R.string.car_nav_places)),
-        NavRailEntry(CarSection.SETTINGS, InnovaIcons.Settings, stringResource(R.string.car_nav_settings)),
-    )
+    val focusManager = LocalFocusManager.current
+    val railFocus = remember { FocusRequester() }
+    var frameHasFocus by remember { mutableStateOf(false) }
+    var consumeBackUp by remember { mutableStateOf(false) }
 
     val placesCategory by holders.places.category.collectAsState()
     val localFolder by holders.local.folder.collectAsState()
+    val localVideo by holders.local.playingVideo.collectAsState()
     val ytSelected by holders.youtube.selected.collectAsState()
     val spotifyStack by holders.spotify.browseStack.collectAsState()
 
-    val back: (() -> Unit)? = when (nav.section) {
+    // One level up inside the current section; null at a section root.
+    val subBack: (() -> Unit)? = when (nav.section) {
         CarSection.MEDIA -> when {
             nav.nowPlayingOpen -> { { nav.nowPlayingOpen = false } }
             nav.mediaTab == MediaTab.YOUTUBE && ytSelected != null -> { { holders.youtube.closePlayer() } }
-            nav.mediaTab == MediaTab.LOCAL && localFolder != null -> { { holders.local.back() } }
+            nav.mediaTab == MediaTab.LOCAL && (localFolder != null || localVideo != null) -> { { holders.local.back() } }
             nav.mediaTab == MediaTab.SPOTIFY && spotifyStack.isNotEmpty() -> { { holders.spotify.back() } }
             else -> null
         }
         CarSection.PLACES -> if (placesCategory != null) { { holders.places.back() } } else null
         else -> null
     }
-    val title: String? = when (nav.section) {
-        CarSection.HOME -> null
-        CarSection.MEDIA -> if (nav.nowPlayingOpen) stringResource(R.string.car_now_playing_title) else stringResource(R.string.car_nav_media)
-        CarSection.FUEL -> stringResource(R.string.car_nav_fuel)
-        CarSection.TRIP -> stringResource(R.string.car_nav_trip)
-        CarSection.WEATHER -> stringResource(R.string.car_nav_weather)
-        CarSection.PLACES -> placesCategory?.let { placeCategoryLabel(it) } ?: stringResource(R.string.car_nav_places)
-        CarSection.SETTINGS -> stringResource(R.string.car_nav_settings)
-    }
-    val showMini = playbackState.hasMedia && when (nav.section) {
-        CarSection.HOME -> false
-        CarSection.MEDIA -> !nav.nowPlayingOpen && (nav.mediaTab == MediaTab.RADIO || nav.mediaTab == MediaTab.LOCAL)
-        else -> true
-    }
 
     CompositionLocalProvider(
         LocalCarToast provides { msg: String -> toast = msg },
         LocalDisplayTarget provides displayTarget,
+        LocalCarNow provides now,
     ) {
-        Row(
-            modifier
-                .fillMaxSize()
-                .background(colors.background)
-                .padding(visibleInsets),
-        ) {
-            NavRail(entries = entries, selected = nav.section, onSelect = { nav.open(it) })
-            Column(Modifier.weight(1f).fillMaxSize()) {
-                InnovaStatusBar(
-                    clock = now?.let { formatClock(it, zone) } ?: "",
-                    title = title,
-                    showWordmark = nav.section == CarSection.HOME,
-                    onBack = back,
-                    parked = safety.motion == MotionState.PARKED,
-                    connectivity = network.toConnectivity(),
-                    temperatureC = (weather as? UiState.Ready)?.data?.current?.temperatureC?.roundToInt(),
-                )
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                    CompositionLocalProvider(LocalCarLayout provides CarLayout(maxWidth, maxHeight)) {
-                        SectionContent(holders, nav, playback, onRequestExit)
+        BoxWithConstraints(modifier.fillMaxSize().background(colors.background)) {
+            val dir = LocalLayoutDirection.current
+            val raw = FrameInsets(
+                left = visibleInsets.calculateLeft(dir),
+                top = visibleInsets.calculateTopPadding(),
+                right = visibleInsets.calculateRight(dir),
+                bottom = visibleInsets.calculateBottomPadding(),
+            )
+            val safe = clampInsets(raw, maxWidth, maxHeight)
+            val frameHeight = maxHeight - safe.top - safe.bottom
+            val capacity = navRailCapacity(frameHeight, InnovaTheme.sizes.minTouch)
+            val railSections = CarSection.railFor(capacity)
+            val inRail = nav.section in railSections
+            // Sections that left the rail (short screens) get a back arrow to Home.
+            val back: (() -> Unit)? = subBack ?: if (!inRail) { { nav.open(CarSection.HOME) } } else null
+
+            fun popToRoot(section: CarSection) {
+                when (section) {
+                    CarSection.MEDIA -> {
+                        nav.nowPlayingOpen = false
                     }
-                    val message = toast
-                    if (message != null) {
-                        Toast(message, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
-                        LaunchedEffect(message) {
-                            delay(3_000)
-                            toast = null
+                    CarSection.PLACES -> holders.places.back()
+                    else -> Unit
+                }
+            }
+
+            fun onKey(e: KeyEvent): Boolean {
+                val down = e.type == KeyEventType.KeyDown
+                return when (e.key) {
+                    Key.Back, Key.Escape -> {
+                        if (down) {
+                            val action = back ?: if (nav.section != CarSection.HOME) { { nav.open(CarSection.HOME) } } else null
+                            if (action != null) {
+                                action()
+                                consumeBackUp = true
+                                true
+                            } else {
+                                false
+                            }
+                        } else {
+                            // Consume the matching key-up, otherwise a hosting Presentation would treat it as "dismiss".
+                            val consumed = consumeBackUp
+                            consumeBackUp = false
+                            consumed
                         }
                     }
+                    Key.NavigateNext -> { if (down) focusManager.moveFocus(FocusDirection.Next); true }
+                    Key.NavigatePrevious -> { if (down) focusManager.moveFocus(FocusDirection.Previous); true }
+                    Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.Tab -> {
+                        // First D-pad / rotary nudge with nothing focused: start at the selected rail item.
+                        if (down && !frameHasFocus) {
+                            val ok = runCatching { railFocus.requestFocus() }.isSuccess
+                            if (!ok) focusManager.moveFocus(FocusDirection.Enter)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    else -> false
                 }
-                if (showMini) {
-                    MiniPlayer(
-                        state = playbackState,
-                        playback = playback,
-                        onOpen = { nav.openNowPlaying() },
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            }
+
+            Row(
+                Modifier
+                    .fillMaxSize()
+                    .padding(start = safe.left, top = safe.top, end = safe.right, bottom = safe.bottom)
+                    .onFocusChanged { frameHasFocus = it.hasFocus }
+                    .onPreviewKeyEvent(::onKey)
+                    // Rotary controllers (knobs): rotate = move focus to the next / previous control.
+                    .onRotaryScrollEvent { e ->
+                        focusManager.moveFocus(if (e.verticalScrollPixels > 0f) FocusDirection.Next else FocusDirection.Previous)
+                        true
+                    },
+            ) {
+                NavRail(
+                    entries = railSections.map { NavRailEntry(it, sectionIcon(it), sectionLabel(it)) },
+                    selected = nav.section.takeIf { inRail },
+                    onSelect = { s -> if (s == nav.section) popToRoot(s) else nav.open(s) },
+                    selectedFocusRequester = railFocus,
+                    modifier = Modifier.testTag("car_rail"),
+                )
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    val title: String? = when (nav.section) {
+                        CarSection.HOME -> null
+                        CarSection.MEDIA -> if (nav.nowPlayingOpen) stringResource(R.string.car_now_playing_title) else sectionLabel(CarSection.MEDIA)
+                        CarSection.PLACES -> placesCategory?.let { placeCategoryLabel(it) } ?: sectionLabel(CarSection.PLACES)
+                        else -> sectionLabel(nav.section)
+                    }
+                    InnovaStatusBar(
+                        clock = now?.let { formatClock(it, zone) } ?: "",
+                        title = title,
+                        showWordmark = nav.section == CarSection.HOME,
+                        onBack = back,
+                        parked = safety.motion == MotionState.PARKED,
+                        connectivity = network.toConnectivity(),
+                        temperatureC = (weather as? UiState.Ready)?.data?.current?.temperatureC?.roundToInt(),
                     )
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                        CompositionLocalProvider(LocalCarLayout provides CarLayout(maxWidth, maxHeight)) {
+                            if (motion.enabled) {
+                                AnimatedContent(
+                                    targetState = nav.section,
+                                    transitionSpec = {
+                                        (fadeIn(tween(motion.medium)) + slideInVertically(tween(motion.medium)) { it / 32 }) togetherWith
+                                            fadeOut(tween(motion.short))
+                                    },
+                                    label = "section",
+                                ) { section -> SectionContent(section, holders, nav, playback, onRequestExit) }
+                            } else {
+                                SectionContent(nav.section, holders, nav, playback, onRequestExit)
+                            }
+                        }
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = toast != null,
+                            enter = if (motion.enabled) fadeIn(tween(motion.short)) + slideInVertically(tween(motion.short)) { it / 2 } else EnterTransition.None,
+                            exit = if (motion.enabled) fadeOut(tween(motion.short)) else ExitTransition.None,
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+                        ) {
+                            Toast(toast.orEmpty())
+                        }
+                        val message = toast
+                        if (message != null) {
+                            LaunchedEffect(message) {
+                                delay(3_000)
+                                toast = null
+                            }
+                        }
+                    }
+                    val showMini = playbackState.hasMedia && when (nav.section) {
+                        CarSection.HOME -> false
+                        CarSection.MEDIA -> !nav.nowPlayingOpen && (nav.mediaTab == MediaTab.RADIO || nav.mediaTab == MediaTab.LOCAL)
+                        else -> true
+                    }
+                    AnimatedVisibility(
+                        visible = showMini,
+                        enter = if (motion.enabled) fadeIn(tween(motion.medium)) + slideInVertically(tween(motion.medium)) { it / 2 } else EnterTransition.None,
+                        exit = if (motion.enabled) fadeOut(tween(motion.short)) + slideOutVertically(tween(motion.short)) { it / 2 } else ExitTransition.None,
+                    ) {
+                        MiniPlayer(
+                            state = playbackState,
+                            playback = playback,
+                            onOpen = { nav.openNowPlaying() },
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                        )
+                    }
                 }
             }
         }
     }
 }
 
+private fun PaddingValues.calculateLeft(dir: LayoutDirection): Dp =
+    if (dir == LayoutDirection.Ltr) calculateStartPadding(dir) else calculateEndPadding(dir)
+
+private fun PaddingValues.calculateRight(dir: LayoutDirection): Dp =
+    if (dir == LayoutDirection.Ltr) calculateEndPadding(dir) else calculateStartPadding(dir)
+
 @Composable
-private fun SectionContent(holders: CarStateHolders, nav: CarNavState, playback: CarPlayback, onRequestExit: () -> Unit) {
-    when (nav.section) {
+private fun SectionContent(section: CarSection, holders: CarStateHolders, nav: CarNavState, playback: CarPlayback, onRequestExit: () -> Unit) {
+    when (section) {
         CarSection.HOME -> HomeScreen(holders, playback, nav)
         CarSection.MEDIA -> MediaHubScreen(holders, playback, nav)
         CarSection.FUEL -> FuelScreen(holders.fuel)
         CarSection.TRIP -> TripScreen(holders.trip)
         CarSection.WEATHER -> WeatherScreen(holders.weather, holders.trip)
         CarSection.PLACES -> PlacesScreen(holders.places)
+        CarSection.PHARMACY -> PharmacyScreen(holders.pharmacy)
+        CarSection.EARTHQUAKE -> EarthquakeScreen(holders.earthquakes)
         CarSection.SETTINGS -> SettingsScreen(holders.settingsScreen, onRequestExit)
     }
 }
@@ -214,8 +407,9 @@ private fun Toast(message: String, modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
     Row(
         modifier
+            .widthIn(max = 560.dp)
             .clip(RoundedCornerShape(InnovaTheme.shapes.large))
-            .background(colors.surfaceElevated)
+            .background(colors.surfacePressed)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

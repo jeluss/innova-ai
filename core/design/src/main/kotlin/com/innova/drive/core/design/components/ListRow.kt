@@ -38,7 +38,7 @@ import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 
 /**
- * List row: 64 dp (car) / 56 dp (phone). Leading slot (use [RowThumb], [Monogram] or [RowIcon]),
+ * List row: `listRow` tall (76 dp car / 56 dp phone). Leading slot (use [RowThumb], [Monogram] or [RowIcon]),
  * title `body` medium, subtitle `caption` secondary, trailing value (`numeric`) + caption and/or chevron.
  * Selected/playing: `surfaceElevated` + 1 dp `primary` @ 40 % + equalizer glyph.
  */
@@ -62,7 +62,7 @@ fun ListRow(
     val type = InnovaTheme.typography
     val shape = RoundedCornerShape(InnovaTheme.shapes.small + 2.dp)
     val highlighted = selected || playing
-    val minHeight = if (InnovaTheme.sizes.minTouch >= 56.dp) 64.dp else 56.dp
+    val minHeight = InnovaTheme.sizes.listRow
     val base = modifier
         .fillMaxWidth()
         .defaultMinSize(minHeight = minHeight)
@@ -204,7 +204,7 @@ fun SwitchRow(
 
 /** Convenience to tell whether the current theme uses car metrics. */
 @Composable
-fun isCarSurface(): Boolean = InnovaTheme.sizes.minTouch >= 56.dp
+fun isCarSurface(): Boolean = InnovaTheme.sizes.minTouch > 56.dp
 
 /** Horizontal arrangement helper with standard gutter. */
 val GutterArrangement: Arrangement.HorizontalOrVertical

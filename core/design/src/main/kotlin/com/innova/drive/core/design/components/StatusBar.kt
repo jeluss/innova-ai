@@ -51,7 +51,7 @@ fun InnovaWordmark(modifier: Modifier = Modifier) {
 }
 
 /**
- * Top status bar (48 dp). Left: wordmark (Home) or section title with optional back chevron.
+ * Top status bar (`statusBar`: 56 dp car / 48 dp phone). Left: wordmark (Home) or section title with optional back chevron.
  * Right: park chip (only when parked), connectivity, clock (`numeric`, `textPrimary`), outside temperature.
  */
 @Composable
@@ -70,7 +70,7 @@ fun InnovaStatusBar(
     Row(
         modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .height(InnovaTheme.sizes.statusBar)
             .padding(end = InnovaTheme.spacing.l),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -79,8 +79,8 @@ fun InnovaStatusBar(
                 icon = InnovaIcons.Back,
                 contentDescription = stringResource(R.string.innova_back),
                 onClick = onBack,
-                size = 48.dp,
-                iconSize = 22.dp,
+                size = InnovaTheme.sizes.statusBar,
+                iconSize = 24.dp,
             )
         } else {
             Spacer(Modifier.width(InnovaTheme.spacing.l))

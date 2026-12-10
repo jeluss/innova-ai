@@ -18,6 +18,7 @@ internal fun TestCarApp(
     playback: FakePlayback = FakePlayback(),
     displayTarget: DisplayTarget = DisplayTarget.CAR_SCREEN,
     onRequestExit: () -> Unit = {},
+    carDarkMode: Boolean? = null,
 ) {
     TimeZone.setDefault(TimeZone.getTimeZone(TestData.zone))
     CompositionLocalProvider(LocalCarZone provides TestData.zone) {
@@ -28,6 +29,7 @@ internal fun TestCarApp(
             displayTarget = displayTarget,
             onRequestExit = onRequestExit,
             nav = nav,
+            carDarkMode = carDarkMode,
         )
     }
 }

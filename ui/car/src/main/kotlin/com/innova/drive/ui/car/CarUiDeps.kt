@@ -1,7 +1,12 @@
 package com.innova.drive.ui.car
 
 import com.innova.drive.core.common.NetworkStatus
+import com.innova.drive.core.model.EarthquakeRepository
 import com.innova.drive.core.model.FavoriteKind
+import com.innova.drive.core.model.PharmacyRepository
+import com.innova.drive.core.model.SpeedLimitRepository
+import com.innova.drive.ui.car.state.BookmarkStore
+import com.innova.drive.ui.car.state.InMemoryBookmarkStore
 import com.innova.drive.core.model.FavoriteLocation
 import com.innova.drive.core.model.FavoriteLocationRepository
 import com.innova.drive.core.model.ExternalMediaController
@@ -42,9 +47,17 @@ class CarUiDeps(
     val favorites: FavoriteLocationRepository = NoFavoriteLocations,
     /** Keyless now-playing/controls of other apps' media sessions (Spotify without a client id). */
     val externalMedia: ExternalMediaController? = null,
+    /** Nöbetçi eczane (İzmir/Ankara on-duty + OSM fallback). Null → the screen shows "unsupported". */
+    val pharmacy: PharmacyRepository? = null,
+    /** AFAD + Kandilli recent events (post-event information only). */
+    val earthquakes: EarthquakeRepository? = null,
+    /** OSM speed limits. Its speed-camera output is never shown (KTY md. 101). */
+    val speedLimit: SpeedLimitRepository? = null,
+    /** Park-only browser bookmarks (stored locally on the phone). */
+    val bookmarks: BookmarkStore = InMemoryBookmarkStore(),
 ) {
     companion object {
-        fun from(entryPoint: CarUiEntryPoint): CarUiDeps = CarUiDeps(
+        fun from(entryPoint: CarUiEntryPoint, bookmarks: BookmarkStore = InMemoryBookmarkStore()): CarUiDeps = CarUiDeps(
             settings = entryPoint.settingsRepository(),
             safety = entryPoint.safetyController(),
             fuel = entryPoint.fuelRepository(),
@@ -61,6 +74,10 @@ class CarUiDeps(
             network = entryPoint.connectivityMonitor().status,
             favorites = entryPoint.favoriteLocationRepository(),
             externalMedia = entryPoint.externalMediaController(),
+            pharmacy = entryPoint.pharmacyRepository(),
+            earthquakes = entryPoint.earthquakeRepository(),
+            speedLimit = entryPoint.speedLimitRepository(),
+            bookmarks = bookmarks,
         )
     }
 }

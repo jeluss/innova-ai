@@ -12,6 +12,12 @@ import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.Air
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Waves
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.PhoneInTalk
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -164,6 +170,18 @@ object InnovaIcons {
     val Distance: ImageVector get() = Icons.Outlined.Straighten
     val Clock: ImageVector get() = Icons.Outlined.Schedule
     val SaveLocation: ImageVector get() = Icons.Outlined.BookmarkAdd
+
+    // Safety information
+    /** Earthquakes (seismic waves); post-event information. */
+    val Earthquake: ImageVector get() = Icons.Outlined.Waves
+    val SpeedLimit: ImageVector get() = Icons.Outlined.Speed
+    val Verify: ImageVector get() = Icons.Outlined.PhoneInTalk
+
+    // Browser
+    val Browser: ImageVector get() = Icons.Outlined.Language
+    val Forward: ImageVector get() = Icons.AutoMirrored.Outlined.ArrowForward
+    val Bookmark: ImageVector get() = Icons.Outlined.Bookmark
+    val BookmarkBorder: ImageVector get() = Icons.Outlined.BookmarkBorder
 
     // Weather
     val Sun: ImageVector get() = Icons.Outlined.WbSunny

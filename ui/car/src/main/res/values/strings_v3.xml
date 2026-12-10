@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Navigation (v3) -->
+    <string name="car_nav_pharmacy">Nöbetçi eczane</string>
+    <string name="car_nav_earthquake">Depremler</string>
+    <string name="car_tile_pharmacy">Eczane</string>
+    <string name="car_tile_pharmacy_sub">Nöbetçi • Yakındaki</string>
+    <string name="car_tile_quake">Deprem</string>
+    <string name="car_tile_quake_sub">Son 24 saat</string>
+    <string name="car_tile_places_short">Yakındakiler</string>
+
+    <!-- Speed limit. Speed cameras are never shown (KTY md. 101). -->
+    <string name="car_speed_title">Hız sınırı</string>
+
+    <!-- Road-risk hazard names (short pill on small screens; colour carries the level) -->
+    <string name="car_risk_name_icing">Buzlanma</string>
+    <string name="car_risk_name_fog">Sis</string>
+    <string name="car_risk_name_precip">Yoğun yağış</string>
+    <string name="car_risk_name_wind">Kuvvetli rüzgâr</string>
+
+    <!-- Nöbetçi eczane -->
+    <string name="car_pharmacy_on_duty">Nöbetçi</string>
+    <string name="car_pharmacy_header_on_duty">%1$s • %2$s</string>
+    <string name="car_pharmacy_header_unknown">Yakındaki eczaneler</string>
+    <string name="car_pharmacy_empty">Yakında eczane bulunamadı</string>
+    <string name="car_pharmacy_no_location">Bu eczanenin konumu yok</string>
+    <string name="car_pharmacy_route">Rota</string>
+
+    <!-- Depremler -->
+    <string name="car_quake_filter_all">Son 24 saat</string>
+    <string name="car_quake_filter_nearby">%1$d km içinde</string>
+    <string name="car_quake_filter_significant">M %1$s ve üzeri</string>
+    <string name="car_quake_none">Bu filtreye uyan deprem yok</string>
+    <string name="car_quake_just_now">Az önce</string>
+    <string name="car_quake_minutes_ago">%1$d dk önce</string>
+    <string name="car_quake_hours_ago">%1$d sa önce</string>
+    <string name="car_quake_provisional">İlksel</string>
+    <string name="car_quake_agency_mag">%1$s %2$s</string>
+    <string name="car_quake_magnitude_cd">Büyüklük %1$s</string>
+    <string name="car_quake_afad" translatable="false">AFAD</string>
+    <string name="car_quake_kandilli" translatable="false">Kandilli</string>
+
+    <!-- Park-only browser -->
+    <string name="car_media_tab_browser">Tarayıcı</string>
+    <string name="car_browser_back">Geri</string>
+    <string name="car_browser_forward">İleri</string>
+    <string name="car_browser_reload">Yenile</string>
+    <string name="car_browser_home">Ana sayfa</string>
+    <string name="car_browser_address_hint">Adres yazın veya arayın</string>
+    <string name="car_browser_go">Git</string>
+    <string name="car_browser_bookmarks">Yer imleri</string>
+    <string name="car_browser_add_bookmark">Yer imine ekle</string>
+    <string name="car_browser_remove_bookmark">Yer iminden kaldır</string>
+    <string name="car_browser_no_bookmarks">Henüz yer imi yok</string>
+    <string name="car_browser_crashed">Sayfa kapandı</string>
+    <string name="car_browser_crashed_body">Sayfayı yeniden yükleyin</string>
+    <string name="car_browser_error">Sayfa yüklenemedi</string>
+    <string name="car_browser_external_blocked">Bu bağlantı telefonda açılır</string>
+    <string name="car_browser_external_failed">Bağlantıyı açacak uygulama yok</string>
+    <string name="car_browser_unavailable">Tarayıcı bu cihazda kullanılamıyor</string>
+    <string name="car_browser_loading">Sayfa yükleniyor</string>
+    <string name="car_yt_home">YouTube ana sayfa</string>
+    <string name="car_yt_home_sub">Tüm YouTube, park halindeyken</string>
+    <string name="car_bookmark_youtube" translatable="false">YouTube</string>
+    <string name="car_bookmark_google" translatable="false">Google</string>
+    <string name="car_bookmark_tabii" translatable="false">tabii (TRT)</string>
+
+    <!-- Settings (v3) -->
+    <string name="car_settings_speed_limit">Hız sınırını göster</string>
+    <string name="car_settings_quake_alerts">Deprem bildirimleri</string>
+    <string name="car_settings_quake_alerts_sub">Yakınınızdaki depremler</string>
+
+    <!-- Misc fixes -->
+</resources>

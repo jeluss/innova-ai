@@ -19,7 +19,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.res.stringResource
+import com.innova.drive.core.design.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -39,7 +42,7 @@ import com.innova.drive.core.design.theme.InnovaTheme
 
 private enum class ButtonKind { PRIMARY, SECONDARY, GHOST }
 
-/** Filled `primary` button, 56 dp (car), radius 12, optional leading icon, inline loading. */
+/** Filled `primary` button, `minTouch` tall (76 dp car / 48 dp phone), radius 12, optional leading icon, inline loading. */
 @Composable
 fun PrimaryButton(
     text: String,
@@ -86,12 +89,21 @@ private fun InnovaButton(
     val source = remember { MutableInteractionSource() }
     val visuals = rememberInteractionVisuals(source)
     val clickable = enabled && !loading
-    val (fill, content) = when (kind) {
-        ButtonKind.PRIMARY -> (if (visuals.pressed) colors.primary.copy(alpha = 0.82f) else colors.primary) to colors.onPrimary
-        ButtonKind.SECONDARY -> (if (visuals.pressed) colors.surfacePressed else Color.Transparent) to colors.textPrimary
-        ButtonKind.GHOST -> (if (visuals.pressed) colors.surfacePressed else Color.Transparent) to colors.primary
+    val loadingLabel = stringResource(R.string.innova_loading)
+    val (targetFill, content) = when (kind) {
+        ButtonKind.PRIMARY -> (if (visuals.pressed && clickable) colors.primary.copy(alpha = 0.82f) else colors.primary) to colors.onPrimary
+        ButtonKind.SECONDARY -> when {
+            visuals.pressed && clickable -> colors.surfacePressed
+            visuals.focused -> colors.focusFill
+            else -> colors.surface.copy(alpha = 0f)
+        } to colors.textPrimary
+        ButtonKind.GHOST -> when {
+            visuals.pressed && clickable -> colors.surfacePressed
+            visuals.focused -> colors.focusFill
+            else -> colors.surface.copy(alpha = 0f)
+        } to colors.primary
     }
-    val ringColor = if (kind == ButtonKind.PRIMARY) colors.textPrimary else colors.primary
+    val fill by animatedStateColor(targetFill, "button")
     Row(
         modifier
             .defaultMinSize(minHeight = InnovaTheme.sizes.minTouch)
@@ -99,8 +111,9 @@ private fun InnovaButton(
             .clip(shape)
             .background(fill, shape)
             .then(if (kind == ButtonKind.SECONDARY) Modifier.border(1.dp, colors.outlineStrong, shape) else Modifier)
-            .then(if (visuals.focused) Modifier.border(2.dp, ringColor, shape) else Modifier)
+            .focusRing(visuals.focused, shape)
             .clickable(interactionSource = source, indication = null, enabled = clickable, role = Role.Button, onClick = onClick)
+            .semantics { if (loading) stateDescription = loadingLabel }
             .padding(horizontal = InnovaTheme.spacing.l),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -117,7 +130,7 @@ private fun InnovaButton(
 }
 
 /**
- * Icon-only button. Hit box is at least `minTouch` (56 dp car). [selected] tints the icon `primary`
+ * Icon-only button. Hit box is at least `minTouch` (76 dp car). [selected] tints the icon `primary`
  * (used for shuffle/repeat/favourite). [filled] draws a `surfaceElevated` circle behind the icon.
  */
 @Composable
@@ -137,11 +150,15 @@ fun InnovaIconButton(
     val colors = InnovaTheme.colors
     val source = remember { MutableInteractionSource() }
     val visuals = rememberInteractionVisuals(source)
-    val bg = when {
-        visuals.pressed -> colors.surfacePressed
-        filled -> colors.surfaceElevated
-        else -> Color.Transparent
-    }
+    val bg by animatedStateColor(
+        when {
+            visuals.pressed && enabled -> colors.surfacePressed
+            visuals.focused -> colors.focusFill
+            filled -> colors.surfaceElevated
+            else -> colors.surfaceElevated.copy(alpha = 0f)
+        },
+        "iconButton",
+    )
     Box(
         modifier
             .size(size)
@@ -167,7 +184,7 @@ fun InnovaIconButton(
 }
 
 /**
- * Filter/sort chip: 40 dp visual pill inside a `minTouch` tall hit area.
+ * Filter/sort chip: `pill` tall visual (52 dp car / 40 dp phone) inside a `minTouch` tall hit area.
  * Selected = `primaryMuted` fill + `primary` text.
  */
 @Composable
@@ -183,11 +200,15 @@ fun InnovaChip(
     val shape = RoundedCornerShape(InnovaTheme.shapes.large)
     val source = remember { MutableInteractionSource() }
     val visuals = rememberInteractionVisuals(source)
-    val fill = when {
-        selected -> colors.primaryMuted
-        visuals.pressed -> colors.surfacePressed
-        else -> colors.surface
-    }
+    val fill by animatedStateColor(
+        when {
+            visuals.pressed && enabled -> colors.surfacePressed
+            selected -> colors.primaryMuted
+            visuals.focused -> colors.focusFill.compositeOverOrSelf(colors.surface)
+            else -> colors.surface
+        },
+        "chip",
+    )
     Box(
         modifier
             .height(InnovaTheme.sizes.minTouch)
@@ -198,7 +219,7 @@ fun InnovaChip(
     ) {
         Row(
             Modifier
-                .height(40.dp)
+                .height(InnovaTheme.sizes.pill)
                 .clip(shape)
                 .background(fill, shape)
                 .border(1.dp, if (selected) colors.primary.copy(alpha = 0.4f) else colors.outline, shape)

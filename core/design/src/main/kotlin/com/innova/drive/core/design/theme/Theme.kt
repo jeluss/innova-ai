@@ -47,7 +47,7 @@ fun InnovaTheme(
     CompositionLocalProvider(
         LocalInnovaColors provides colors,
         LocalInnovaSizes provides sizes,
-        LocalInnovaTypography provides innovaTypography(textScale),
+        LocalInnovaTypography provides innovaTypography(textScale, car = surface == InnovaSurface.CAR),
         LocalInnovaMotion provides InnovaMotion(enabled = !reduceMotion),
     ) {
         MaterialTheme(colorScheme = material, content = content)

@@ -42,6 +42,9 @@ object StreamErrors {
         httpCode == 404 || httpCode == 410 -> StreamError(StreamFailure.NOT_FOUND, httpCode)
         tlsFailure -> StreamError(StreamFailure.TLS)
         httpCode != null -> StreamError(StreamFailure.OTHER, httpCode)
+        // Through a MediaController the cause chain is lost; the error code still tells 404 / permission apart.
+        errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> StreamError(StreamFailure.NOT_FOUND)
+        errorCode == PlaybackException.ERROR_CODE_IO_NO_PERMISSION -> StreamError(StreamFailure.FORBIDDEN)
         errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
             errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> StreamError(StreamFailure.NETWORK)
         errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ||
@@ -71,13 +74,13 @@ object StreamErrors {
 /** Clear Turkish explanation of a failed stream. */
 @Composable
 fun streamErrorMessage(error: StreamError?): String = when (error?.kind) {
-    StreamFailure.FORBIDDEN -> stringResource(R.string.car_stream_error_forbidden, error.httpCode ?: 403)
-    StreamFailure.NOT_FOUND -> stringResource(R.string.car_stream_error_not_found, error.httpCode ?: 404)
+    // One short line per failure kind; HTTP codes stay in StreamError for diagnostics, not on screen.
+    StreamFailure.FORBIDDEN -> stringResource(R.string.car_stream_error_forbidden)
+    StreamFailure.NOT_FOUND -> stringResource(R.string.car_stream_error_not_found)
     StreamFailure.TLS -> stringResource(R.string.car_stream_error_tls)
     StreamFailure.NETWORK -> stringResource(R.string.car_stream_error_network)
     StreamFailure.FORMAT -> stringResource(R.string.car_stream_error_format)
-    StreamFailure.OTHER, null -> error?.httpCode?.let { stringResource(R.string.car_stream_error_http, it) }
-        ?: stringResource(R.string.car_stream_error_generic)
+    StreamFailure.OTHER, null -> if (error?.httpCode != null) stringResource(R.string.car_stream_error_http) else stringResource(R.string.car_stream_error_generic)
 }
 
 /** Panel shown in place of the video when a stream failed (after retries, or at once for permanent failures). */

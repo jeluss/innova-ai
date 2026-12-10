@@ -285,10 +285,15 @@ fun fakeDeps(
     network: NetworkStatus = NetworkStatus(online = true, metered = true),
     favorites: FakeFavorites = FakeFavorites(),
     external: FakeExternalMedia = FakeExternalMedia(),
+    pharmacy: FakePharmacyRepository = FakePharmacyRepository(),
+    earthquakes: FakeEarthquakeRepository = FakeEarthquakeRepository(),
+    speedLimit: FakeSpeedLimitRepository = FakeSpeedLimitRepository(),
+    bookmarks: com.innova.drive.ui.car.state.BookmarkStore = com.innova.drive.ui.car.state.InMemoryBookmarkStore(),
 ) = CarUiDeps(
     settings = settings, safety = safety, fuel = fuel, weather = weather, traffic = traffic, places = places,
     trip = trip, radio = radio, tv = tv, youtube = youtube, spotify = spotify, localMedia = local,
     location = location, network = MutableStateFlow(network), favorites = favorites, externalMedia = external,
+    pharmacy = pharmacy, earthquakes = earthquakes, speedLimit = speedLimit, bookmarks = bookmarks,
 )
 
 class FakeExternalMedia(
