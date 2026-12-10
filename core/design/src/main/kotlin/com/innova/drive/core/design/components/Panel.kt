@@ -18,14 +18,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.theme.InnovaTheme
 
 /**
- * Content panel: `surface` fill, 1 dp `outline` border, radius `medium`.
- * Clickable when [onClick] is set (pressed/focused/disabled states included).
+ * Content panel: `surface` fill, 1 dp `outline` border, radius `medium` (or [radius]), 1 dp `surfaceHighlight` top
+ * edge (tonal elevation). Clickable when [onClick] is set (pressed/focused/disabled states included).
  */
 @Composable
 fun Panel(
@@ -36,20 +38,35 @@ fun Panel(
     elevated: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(InnovaTheme.spacing.l),
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    radius: Dp = InnovaTheme.shapes.medium,
+    onClickLabel: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = InnovaTheme.colors
-    val shape = RoundedCornerShape(InnovaTheme.shapes.medium)
+    val shape = RoundedCornerShape(radius)
     val fill = if (selected || elevated) colors.surfaceElevated else colors.surface
     val borderColor = if (selected) colors.primary.copy(alpha = 0.4f) else colors.outline
+    val highlight = colors.surfaceHighlight
     val base = modifier
         .clip(shape)
         .border(1.dp, borderColor, shape)
+        .then(
+            if (highlight.alpha > 0f) {
+                Modifier.drawWithContent {
+                    drawContent()
+                    val r = radius.toPx()
+                    drawLine(highlight, Offset(r, 1.dp.toPx()), Offset(size.width - r, 1.dp.toPx()), strokeWidth = 1.dp.toPx())
+                }
+            } else {
+                Modifier
+            },
+        )
     val interactive = if (onClick != null) {
         base.innovaClickable(
             enabled = enabled,
             shape = shape,
             baseColor = fill,
+            onClickLabel = onClickLabel,
             interactionSource = remember { MutableInteractionSource() },
             onClick = onClick,
         )

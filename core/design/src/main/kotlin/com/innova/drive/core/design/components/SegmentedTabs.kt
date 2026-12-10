@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +37,7 @@ import com.innova.drive.core.design.theme.InnovaTheme
 data class SegmentedTab<K>(val key: K, val label: String, val icon: ImageVector? = null, val badge: ImageVector? = null)
 
 /**
- * Segmented tabs: 44 dp pills inside a `surface` track (56 dp total = car touch target).
+ * Segmented tabs: pills inside a `surface` track that is `minTouch` tall (76 dp car / 48 dp phone).
  * Selected = `primaryMuted` fill + `primary` text. Tabs share the width equally.
  */
 @Composable
@@ -70,11 +71,15 @@ private fun <K> SegmentPill(tab: SegmentedTab<K>, selected: Boolean, onClick: ()
     val shape = RoundedCornerShape(InnovaTheme.shapes.small)
     val source = remember { MutableInteractionSource() }
     val visuals = rememberInteractionVisuals(source)
-    val fill = when {
-        selected -> colors.primaryMuted
-        visuals.pressed -> colors.surfacePressed
-        else -> Color.Transparent
-    }
+    val fill by animatedStateColor(
+        when {
+            visuals.pressed -> colors.surfacePressed
+            selected -> colors.primaryMuted
+            visuals.focused -> colors.focusFill
+            else -> colors.primaryMuted.copy(alpha = 0f)
+        },
+        "segment",
+    )
     Box(
         modifier
             .fillMaxHeight()

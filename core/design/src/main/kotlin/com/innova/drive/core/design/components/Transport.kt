@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +24,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.R
 import com.innova.drive.core.design.icons.InnovaIcons
@@ -32,8 +34,8 @@ enum class RepeatState { OFF, ALL, ONE }
 
 /**
  * Transport row: [shuffle] / previous / play-pause / next / [repeat].
- * Previous/next 32 dp icons in 56 dp boxes, play/pause 64 dp circle with 2 dp `primary` ring
- * (filled `primary` when focused or pressed). Shuffle/repeat 24 dp, active = `primary`.
+ * Previous/next icons in `minTouch` boxes, play/pause `primaryControl` filled disc (compact: ≤ 64 dp inside the
+ * row's `minTouch` height). Shuffle/repeat, active = `primary`.
  * Pass `null` for [shuffle]/[repeat] to hide those buttons (e.g. live radio).
  */
 @Composable
@@ -74,7 +76,7 @@ fun TransportControls(
             enabled = canPrevious,
             iconSize = if (compact) 28.dp else InnovaTheme.sizes.iconLarge,
         )
-        PlayPauseButton(isPlaying, onPlayPause, loading = loading, size = if (compact) 56.dp else InnovaTheme.sizes.primaryControl)
+        PlayPauseButton(isPlaying, onPlayPause, loading = loading, size = if (compact) InnovaTheme.sizes.minTouch.coerceAtMost(64.dp) else InnovaTheme.sizes.primaryControl)
         InnovaIconButton(
             icon = InnovaIcons.Next,
             contentDescription = stringResource(R.string.innova_next),
@@ -94,7 +96,10 @@ fun TransportControls(
     }
 }
 
-/** Circular play/pause: 2 dp `primary` ring; filled `primary` while focused/pressed. */
+/**
+ * Circular play/pause: filled `primary` disc with `onPrimary` glyph (board 02); darkens while pressed, focus ring
+ * while focused (rotary / D-pad). Shows an inline spinner while [loading].
+ */
 @Composable
 fun PlayPauseButton(
     isPlaying: Boolean,
@@ -107,31 +112,31 @@ fun PlayPauseButton(
     val colors = InnovaTheme.colors
     val source = remember { MutableInteractionSource() }
     val visuals = rememberInteractionVisuals(source)
-    val filled = visuals.focused || visuals.pressed
     val label = stringResource(if (isPlaying) R.string.innova_pause else R.string.innova_play)
+    val fill by animatedStateColor(if (visuals.pressed && enabled) colors.primary.copy(alpha = 0.8f) else colors.primary, "playFill")
     Box(
         modifier
             .size(size)
             .alpha(if (enabled) 1f else DisabledAlpha)
+            .focusRing(visuals.focused, CircleShape)
             .clip(CircleShape)
-            .background(if (filled) colors.primary else Color.Transparent, CircleShape)
-            .border(2.dp, colors.primary, CircleShape)
+            .background(fill, CircleShape)
             .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         if (loading) {
             CircularProgressIndicator(
-                modifier = Modifier.size(24.dp),
-                color = if (filled) colors.onPrimary else colors.primary,
-                strokeWidth = 2.dp,
-                trackColor = Color.Transparent,
+                modifier = Modifier.size(size * 0.36f),
+                color = colors.onPrimary,
+                strokeWidth = 2.5.dp,
+                trackColor = colors.onPrimary.copy(alpha = 0f),
             )
         } else {
             Icon(
                 if (isPlaying) InnovaIcons.Pause else InnovaIcons.Play,
                 contentDescription = null,
-                tint = if (filled) colors.onPrimary else colors.primary,
+                tint = colors.onPrimary,
                 modifier = Modifier.size(size * 0.5f),
             )
         }

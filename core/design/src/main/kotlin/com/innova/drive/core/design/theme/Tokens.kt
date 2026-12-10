@@ -9,6 +9,13 @@ import androidx.compose.ui.unit.dp
 /**
  * INNOVA design tokens. The ONLY place colors, radii, spacing and touch sizes are defined.
  * Every module must read these through [InnovaTheme]; hard-coded colors are not allowed.
+ *
+ * Contrast (WCAG 2.1 AA, verified by `TokensContrastTest`): every text colour (`textPrimary`, `textSecondary`,
+ * `textTertiary`, `primary`, `success`, `warning`, `danger`) reaches ≥ 4.5:1 on `background`, `surface` and
+ * `surfaceElevated` in both palettes; the focus ring reaches ≥ 3:1 on every resting surface.
+ *
+ * Elevation is tonal (shadows are invisible on dark head units): background → surface → surfaceElevated →
+ * surfacePressed, plus a 1 dp [surfaceHighlight] top edge on raised panels.
  */
 @Immutable
 data class InnovaColors(
@@ -29,48 +36,65 @@ data class InnovaColors(
     val danger: Color,
     val scrim: Color,
     val isDark: Boolean,
+    /** Rotary / D-pad / keyboard focus ring (≥ 3:1 against every resting surface). */
+    val focus: Color = primary,
+    /** Fill tint of a focused control, so focus is visible even without looking at the outline. */
+    val focusFill: Color = primaryMuted,
+    /** 1 dp top-edge highlight of raised panels (tonal elevation). Transparent in the light palette. */
+    val surfaceHighlight: Color = Color.Transparent,
+    /** Regulatory sign colours (speed-limit roundel). Identical in day and night: a sign looks like a sign. */
+    val signRed: Color = Color(0xFFD7262E),
+    val signFace: Color = Color(0xFFFFFFFF),
+    val signInk: Color = Color(0xFF111111),
 )
 
 val DarkInnovaColors = InnovaColors(
-    background = Color(0xFF0B1017),
-    surface = Color(0xFF141C27),
-    surfaceElevated = Color(0xFF202B39),
-    surfacePressed = Color(0xFF2A3748),
-    outline = Color(0x1FFFFFFF),
+    background = Color(0xFF080C12),
+    surface = Color(0xFF111821),
+    surfaceElevated = Color(0xFF19222E),
+    surfacePressed = Color(0xFF243041),
+    outline = Color(0x1AFFFFFF),
     outlineStrong = Color(0x33FFFFFF),
-    primary = Color(0xFF84ADFF),
-    primaryMuted = Color(0x2984ADFF),
-    onPrimary = Color(0xFF0B1017),
-    textPrimary = Color(0xFFF3F5F8),
-    textSecondary = Color(0xFFA3B1C3),
-    textTertiary = Color(0xFF6E7C8F),
-    success = Color(0xFF55CB9A),
-    warning = Color(0xFFE8B464),
-    danger = Color(0xFFE66B72),
+    primary = Color(0xFF8AB4FF),
+    primaryMuted = Color(0x2E8AB4FF),
+    onPrimary = Color(0xFF08101E),
+    textPrimary = Color(0xFFF2F5F9),
+    textSecondary = Color(0xFFA9B6C7),
+    textTertiary = Color(0xFF8794A8),
+    success = Color(0xFF5BD1A0),
+    warning = Color(0xFFF0BC6A),
+    danger = Color(0xFFF2787F),
     scrim = Color(0xB3000000),
     isDark = true,
+    focus = Color(0xFFD6E4FF),
+    focusFill = Color(0x248AB4FF),
+    surfaceHighlight = Color(0x14FFFFFF),
 )
 
 val LightInnovaColors = InnovaColors(
-    background = Color(0xFFF2F4F7),
+    background = Color(0xFFEEF1F5),
     surface = Color(0xFFFFFFFF),
-    surfaceElevated = Color(0xFFE8ECF2),
-    surfacePressed = Color(0xFFDCE2EA),
-    outline = Color(0x1A0B1017),
-    outlineStrong = Color(0x330B1017),
-    primary = Color(0xFF2F64D6),
-    primaryMuted = Color(0x1F2F64D6),
+    surfaceElevated = Color(0xFFE6EBF2),
+    surfacePressed = Color(0xFFD8DFE9),
+    outline = Color(0x1F0B1017),
+    outlineStrong = Color(0x3D0B1017),
+    primary = Color(0xFF2A5BC8),
+    primaryMuted = Color(0x1F2A5BC8),
     onPrimary = Color(0xFFFFFFFF),
-    textPrimary = Color(0xFF0E141C),
-    textSecondary = Color(0xFF4A586B),
-    textTertiary = Color(0xFF7A8798),
-    success = Color(0xFF1E9E6A),
-    warning = Color(0xFFB7791F),
-    danger = Color(0xFFC9424B),
+    textPrimary = Color(0xFF0D131B),
+    textSecondary = Color(0xFF3F4C5E),
+    textTertiary = Color(0xFF566376),
+    success = Color(0xFF13744D),
+    warning = Color(0xFF8A5300),
+    danger = Color(0xFFB3261E),
     scrim = Color(0x66000000),
     isDark = false,
+    focus = Color(0xFF1D4FB8),
+    focusFill = Color(0x1A2A5BC8),
+    surfaceHighlight = Color.Transparent,
 )
 
+/** Corner radii: 8 / 12 / 16 dp only. */
 @Immutable
 data class InnovaShapes(
     val small: Dp = 8.dp,
@@ -87,9 +111,13 @@ data class InnovaSpacing(
     val l: Dp = 16.dp,
     val xl: Dp = 24.dp,
     val xxl: Dp = 32.dp,
+    val xxxl: Dp = 48.dp,
 )
 
-/** Touch target sizes. Car screen minimum 56dp, primary controls 64dp. */
+/**
+ * Touch target and control sizes. Car: 76 dp minimum (Android Auto design guideline), phone 48 dp.
+ * Visual shapes may be smaller than the hit box (e.g. a 48 dp chip pill inside a 76 dp tall target).
+ */
 @Immutable
 data class InnovaSizes(
     val minTouch: Dp,
@@ -98,12 +126,34 @@ data class InnovaSizes(
     val iconSmall: Dp = 20.dp,
     val icon: Dp = 24.dp,
     val iconLarge: Dp = 32.dp,
+    /** Minimum list row height. */
+    val listRow: Dp = minTouch + 8.dp,
+    /** Width of the rotary/D-pad focus ring. */
+    val focusRing: Dp = 3.dp,
+    /** Top status bar height. */
+    val statusBar: Dp = 48.dp,
+    /** Visual height of chips and segmented pills (hit box stays [minTouch]). */
+    val pill: Dp = 40.dp,
 )
 
-val CarSizes = InnovaSizes(minTouch = 56.dp, primaryControl = 64.dp, navRailWidth = 72.dp)
-val PhoneSizes = InnovaSizes(minTouch = 48.dp, primaryControl = 56.dp, navRailWidth = 64.dp)
+val CarSizes = InnovaSizes(
+    minTouch = 76.dp,
+    primaryControl = 76.dp,
+    navRailWidth = 92.dp,
+    iconSmall = 20.dp,
+    icon = 26.dp,
+    iconLarge = 34.dp,
+    listRow = 76.dp,
+    focusRing = 3.dp,
+    statusBar = 56.dp,
+    pill = 52.dp,
+)
+val PhoneSizes = InnovaSizes(minTouch = 48.dp, primaryControl = 56.dp, navRailWidth = 64.dp, listRow = 56.dp, focusRing = 2.dp, pill = 40.dp)
 
-/** Motion durations (ms). Reduced profile for low-power head units. */
+/**
+ * Motion durations (ms). 120–220 ms, standard easing, opacity/translate/colour only.
+ * [enabled] is false for `AppSettings.reduceAnimations` / low-power head units → every transition snaps.
+ */
 @Immutable
 data class InnovaMotion(val short: Int = 120, val medium: Int = 220, val enabled: Boolean = true)
 

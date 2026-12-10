@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Clearer AppError reasons (v3). -->
+    <string name="innova_error_http_forbidden">Sunucu erişimi reddetti (%1$d)</string>
+    <string name="innova_error_http_not_found">Aranan kaynak sunucuda bulunamadı (%1$d)</string>
+    <string name="innova_error_http_server">Sunucu geçici olarak hizmet veremiyor (%1$d)</string>
+    <string name="innova_error_rate_limited_seconds">Çok fazla istek gönderildi, %1$d sn sonra tekrar deneyin</string>
+    <string name="innova_error_permission_location">Konum izni verilmedi. Telefonda INNOVA Drive için konum iznini açın.</string>
+    <string name="innova_error_permission_notifications">Bildirim erişimi verilmedi. Telefonda izin verin.</string>
+    <string name="innova_error_pharmacy_country">Nöbetçi eczane bilgisi yalnızca Türkiye için sunuluyor</string>
+    <string name="innova_error_pharmacy_province">Bu il için doğrulanmış nöbetçi eczane kaynağı yok</string>
+    <string name="innova_error_earthquake_no_source">Deprem kaynağı seçili değil (AFAD / Kandilli)</string>
+    <string name="innova_error_spotify_not_installed">Spotify uygulaması yüklü değil</string>
+    <string name="innova_error_spotify_version">Spotify sürümü desteklenmiyor, uygulamayı güncelleyin</string>
+    <string name="innova_error_spotify_not_connected">Spotify\'a bağlı değil</string>
+    <string name="innova_error_source_too_large">Liste çok büyük, boyut sınırı aşıldı</string>
+    <string name="innova_error_unsupported_scheme">Bu bağlantı türü desteklenmiyor</string>
+    <string name="innova_error_parse_server">Sunucudan gelen veri okunamadı</string>
+
+    <!-- Data source attribution -->
+    <string name="innova_attribution">Kaynak: %1$s</string>
+    <string name="innova_attribution_osm">© OpenStreetMap katkıcıları</string>
+    <string name="innova_attribution_open_meteo">Hava durumu: Open-Meteo.com</string>
+    <string name="innova_attribution_radio_browser">Radyo listesi: Radio Browser</string>
+
+    <!-- Speed-limit sign -->
+    <string name="innova_speed_limit_cd">Hız sınırı %1$d km/sa</string>
+</resources>

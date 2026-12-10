@@ -20,6 +20,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -75,6 +81,18 @@ fun Seekbar(
                 .fillMaxWidth()
                 .height(40.dp)
                 .focusable(canSeek, source)
+                .then(if (canSeek) Modifier.focusRing(visuals.focused, RoundedCornerShape(InnovaTheme.shapes.small)) else Modifier)
+                .onKeyEvent { e ->
+                    // Rotary / D-pad: left/right seek ±10 s while the bar is focused.
+                    if (!canSeek || e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                    val step = when (e.key) {
+                        Key.DirectionLeft -> -SeekStepMs
+                        Key.DirectionRight -> SeekStepMs
+                        else -> return@onKeyEvent false
+                    }
+                    latestSeek((positionMs + step).coerceIn(0L, latestDuration))
+                    true
+                }
                 .semantics {
                     progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
                     if (canSeek) {
@@ -126,6 +144,8 @@ fun Seekbar(
         }
     }
 }
+
+private const val SeekStepMs = 10_000L
 
 /** 3:58 / 1:02:03 style duration. */
 fun formatDuration(ms: Long): String {
