@@ -565,3 +565,13 @@ tables) the response is rejected and the last good value is kept.
   non-commercial use, ≤ 1 request/s, no uptime/data guarantees; and mapping OSM `toll=yes` ways to tariff stations
   would be guesswork. Skipped — routes are built by the user from the official station lists.
 - Third-party toll calculators / news sites: not official publishers, not used.
+
+## 14. Waze Live Map embed — live traffic map without a key (checked 2026-12-10)
+
+| | |
+|---|---|
+| Docs | `https://developers.google.com/waze/iframe` (HTTP 200, 2026-12-10): `https://embed.waze.com/iframe?zoom=…&lat=…&lon=…`, `zoom` 3–17 (required), `lat`/`lon` (required), `pin=1` / `desc=1` optional; language as path prefix (`/fr/iframe`). |
+| URL used | `https://embed.waze.com/tr/iframe?zoom=13&lat={lat}&lon={lon}` (5 decimals, no pin) — `ui.car.state.WazeEmbed.url` |
+| Check | `curl` from the container, 2026-12-10 ~23:40 UTC: **HTTP 200** `text/html`, ~65 KB, `lang="tr"`; the page is a JS app loading from `web-assets.waze.com`. Re-checked with lat 41 / lon 29: 200. Not verified inside a WebView on a device. |
+| Guidelines | "Do not associate Waze with use of a non-Waze map in any way." / "Do not use Waze-branded materials (logo, icons, etc) with non-Waze maps." — INNOVA shows the embed as delivered, adds no Waze branding, and keeps Google Maps actions separate. |
+| App use | Car Trafik section and phone Ayarlar › Trafik. WebView only ever shows `https://embed.waze.com` top-level pages; links out of the embed (e.g. to waze.com / the Waze app) are refused. No data is read from or stored about the map. |

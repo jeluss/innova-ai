@@ -46,7 +46,10 @@ import com.innova.drive.core.model.ParkedLocation
 import com.innova.drive.core.model.RoadRiskLevel
 import com.innova.drive.core.model.UiState
 import com.innova.drive.core.model.WeatherReport
+import com.innova.drive.core.model.MediaSessionAccess
 import com.innova.drive.ui.car.playback.CarPlayback
+import com.innova.drive.ui.car.playback.HomeMediaSource
+import com.innova.drive.ui.car.playback.homeMediaSource
 import com.innova.drive.ui.car.playback.PlaybackUiState
 import com.innova.drive.ui.phone.R
 import com.innova.drive.ui.phone.common.LocalPhoneClock
@@ -83,6 +86,7 @@ import com.innova.drive.ui.phone.components.StaleDataCaption
 import com.innova.drive.ui.phone.components.StatusPill
 import com.innova.drive.ui.phone.components.VerticalHairline
 import com.innova.drive.ui.phone.components.enterMotion
+import com.innova.drive.ui.phone.media.ExternalNowPlayingCard
 import com.innova.drive.ui.phone.media.NowPlayingCard
 import com.innova.drive.ui.phone.traffic.HomeTrafficRoute
 import com.innova.drive.ui.phone.traffic.TrafficLinks
@@ -95,11 +99,14 @@ fun HomeRoute(
     onOpenCarPreview: () -> Unit,
     onNavigate: (String) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
+    externalViewModel: ExternalNowPlayingViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val np by playback.state.collectAsStateWithLifecycle()
+    val external by externalViewModel.state.collectAsStateWithLifecycle()
     LifecycleResumeEffect(viewModel) {
         viewModel.loadIfNeeded()
+        externalViewModel.refreshAccess()
         onPauseOrDispose { }
     }
     val context = LocalContext.current
@@ -117,8 +124,26 @@ fun HomeRoute(
         traffic = { HomeTrafficRoute(onOpenSettings = { onNavigate(TrafficLinks.SETTINGS) }) },
         onWalkToCar = { p -> PhoneIntents.walkTo(context, p.location.latitude, p.location.longitude, p.note ?: parkedLabel) },
         onOpenYouTube = { MediaIntents.openYouTubeHome(context) != MediaIntents.YouTubeOpen.FAILED },
+        external = external,
+        externalControls = ExternalControls(
+            onPlayPause = externalViewModel::playPause,
+            onPrevious = externalViewModel::previous,
+            onNext = externalViewModel::next,
+            loadArtwork = externalViewModel::artwork,
+            onOpenAccess = { MediaIntents.notificationAccessSettings(context, externalViewModel.listenerComponent) },
+        ),
     )
 }
+
+/** Actions for another app's session on the home card (Spotify via notification access). */
+class ExternalControls(
+    val onPlayPause: () -> Unit = {},
+    val onPrevious: () -> Unit = {},
+    val onNext: () -> Unit = {},
+    val loadArtwork: suspend () -> ByteArray? = { null },
+    /** Opens Android's "Bildirim erişimi" page for INNOVA Drive. */
+    val onOpenAccess: () -> Unit = {},
+)
 
 /** Destinations the home screen links to (routes are owned by the nav graph). */
 object HomeLinks {
@@ -155,6 +180,9 @@ fun HomeScreen(
     onWalkToCar: (ParkedLocation) -> Boolean = { true },
     /** Opens the official YouTube app home (m.youtube.com fallback); false when nothing could be opened. */
     onOpenYouTube: () -> Boolean = { true },
+    /** Other apps' media session (Spotify, …): shown when INNOVA's own player is not playing. */
+    external: ExternalNowPlaying = ExternalNowPlaying(),
+    externalControls: ExternalControls = ExternalControls(),
 ) {
     var youTubeFailed by rememberSaveable { mutableStateOf(false) }
     val videoAllowed = state.safety?.videoAllowedOn(DisplayTarget.PHONE) ?: true
@@ -169,7 +197,24 @@ fun HomeScreen(
         item(key = "np") {
             Column(Modifier.enterMotion(1)) {
                 SectionTitle(stringResource(R.string.phone_np_title))
-                NowPlayingCard(nowPlaying, onPlayPause, onPrevious, onNext, onOpenMedia = { onNavigate(HomeLinks.MEDIA) })
+                // Our player while it plays, else what Spotify (or another app) is playing, else idle.
+                when (val source = homeMediaSource(nowPlaying, external.playback)) {
+                    is HomeMediaSource.External -> ExternalNowPlayingCard(
+                        source.playback,
+                        onPlayPause = externalControls.onPlayPause,
+                        onPrevious = externalControls.onPrevious,
+                        onNext = externalControls.onNext,
+                        loadArtwork = externalControls.loadArtwork,
+                    )
+                    else -> NowPlayingCard(
+                        nowPlaying,
+                        onPlayPause,
+                        onPrevious,
+                        onNext,
+                        onOpenMedia = { onNavigate(HomeLinks.MEDIA) },
+                        onGrantExternalAccess = externalControls.onOpenAccess.takeIf { external.access == MediaSessionAccess.NOT_GRANTED },
+                    )
+                }
             }
         }
         item(key = "road_header") {

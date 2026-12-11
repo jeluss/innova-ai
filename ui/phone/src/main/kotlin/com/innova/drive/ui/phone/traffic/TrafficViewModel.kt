@@ -42,6 +42,8 @@ data class TrafficUiState(
     val home: FavoriteLocation? = null,
     val work: FavoriteLocation? = null,
     val center: GeoPoint? = null,
+    /** True once a position was asked for (so a null [center] means "no location", not "not yet"). */
+    val located: Boolean = false,
     val detail: UiState<TrafficSummary>? = null,
     val busy: FavoriteKind? = null,
     val message: TrafficMessage? = null,
@@ -86,7 +88,7 @@ class TrafficViewModel @Inject constructor(
         refreshed = true
         viewModelScope.launch {
             val here = locationOrNull()
-            local.update { it.copy(center = here ?: it.center) }
+            local.update { it.copy(center = here ?: it.center, located = true) }
             val hasKey = runCatching { SecretKey.TOMTOM_API_KEY in secrets.observeConfigured().first() }.getOrDefault(false)
             if (!hasKey || here == null) {
                 local.update { it.copy(detail = null) }
@@ -95,6 +97,14 @@ class TrafficViewModel @Inject constructor(
             local.update { it.copy(detail = UiState.Loading) }
             val result = safeCall { traffic.summary(here, forceRefresh = force) }.toUiState()
             local.update { it.copy(detail = detailFor(result)) }
+        }
+    }
+
+    /** Reads the position for the traffic map centre only (no traffic request). */
+    fun locate() {
+        viewModelScope.launch {
+            val here = locationOrNull()
+            local.update { it.copy(center = here ?: it.center, located = true) }
         }
     }
 

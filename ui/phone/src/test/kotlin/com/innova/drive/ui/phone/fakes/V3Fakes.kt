@@ -92,17 +92,22 @@ class FakeEarthquakeRepository(var result: DataResult<EarthquakeFeed> = DataResu
     }
 }
 
-class FakeExternalMediaController(access: MediaSessionAccess = MediaSessionAccess.NOT_GRANTED) : ExternalMediaController {
+class FakeExternalMediaController(
+    access: MediaSessionAccess = MediaSessionAccess.NOT_GRANTED,
+    playback: ExternalPlayback? = null,
+) : ExternalMediaController {
     val accessFlow = MutableStateFlow(access)
+    val playbackFlow = MutableStateFlow(playback)
     var refreshCalls = 0
+    val commands = mutableListOf<String>()
     override val access: Flow<MediaSessionAccess> = accessFlow
-    override val nowPlaying: Flow<ExternalPlayback?> = MutableStateFlow(null)
+    override val nowPlaying: Flow<ExternalPlayback?> = playbackFlow
     override val listenerComponent: String? = "com.innova.drive/test.Listener"
     override fun refreshAccess() { refreshCalls++ }
     override suspend fun artwork(): ByteArray? = null
-    override suspend fun playPause() = Unit
-    override suspend fun skipNext() = Unit
-    override suspend fun skipPrevious() = Unit
+    override suspend fun playPause() { commands += "playPause" }
+    override suspend fun skipNext() { commands += "next" }
+    override suspend fun skipPrevious() { commands += "previous" }
 }
 
 /** Errors used by the error-state tests. */

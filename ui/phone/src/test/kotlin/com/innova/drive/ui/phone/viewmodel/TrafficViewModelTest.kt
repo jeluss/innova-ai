@@ -122,4 +122,25 @@ class TrafficViewModelTest {
         assertNull(vm.state.value.work)
         assertEquals(TrafficMessage.REMOVED, vm.state.value.message)
     }
+
+    @Test
+    fun `locate - sets the map centre without any traffic request`() = runTest {
+        val vm = vm()
+        keepActive(vm.state)
+        assertFalse(vm.state.value.located)
+        vm.locate()
+        assertTrue(vm.state.value.located)
+        assertEquals(TestData.here, vm.state.value.center)
+        assertTrue(traffic.centers.isEmpty())
+    }
+
+    @Test
+    fun `locate - no permission marks located without a centre`() = runTest {
+        env.granted = emptySet()
+        val vm = vm()
+        keepActive(vm.state)
+        vm.locate()
+        assertTrue(vm.state.value.located)
+        assertNull(vm.state.value.center)
+    }
 }

@@ -143,7 +143,13 @@ class PhoneScreenshotTest {
         capture(name)
     }
 
-    private fun home(name: String, theme: ThemeMode = ThemeMode.DARK, fontScale: Float = 1f) {
+    private fun home(
+        name: String,
+        theme: ThemeMode = ThemeMode.DARK,
+        fontScale: Float = 1f,
+        own: com.innova.drive.ui.car.playback.PlaybackUiState = TestData.samplePlaying(),
+        external: com.innova.drive.ui.phone.home.ExternalNowPlaying = com.innova.drive.ui.phone.home.ExternalNowPlaying(),
+    ) {
         val state = HomeUiState(
             safety = SafetyStates.connectedStopped,
             network = NetworkStatus(online = true, metered = true),
@@ -155,7 +161,7 @@ class PhoneScreenshotTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 PhoneTestTheme(theme) {
-                    HomeScreen(state, TestData.samplePlaying(), {}, {}, {}, {}, {}, {}, {})
+                    HomeScreen(state, own, {}, {}, {}, {}, {}, {}, {}, external = external)
                 }
             }
         }
@@ -169,6 +175,20 @@ class PhoneScreenshotTest {
     @Test fun onboarding_step5_done() = onboarding(OnboardingStep.DONE, "onboarding_5_done")
 
     @Test fun home() = home("home")
+
+    /** INNOVA player idle, Spotify playing (system media session). */
+    @Test fun home_spotify() = home(
+        "home_spotify",
+        own = com.innova.drive.ui.car.playback.PlaybackUiState(connected = true),
+        external = com.innova.drive.ui.phone.home.ExternalNowPlaying(
+            com.innova.drive.core.model.MediaSessionAccess.GRANTED,
+            com.innova.drive.core.model.ExternalPlayback(
+                packageName = "com.spotify.music", appName = "Spotify", title = "Gece Yolu (Akustik)", artist = "Örnek Sanatçı",
+                album = null, durationMs = 214_000, positionMs = 61_000, isPlaying = true, canPlayPause = true,
+                canSkipNext = true, canSkipPrevious = true, artworkKey = null,
+            ),
+        ),
+    )
     @Test fun home_light() = home("home_light", ThemeMode.LIGHT)
     @Test @Config(qualifiers = LANDSCAPE) fun home_landscape() = home("home_landscape")
     @Test fun home_fontScale130() = home("home_font_1_3", fontScale = 1.3f)
@@ -334,7 +354,12 @@ class PhoneScreenshotTest {
 
     @Test
     fun trafficSettings() {
-        val state = TrafficUiState(loaded = true, home = TrafficTestData.place(FavoriteKind.HOME, TrafficTestData.home, "Kadıköy, İstanbul"))
+        val state = TrafficUiState(
+            loaded = true,
+            home = TrafficTestData.place(FavoriteKind.HOME, TrafficTestData.home, "Kadıköy, İstanbul"),
+            center = TestData.here,
+            located = true,
+        )
         rule.setContent {
             PhoneTestTheme {
                 TrafficSettingsScreen(state, TrafficActions({}, {}), {}, { _, _, _ -> true }, {}, {}, {}, onBack = {})

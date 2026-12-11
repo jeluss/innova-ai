@@ -212,4 +212,27 @@ class V3ViewModelTest {
         assertEquals(1, external.refreshCalls)
         assertEquals(CheckStatus.WARNING, vm.state.value.checks.first { it.item == CompatItem.LOCATION_PERMISSION }.status)
     }
+
+    @Test
+    fun externalNowPlaying_followsSession_andRoutesControls() = runTest {
+        val playback = com.innova.drive.core.model.ExternalPlayback(
+            packageName = "com.spotify.music", appName = "Spotify", title = "Şarkı", artist = "Sanatçı", album = null,
+            durationMs = null, positionMs = null, isPlaying = true, canPlayPause = true, canSkipNext = true,
+            canSkipPrevious = true, artworkKey = null,
+        )
+        val external = FakeExternalMediaController(MediaSessionAccess.GRANTED, playback)
+        val vm = com.innova.drive.ui.phone.home.ExternalNowPlayingViewModel(external)
+        keepActive(vm.state)
+        assertEquals(MediaSessionAccess.GRANTED, vm.state.value.access)
+        assertEquals(playback, vm.state.value.playback)
+        vm.playPause()
+        vm.next()
+        vm.previous()
+        vm.refreshAccess()
+        assertEquals(listOf("playPause", "next", "previous"), external.commands)
+        assertEquals(1, external.refreshCalls)
+        external.playbackFlow.value = null
+        assertEquals(null, vm.state.value.playback)
+        assertEquals("com.innova.drive/test.Listener", vm.listenerComponent)
+    }
 }

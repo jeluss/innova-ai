@@ -48,6 +48,7 @@
     <string name="phone_ext_open_spotify">Spotify\'ı aç</string>
     <string name="phone_ext_from">%1$s</string>
     <string name="phone_ext_untitled">Başlık bildirilmedi</string>
+    <string name="phone_np_ext_access">Spotify için bildirim erişimini aç</string>
     <string name="phone_ext_granted">İzin verildi</string>
     <string name="phone_ext_not_granted">İzin yok</string>
     <string name="phone_spotify_advanced">Spotify Client ID (gelişmiş)</string>

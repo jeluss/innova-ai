@@ -10,6 +10,7 @@
     <string name="phone_traffic_no_places">Ev ve iş konumunu kaydedin.</string>
     <string name="phone_traffic_set_places">Ev ve iş konumunu kaydet</string>
     <string name="phone_traffic_maps_failed">Google Maps açılamadı.</string>
+    <string name="phone_traffic_live_map_failed">Harita yüklenemedi</string>
     <string name="phone_traffic_home_target">Ev</string>
     <string name="phone_traffic_work_target">İş</string>
     <string name="phone_traffic_detail_title">Ayrıntılı trafik (TomTom)</string>

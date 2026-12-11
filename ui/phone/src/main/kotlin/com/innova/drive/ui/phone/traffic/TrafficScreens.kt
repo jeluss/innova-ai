@@ -9,7 +9,19 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import com.innova.drive.ui.car.state.WazeEmbed
+import com.innova.drive.ui.car.ui.WazeMapLoad
+import com.innova.drive.ui.car.ui.WazeMapWebView
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -247,8 +259,13 @@ fun TrafficSettingsRoute(onBack: () -> Unit, onOpenKeys: () -> Unit, viewModel: 
     val state by viewModel.state.collectAsStateWithLifecycle()
     var failed by remember { mutableStateOf(false) }
     val actions = rememberTrafficActions(state) { failed = true }
+    LifecycleResumeEffect(viewModel) {
+        viewModel.locate()
+        onPauseOrDispose { }
+    }
     TrafficSettingsScreen(
         state = state,
+        onRetryLocation = viewModel::locate,
         actions = actions,
         mapFailed = failed,
         onMapFailedShown = { failed = false },
@@ -273,6 +290,9 @@ fun TrafficSettingsScreen(
     onBack: (() -> Unit)?,
     mapFailed: Boolean = false,
     onMapFailedShown: () -> Unit = {},
+    onRetryLocation: () -> Unit = {},
+    /** Live traffic map at the top; tests without a WebView can turn it off. */
+    showLiveMap: Boolean = true,
 ) {
     var editing by rememberSaveable { mutableStateOf<FavoriteKind?>(null) }
     PhoneScreen(title = stringResource(R.string.phone_traffic_settings_title), onBack = onBack) {
@@ -286,8 +306,11 @@ fun TrafficSettingsScreen(
                 }
             }
         }
+        if (showLiveMap) {
+            item(key = "live_map") { PhoneTrafficMap(state.center, state.located, onRetryLocation) }
+        }
         item(key = "map") {
-            PrimaryButton(
+            SecondaryButton(
                 stringResource(R.string.phone_traffic_show_map),
                 actions.showMap,
                 icon = PhoneIcons.Map,
@@ -319,6 +342,72 @@ fun TrafficSettingsScreen(
             initialNote = state.place(kind)?.address.orEmpty(),
             onSave = { text, note -> onSaveCoordinates(kind, text, note).also { if (it) editing = null } },
             onDismiss = { editing = null },
+        )
+    }
+}
+
+/**
+ * Waze Live Map (official embed, no key) centred on the position. Re-centres only after moving more than
+ * [WazeEmbed.RECENTER_METERS]; only embed.waze.com pages are shown (links out of the embed do nothing).
+ */
+@Composable
+fun PhoneTrafficMap(center: GeoPoint?, located: Boolean, onRetryLocation: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = InnovaTheme.colors
+    val shape = RoundedCornerShape(InnovaTheme.shapes.large)
+    var shown by remember { mutableStateOf<GeoPoint?>(null) }
+    LaunchedEffect(center) {
+        val c = center ?: return@LaunchedEffect
+        val s = shown
+        if (s == null || s.distanceTo(c) > WazeEmbed.RECENTER_METERS) shown = c
+    }
+    var load by remember { mutableStateOf(WazeMapLoad.LOADING) }
+    var generation by remember { mutableIntStateOf(0) }
+    Box(
+        modifier.fillMaxWidth().height(PhoneMapHeight).clip(shape).background(colors.surface).testTag("phone_traffic_map"),
+        contentAlignment = Alignment.Center,
+    ) {
+        val point = shown
+        when {
+            point == null && !located -> InlineLoading()
+            point == null -> MapMessage(appErrorMessage(AppError.LocationUnavailable), onRetryLocation)
+            load == WazeMapLoad.FAILED -> MapMessage(stringResource(R.string.phone_traffic_live_map_failed)) {
+                load = WazeMapLoad.LOADING
+                generation += 1
+            }
+            else -> {
+                key(generation) {
+                    WazeMapWebView(
+                        url = WazeEmbed.url(point),
+                        allowTextInput = true,
+                        onLoad = { load = it },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                if (load == WazeMapLoad.LOADING) {
+                    InlineLoading(
+                        Modifier
+                            .clip(RoundedCornerShape(InnovaTheme.shapes.medium))
+                            .background(colors.surfaceElevated)
+                            .padding(horizontal = InnovaTheme.spacing.m),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val PhoneMapHeight = 320.dp
+
+@Composable
+private fun MapMessage(text: String, onRetry: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(InnovaTheme.spacing.l)) {
+        Text(text, style = PhoneTheme.typography.body, color = InnovaTheme.colors.textPrimary, modifier = Modifier.testTag("phone_traffic_map_message"))
+        Spacer(Modifier.height(InnovaTheme.spacing.s))
+        GhostButton(
+            stringResource(com.innova.drive.core.design.R.string.innova_retry),
+            onRetry,
+            icon = InnovaIcons.Refresh,
+            modifier = Modifier.testTag("phone_traffic_map_retry"),
         )
     }
 }
