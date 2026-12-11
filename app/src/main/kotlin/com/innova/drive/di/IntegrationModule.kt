@@ -64,8 +64,14 @@ object IntegrationModule {
 }
 
 /** Adapts the car module's permission-safe location source to the car UI contract. */
-class CarUiLocationAdapter @Inject constructor(private val source: CarLocationSource) : CarUiLocationSource {
-    override suspend fun current(): GeoPoint? = (source.current() as? DataResult.Success)?.data
+class CarUiLocationAdapter @Inject constructor(
+    private val source: CarLocationSource,
+    private val locationProvider: com.innova.drive.core.location.LocationProvider,
+) : CarUiLocationSource {
+    /** Recent fused/last-known fix at once; the car module's stricter source only when none is usable. */
+    override suspend fun current(): GeoPoint? =
+        (locationProvider.quickLocation() as? DataResult.Success)?.data?.point
+            ?: (source.current() as? DataResult.Success)?.data
 
     /** Low-power polling while collected (UI screens only collect while visible). */
     override val updates: Flow<GeoPoint?> = flow {

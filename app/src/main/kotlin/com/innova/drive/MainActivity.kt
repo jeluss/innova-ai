@@ -20,4 +20,9 @@ class MainActivity : ComponentActivity() {
             InnovaPhoneApp(onOpenCarPreview = { startActivity(CarPreviewActivity.intent(this)) })
         }
     }
+
+    override fun onStart() {
+        super.onStart()
+        (application as InnovaApplication).prefetchNearby()
+    }
 }
