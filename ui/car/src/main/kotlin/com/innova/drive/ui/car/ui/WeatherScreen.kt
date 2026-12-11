@@ -166,7 +166,7 @@ private fun RiskBlock(risk: RoadRiskEstimate) {
 }
 
 /**
- * Traffic block. No TomTom key (the default) → [KeylessTrafficCard] (Google Maps traffic, Ev/İş routes), never a
+ * Traffic block. No TomTom key (the default) → nothing here (live traffic is the Trafik section), never a
  * "key required" error. With a key: TomTom flow + incidents.
  */
 @Composable
@@ -185,11 +185,8 @@ private fun TrafficBlock(
         is UiState.Failed -> {
             val e = state.error
             if (e is AppError.MissingApiKey || e is AppError.InvalidApiKey) {
-                KeylessTrafficCard(
-                    favorites = favorites,
-                    center = center,
-                    note = if (e is AppError.InvalidApiKey) stringResource(R.string.car_traffic_invalid_key_note) else null,
-                )
+                // No key: live traffic lives in the Trafik section (Waze map); nothing to show here.
+                Unit
             } else {
                 InfoBlock(InnovaIcons.Traffic, stringResource(R.string.car_weather_traffic), tint = colors.warning) {
                     BlockLine(appErrorMessage(e))

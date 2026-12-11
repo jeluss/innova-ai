@@ -200,8 +200,6 @@ class CarScreenshotTest {
     @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun traffic_1280x720() = traffic("traffic_1280x720")
     @Test @Config(qualifiers = "w1920dp-h720dp-land-mdpi") fun traffic_1920x720() = traffic("traffic_1920x720")
     @Test @Config(qualifiers = "w700dp-h480dp-land-mdpi") fun traffic_cn7700x480() = traffic("traffic_cn7_700x480")
-    @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun trafficNoPlaces_800x480() = trafficNoPlaces("traffic_no_places_800x480")
-    @Test @Config(qualifiers = "w700dp-h480dp-land-mdpi") fun trafficNoPlaces_cn7700x480() = trafficNoPlaces("traffic_no_places_cn7_700x480")
     @Test @Config(qualifiers = "w914dp-h411dp-land-mdpi") fun homeIdle_914x411() = homeIdle("home_idle_914x411")
     @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun homeIdle_800x480() = homeIdle("home_idle_800x480")
     @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeIdle_1280x720() = homeIdle("home_idle_1280x720")

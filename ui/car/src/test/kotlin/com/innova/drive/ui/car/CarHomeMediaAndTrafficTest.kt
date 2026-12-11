@@ -134,11 +134,11 @@ class CarHomeMediaAndTrafficTest {
         assertTrue(tagExists("waze_map_webview"))
         assertFalse(exists("Video yalnızca park halindeyken", substring = true))
         assertTrue(exists("Konumum"))
-        assertTrue(tagExists("traffic_no_places"))
+        assertFalse(tagExists("traffic_home"))
     }
 
     @Test
-    fun traffic_withPlaces_offersHomeAndWork() {
+    fun traffic_withPlaces_stillShowsMapOnly() {
         val favorites = FakeFavorites(
             listOf(
                 FavoriteLocation(1, FavoriteKind.HOME, "Ev", TestData.here, null),
@@ -147,9 +147,9 @@ class CarHomeMediaAndTrafficTest {
         )
         rule.setContent { TestCarApp(fakeDeps(favorites = favorites), CarNavState(CarSection.TRAFFIC)) }
         rule.waitForIdle()
-        rule.onNodeWithTag("traffic_home").assertExists()
-        rule.onNodeWithTag("traffic_work").assertExists()
-        assertFalse(tagExists("traffic_no_places"))
+        assertTrue(tagExists("traffic_map"))
+        assertFalse(tagExists("traffic_home"))
+        assertFalse(tagExists("traffic_work"))
     }
 
     @Test

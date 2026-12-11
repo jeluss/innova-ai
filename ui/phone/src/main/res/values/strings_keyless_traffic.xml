@@ -28,7 +28,7 @@
 
     <!-- Ayarlar › Trafik -->
     <string name="phone_traffic_settings_title">Trafik</string>
-    <string name="phone_traffic_settings_row_sub">Ev ve iş konumu</string>
+    <string name="phone_traffic_settings_row_sub">Canlı trafik haritası</string>
     <string name="phone_traffic_places_title">Kayıtlı yerler</string>
     <string name="phone_traffic_home">Ev</string>
     <string name="phone_traffic_work">İş</string>

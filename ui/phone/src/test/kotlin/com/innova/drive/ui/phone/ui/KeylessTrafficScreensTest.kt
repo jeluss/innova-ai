@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertTextContains
@@ -54,84 +55,41 @@ class KeylessTrafficScreensTest {
     private val actions = TrafficActions(showMap = { events += "map" }, routeTo = { events += "route:${it.name}" })
 
     @Test
-    fun homeCard_withoutKeyOrPlaces_offersMapAndPlaces_neverMentionsKeys() {
-        rule.setContent { PhoneTestTheme { TrafficCard(TrafficUiState(loaded = true), actions, onOpenSettings = { events += "settings" }) } }
+    fun homeCard_offersMapOnly_neverMentionsKeysOrPlaces() {
+        val state = TrafficUiState(
+            loaded = true,
+            home = TrafficTestData.place(FavoriteKind.HOME, TrafficTestData.home),
+        )
+        rule.setContent { PhoneTestTheme { TrafficCard(state, actions, onOpenSettings = { events += "settings" }) } }
         rule.onNodeWithTag("traffic_show_map").assertTextContains("Harita").performClick()
-        rule.onNodeWithTag("traffic_set_places").performClick()
-        assertEquals(listOf("map", "settings"), events)
+        assertEquals(listOf("map"), events)
+        assertEquals(0, rule.onAllNodesWithTag("traffic_route_HOME").fetchSemanticsNodes().size)
+        assertEquals(0, rule.onAllNodesWithTag("traffic_set_places").fetchSemanticsNodes().size)
         assertEquals(0, count("anahtar"))
-        assertEquals(0, count("API"))
         assertEquals(0, count("TomTom"))
     }
 
     @Test
-    fun homeCard_withPlaces_routesToHomeAndWork() {
-        val state = TrafficUiState(
-            loaded = true,
-            home = TrafficTestData.place(FavoriteKind.HOME, TrafficTestData.home),
-            work = TrafficTestData.place(FavoriteKind.WORK, TrafficTestData.work),
-        )
-        rule.setContent { PhoneTestTheme { TrafficCard(state, actions, onOpenSettings = {}) } }
-        rule.onNodeWithText("Eve").performClick()
-        rule.onNodeWithText("İşe").performClick()
-        assertEquals(listOf("route:HOME", "route:WORK"), events)
-    }
-
-    @Test
-    fun trafficSettings_coordinatesValidatedAndAdvancedLineOnlyHere() {
-        val saved = mutableListOf<Triple<FavoriteKind, String, String?>>()
-        rule.setContent {
-            PhoneTestTheme {
-                TrafficSettingsScreen(
-                    state = TrafficUiState(loaded = true),
-                    actions = actions,
-                    onSaveCurrent = { events += "current:${it.name}" },
-                    onSaveCoordinates = { k, t, n -> (com.innova.drive.core.model.CoordinateText.parse(t) != null).also { ok -> if (ok) saved += Triple(k, t, n) } },
-                    onRemove = {},
-                    onMessageShown = {},
-                    onOpenKeys = { events += "keys" },
-                    onBack = {},
-                )
-            }
-        }
-        rule.onNodeWithTag("save_current_HOME").performClick()
-        rule.onNodeWithTag("enter_coordinates_WORK").performClick()
-        rule.onNodeWithTag("field_coordinates").performTextInput("Levent")
-        rule.onNodeWithTag("coordinates_save").performClick()
-        rule.onNodeWithText("Geçerli bir koordinat girin (ör. 41.0123, 29.0456).").assertIsDisplayed()
-        assertTrue(saved.isEmpty())
-        rule.onNodeWithText("Vazgeç").performClick()
-        rule.waitForIdle()
-        rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("traffic_advanced_keys"))
-        rule.onNodeWithText("Ayrıntılı trafik (TomTom)").assertIsDisplayed()
-        rule.onNodeWithTag("traffic_advanced_keys").performClick()
-        assertEquals(listOf("current:HOME", "keys"), events)
-    }
-
-    @Test
-    fun trafficSettings_validCoordinatesSave() {
-        val saved = mutableListOf<Triple<FavoriteKind, String, String?>>()
+    fun trafficSettings_noPlacesSection_advancedLineOnlyHere() {
         rule.setContent {
             PhoneTestTheme {
                 TrafficSettingsScreen(
                     state = TrafficUiState(loaded = true),
                     actions = actions,
                     onSaveCurrent = {},
-                    onSaveCoordinates = { k, t, n -> saved += Triple(k, t, n); true },
+                    onSaveCoordinates = { _, _, _ -> true },
                     onRemove = {},
                     onMessageShown = {},
-                    onOpenKeys = {},
+                    onOpenKeys = { events += "keys" },
                     onBack = {},
+                    showLiveMap = false,
                 )
             }
         }
-        rule.onNodeWithTag("enter_coordinates_WORK").performClick()
-        rule.onNodeWithTag("field_coordinates").performTextInput("41.0765, 29.0122")
-        rule.onNodeWithTag("field_note").performTextInput("Ofis")
-        rule.onNodeWithTag("coordinates_save").performClick()
-        rule.waitForIdle()
-        assertEquals(listOf(Triple(FavoriteKind.WORK, "41.0765, 29.0122", "Ofis")), saved)
-        assertEquals(0, rule.onAllNodesWithText("Geçerli bir koordinat", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, rule.onAllNodesWithTag("place_HOME").fetchSemanticsNodes().size)
+        rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("traffic_advanced_keys"))
+        rule.onNodeWithTag("traffic_advanced_keys").performClick()
+        assertEquals(listOf("keys"), events)
     }
 
     @Test

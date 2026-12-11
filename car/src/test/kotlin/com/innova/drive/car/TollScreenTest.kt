@@ -133,13 +133,9 @@ class TollScreenTest {
     )
 
     @Test
-    fun tollTileSitsBehindMoreOnSmallGrids() {
+    fun tollTileIsOnTheHomeGrid() {
         val grid = template(HomeScreen(carContext, t.deps)) as GridTemplate
-        val more = grid.singleList!!.items.last() as GridItem
-        assertEquals("Diğer", more.title.toString())
-        more.onClickDelegate!!.sendClick(noopCallback)
-        val moreGrid = template(pushed().last() as MoreTilesScreen) as GridTemplate
-        val tile = moreGrid.singleList!!.items.map { it as GridItem }.single { it.title.toString() == "Geçiş ücreti" }
+        val tile = grid.singleList!!.items.map { it as GridItem }.single { it.title.toString() == "Geçiş ücreti" }
         tile.onClickDelegate!!.sendClick(noopCallback)
         assertTrue(pushed().last() is TollScreen)
     }

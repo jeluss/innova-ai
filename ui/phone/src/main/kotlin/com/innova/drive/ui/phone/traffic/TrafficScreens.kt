@@ -174,27 +174,6 @@ fun TrafficCard(state: TrafficUiState, actions: TrafficActions, onOpenSettings: 
                 icon = PhoneIcons.Map,
                 modifier = Modifier.weight(1f).testTag("traffic_show_map"),
             )
-            if (state.home != null) {
-                SecondaryButton(
-                    stringResource(R.string.phone_traffic_home_short),
-                    { actions.routeTo(FavoriteKind.HOME) },
-                    icon = InnovaIcons.Home,
-                    modifier = Modifier.weight(1f).testTag("traffic_route_HOME"),
-                )
-            }
-            if (state.work != null) {
-                SecondaryButton(
-                    stringResource(R.string.phone_traffic_work_short),
-                    { actions.routeTo(FavoriteKind.WORK) },
-                    icon = InnovaIcons.Navigate,
-                    modifier = Modifier.weight(1f).testTag("traffic_route_WORK"),
-                )
-            }
-        }
-        if (!state.hasPlaces && state.loaded) {
-            Spacer(Modifier.height(InnovaTheme.spacing.s))
-            Text(stringResource(R.string.phone_traffic_no_places), style = type.bodySmall, color = colors.textSecondary)
-            GhostButton(stringResource(R.string.phone_traffic_set_places), onOpenSettings, icon = InnovaIcons.Places, modifier = Modifier.testTag("traffic_set_places"))
         }
         state.detail?.let { TrafficDetail(it) }
     }
@@ -294,7 +273,6 @@ fun TrafficSettingsScreen(
     /** Live traffic map at the top; tests without a WebView can turn it off. */
     showLiveMap: Boolean = true,
 ) {
-    var editing by rememberSaveable { mutableStateOf<FavoriteKind?>(null) }
     PhoneScreen(title = stringResource(R.string.phone_traffic_settings_title), onBack = onBack) {
         val msg = state.message
         if (msg != null || mapFailed) {
@@ -317,13 +295,6 @@ fun TrafficSettingsScreen(
                 modifier = Modifier.fillMaxWidth().testTag("traffic_show_map"),
             )
         }
-        item(key = "places") {
-            SettingsGroup(stringResource(R.string.phone_traffic_places_title)) {
-                PlaceBlock(FavoriteKind.HOME, state, onSaveCurrent, { editing = FavoriteKind.HOME }, onRemove, actions)
-                GroupDivider()
-                PlaceBlock(FavoriteKind.WORK, state, onSaveCurrent, { editing = FavoriteKind.WORK }, onRemove, actions)
-            }
-        }
         item(key = "advanced") {
             SettingsGroup(stringResource(R.string.phone_settings_advanced_group)) {
                 ListRow(
@@ -335,14 +306,6 @@ fun TrafficSettingsScreen(
                 )
             }
         }
-    }
-    editing?.let { kind ->
-        CoordinatesDialog(
-            kind = kind,
-            initialNote = state.place(kind)?.address.orEmpty(),
-            onSave = { text, note -> onSaveCoordinates(kind, text, note).also { if (it) editing = null } },
-            onDismiss = { editing = null },
-        )
     }
 }
 

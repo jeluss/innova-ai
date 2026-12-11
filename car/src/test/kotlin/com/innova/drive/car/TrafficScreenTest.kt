@@ -71,13 +71,11 @@ class TrafficScreenTest {
     }
 
     @Test
-    fun homeTileOpensTrafficScreen() {
+    fun homeGridHasNoTrafficTile() {
         val screen = HomeScreen(carContext, t.deps)
         ScreenController(screen).moveToState(Lifecycle.State.RESUMED)
         val grid = screen.onGetTemplate() as GridTemplate
-        val tile = grid.singleList!!.items.map { it as GridItem }.single { it.title.toString() == "Trafik" }
-        tile.onClickDelegate!!.sendClick(noop)
-        assertTrue(carContext.getCarService(TestScreenManager::class.java).screensPushed.last() is TrafficScreen)
+        assertTrue(grid.singleList!!.items.map { (it as GridItem).title.toString() }.none { it == "Trafik" })
     }
 
     @Test
