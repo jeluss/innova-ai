@@ -68,7 +68,14 @@ fun WazeMapWebView(
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val target = request.url?.toString()
                     // true = refused. Nothing leaves the embed and nothing is opened elsewhere.
-                    return if (request.isForMainFrame) !WazeEmbed.isAllowedPage(target) else !WazeEmbed.isAllowedSubFrame(target)
+                    if (!request.isForMainFrame) return !WazeEmbed.isAllowedSubFrame(target)
+                    if (WazeEmbed.isAllowedPage(target)) return false
+                    // The embed itself redirecting elsewhere means there is no map to show: say so instead of spinning.
+                    if (request.isRedirect) {
+                        failed = true
+                        latestOnLoad(WazeMapLoad.FAILED)
+                    }
+                    return true
                 }
 
                 override fun onPageStarted(view: WebView, pageUrl: String?, favicon: Bitmap?) {

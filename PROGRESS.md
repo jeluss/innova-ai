@@ -91,6 +91,15 @@ Local: 507 unit tests, 0 failures; debug APK build.
   (landscape immersive, gate always wins).
 - ⬜ Not verified on the S21 or the CN7.
 
+## Spotify on Home, Waze traffic map, browser → Google (UI agent, 2026-12-10)
+- ✅ Car Home hero / phone "Şu an çalıyor": our player while it plays, else the system media session (Spotify …)
+  with working controls (`homeMediaSource`, shared `ExternalMediaState`); idle points to notification access.
+- ✅ Car Trafik section (Home dock / Tümü) + phone Ayarlar › Trafik: Waze Live Map embed (no key, checked
+  2026-12-10, API_RESEARCH §14), only embed.waze.com pages, no keyboard on the car, re-centre > 1 km / ≥ 60 s.
+  Not gated by park state (read-only map).
+- ✅ Tarayıcı starts on / home button → Google; YouTube kiosk unchanged.
+- ⬜ Waze embed inside a WebView, Spotify session on Home: not verified on the S21 or the CN7.
+
 ## Open follow-ups
 - Orchestrator: ARCHITECTURE.md §3 ("missing key → 'Anahtar gerekli'") and DESIGN.md weather screen ("TomTom
   anahtarı gerekli" state) are outdated for traffic — traffic now renders the keyless view.

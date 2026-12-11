@@ -88,7 +88,9 @@ Media errors are mapped by `StreamErrors` to one line per failure kind; raw Medi
 reach the screen.
 
 ## Screens (car)
-- **Home**: media hero (artwork, title / artist, big transport; idle = "Çalan bir şey yok" + "Radyoyu aç"), a
+- **Home**: media hero (artwork, title / artist, big transport; our player while it plays, else what another app
+  such as Spotify reports through the system media session, with its app name and controls; idle = "Çalan bir şey
+  yok" + "Radyoyu aç", plus a one-line pointer to notification access on the phone when missing and it fits), a
   glance column (speed sign when known, temperature + condition + road risk, best fuel price with station) and
   one dock row of 3–6 single-word shortcuts (Medya, Yakıt, Hava, Trafik, YouTube, …) ending in "Tümü", which
   opens the all-apps grid (adds Yolculuk, Yakınımda, Eczane, Deprem, Ayarlar). No loading placeholder card.
@@ -100,9 +102,13 @@ reach the screen.
 - **TV**: channel list + 16:9 player + now / next. Full-screen button → chrome-less player; a tap shows a minimal
   overlay (exit, channel down / play-pause / channel up) that hides after 4 s. Back leaves full screen first;
   the gate closing stops the stream and leaves full screen.
-- **Tarayıcı** (park only, behind the same `VideoGate` as video): back, forward, reload, home, address/search
-  with the car keyboard, bookmarks (YouTube, Google, tabii by default; user can add/remove). The WebView leaves
-  composition as soon as the gate closes.
+- **Tarayıcı** (park only, behind the same `VideoGate` as video): starts on Google; back, forward, reload, home
+  (Google), address/search with the car keyboard, bookmarks (Google, YouTube, tabii by default; user can
+  add/remove). The WebView leaves composition as soon as the gate closes.
+- **Trafik** (Home dock / Tümü; not in the rail): Waze Live Map embed (no key) as the main content in a radius-16
+  pane, centred on the position and re-centred only after > 1 km (and ≥ 60 s); side column Ev / İş / Konumum.
+  Visible while driving: read-only map, no keyboard (WebView never takes focus), only embed.waze.com pages.
+  States: loading chip, "Harita yüklenemedi" + "Tekrar dene", location error + retry.
 - **Fuel**: fuel tabs, one cycling sort chip, station list (time for station prices, kind pill for averages).
   Wide panels: detail pane with "Rota"; 800×480 / CN7: the selected station opens in place (all prices + "Rota").
 - **Weather & road**: current, road-risk card, traffic card, hourly strip, sun, trip summary.
