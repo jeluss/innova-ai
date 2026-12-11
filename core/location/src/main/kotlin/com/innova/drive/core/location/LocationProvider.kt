@@ -50,9 +50,31 @@ interface LocationProvider {
     suspend fun currentLocation(maxAgeMs: Long = 60_000, timeoutMs: Long = 10_000): DataResult<LocationFix>
 
     /**
+     * Fast fix for "near me" screens and cache warming: a cached fix (fused or platform last-known) is returned at once
+     * when it is recent enough — ≤ [maxAgeMs] if it was taken while slow/stationary, ≤ [movingMaxAgeMs] if it reported a
+     * speed above ~18 km/h (the car has moved on since) — and its accuracy is ≤ [maxAccuracyMeters]. Only otherwise does
+     * it wait for a fresh fix, at most [timeoutMs]. The fix keeps its own time (`LocationFix.timeMillis`).
+     */
+    suspend fun quickLocation(
+        maxAgeMs: Long = QUICK_MAX_AGE_MS,
+        movingMaxAgeMs: Long = QUICK_MOVING_MAX_AGE_MS,
+        maxAccuracyMeters: Float = QUICK_MAX_ACCURACY_M,
+        timeoutMs: Long = QUICK_TIMEOUT_MS,
+    ): DataResult<LocationFix> = currentLocation(movingMaxAgeMs, timeoutMs)
+
+    /**
      * Continuous updates, active only while collected (unregistered on cancellation). Balanced power by
      * default; [highAccuracy] uses GPS (trip recording). Emits one [DataResult.Error] and completes when
      * permission is missing.
      */
     fun locationUpdates(intervalMs: Long = 5_000, highAccuracy: Boolean = false): Flow<DataResult<LocationFix>>
+
+    companion object {
+        const val QUICK_MAX_AGE_MS = 5 * 60_000L
+        const val QUICK_MOVING_MAX_AGE_MS = 30_000L
+        const val QUICK_MAX_ACCURACY_M = 500f
+        const val QUICK_TIMEOUT_MS = 5_000L
+        /** Above this speed a cached fix is treated as "moving" (≈ 18 km/h). */
+        const val MOVING_SPEED_MS = 5f
+    }
 }

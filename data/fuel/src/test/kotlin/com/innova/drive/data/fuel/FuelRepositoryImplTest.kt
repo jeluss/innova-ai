@@ -1,5 +1,6 @@
 package com.innova.drive.data.fuel
 
+import app.cash.turbine.test
 import com.innova.drive.core.common.Backoff
 import com.innova.drive.core.common.TimeSource
 import com.innova.drive.core.model.AppError
@@ -69,9 +70,11 @@ class FuelRepositoryImplTest {
         override val displayName = id
         var calls = 0
         var fail = false
+        var delayMs = 0L
         val regions = mutableListOf<FuelRegion>()
         override suspend fun fetch(region: FuelRegion, nowMillis: Long): Map<String, List<FuelPrice>> {
             calls++
+            if (delayMs > 0) kotlinx.coroutines.delay(delayMs)
             regions += region
             if (fail) throw IOException("down")
             return prices.mapValues { (_, m) -> m.map { (t, p) -> FuelPrice(t, BigDecimal(p), kind, Instant.ofEpochMilli(nowMillis), id) } }
@@ -94,7 +97,7 @@ class FuelRepositoryImplTest {
     @After fun stop() = server.shutdown()
 
     private fun repo() = FuelRepositoryImpl(
-        OverpassClient(client(), json, OverpassConfig(listOf(server.url("/api/interpreter"))), Backoff(5, 10), maxRounds = 1),
+        OverpassClient(client(), json, OverpassConfig.of(listOf(server.url("/api/interpreter"))), Backoff(5, 10), maxRounds = 1),
         cache,
         FuelPriceService(geocoder, cache, listOf(shell, epdk), TimeSource { now }),
         memory,
@@ -220,5 +223,65 @@ class FuelRepositoryImplTest {
     private fun <T> assertNotNullAndGet(v: T?): T {
         assertNotNull(v)
         return v!!
+    }
+
+    @Test fun slowPriceSourceDoesNotHoldTheList() = runTest {
+        server.enqueue(MockResponse().setBody(overpass))
+        shell.delayMs = 2_000
+        val service = FuelPriceService(geocoder, cache, listOf(shell, epdk), TimeSource { now }).also { it.waitMs = 300 }
+        val repo = FuelRepositoryImpl(
+            OverpassClient(client(), json, OverpassConfig.of(listOf(server.url("/api/interpreter"))), Backoff(5, 10), maxRounds = 1),
+            cache, service, memory, settings, TimeSource { now },
+        )
+        val started = System.nanoTime()
+        val list = (repo.nearbyStations(FuelQuery(center, radiusMeters = 3_000)) as DataResult.Success).data
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 1_500)
+        // Shell's own page is late → only EPDK's labelled province average for now, never a guessed distributor price.
+        assertEquals(PriceKind.REGIONAL_AVERAGE, list.first { it.brand == "shell" }.priceFor(FuelType.GASOLINE)!!.kind)
+        assertEquals(PriceKind.REGIONAL_AVERAGE, list.first { it.id == "osm:node/2" }.priceFor(FuelType.GASOLINE)!!.kind)
+        // The slow answer still lands in the cache and is used next time.
+        Thread.sleep(2_500)
+        val next = (repo.nearbyStations(FuelQuery(center, radiusMeters = 3_000)) as DataResult.Success).data
+        assertEquals(PriceKind.BRAND_DISTRICT, next.first { it.brand == "shell" }.priceFor(FuelType.GASOLINE)!!.kind)
+        assertEquals(BigDecimal("72.50"), next.first { it.brand == "shell" }.priceFor(FuelType.GASOLINE)!!.pricePerLiter)
+        assertEquals(1, shell.calls)
+    }
+
+    @Test fun observeEmitsCachedStationsWithCachedPricesThenRefresh() = runTest {
+        server.enqueue(MockResponse().setBody(overpass))
+        val repo = repo()
+        repo.nearbyStations(FuelQuery(center, radiusMeters = 3_000))
+        now += 60 * 60_000L // stations expired (10 min TTL), prices still fresh (6 h)
+        server.enqueue(MockResponse().setBody(overpass))
+        repo.observeNearbyStations(FuelQuery(center, radiusMeters = 3_000)).test {
+            val cached = awaitItem() as DataResult.Success
+            assertTrue(cached.provenance.fromCache)
+            assertEquals(BigDecimal("72.50"), cached.data.first { it.brand == "shell" }.priceFor(FuelType.GASOLINE)!!.pricePerLiter)
+            val fresh = awaitItem() as DataResult.Success
+            assertTrue(!fresh.provenance.fromCache)
+            awaitComplete()
+        }
+        assertEquals(2, server.requestCount)
+        assertEquals(1, shell.calls)
+    }
+
+    @Test fun observeWithEverythingFreshEmitsOnce() = runTest {
+        server.enqueue(MockResponse().setBody(overpass))
+        val repo = repo()
+        repo.nearbyStations(FuelQuery(center, radiusMeters = 3_000))
+        repo.observeNearbyStations(FuelQuery(center, radiusMeters = 3_000)).test {
+            assertTrue((awaitItem() as DataResult.Success).provenance.fromCache)
+            awaitComplete()
+        }
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test fun prefetchWarmsDefaultQuery() = runTest {
+        server.enqueue(MockResponse().setBody(overpass))
+        val repo = repo()
+        repo.prefetch(center)
+        val r = repo.nearbyStations(FuelQuery(center)) as DataResult.Success
+        assertTrue(r.provenance.fromCache)
+        assertEquals(1, server.requestCount)
     }
 }

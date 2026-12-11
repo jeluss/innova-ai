@@ -2,6 +2,7 @@ package com.innova.drive.core.network.geocode
 
 import com.innova.drive.core.common.TimeSource
 import com.innova.drive.core.model.GeoPoint
+import com.innova.drive.core.network.CacheStore
 import com.innova.drive.core.network.fetchJson
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -86,45 +87,76 @@ fun interface ReverseGeocoder {
     suspend fun reverse(point: GeoPoint): ReverseGeocode?
 }
 
-data class NominatimConfig(val baseUrl: HttpUrl = "https://nominatim.openstreetmap.org/".toHttpUrl(), val minIntervalMs: Long = 1_100)
+data class NominatimConfig(
+    val baseUrl: HttpUrl = "https://nominatim.openstreetmap.org/".toHttpUrl(),
+    val minIntervalMs: Long = 1_100,
+    /** Administrative boundaries rarely change; a cell's answer is reused this long from disk. */
+    val diskTtlMs: Long = 30L * 24 * 60 * 60_000L,
+)
+
+/** Disk form of a reverse result; [value] null = "no address here" (sea, …), which is worth remembering too. */
+@Serializable
+data class CachedReverseGeocode(val value: ReverseGeocode? = null)
 
 /**
  * Nominatim reverse geocoder honouring the OSMF usage policy: identifying User-Agent (set globally in
- * NetworkModule), at most one request per second process-wide, results cached in memory per ~1 km cell.
+ * NetworkModule), at most one request per second process-wide, results cached per ~1 km cell in memory and — when a
+ * [cache] is given — on disk for [NominatimConfig.diskTtlMs], so the province/district of known places resolves
+ * instantly after a restart (pharmacy duty list, fuel region, weather place name).
  */
 class NominatimClient(
     private val okHttp: OkHttpClient,
     private val json: Json,
     private val time: TimeSource,
     private val config: NominatimConfig = NominatimConfig(),
+    private val cache: CacheStore? = null,
 ) : ReverseGeocoder {
     private val gate = Mutex()
+    private val memoLock = Any()
     private var lastRequestAt = 0L
     private val memo = object : LinkedHashMap<String, ReverseGeocode?>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ReverseGeocode?>?) = size > 64
     }
 
-    override suspend fun reverse(point: GeoPoint): ReverseGeocode? = gate.withLock {
+    private fun memoLookup(cell: String): Pair<Boolean, ReverseGeocode?> = synchronized(memoLock) {
+        memo.containsKey(cell) to memo[cell]
+    }
+
+    private fun remember(cell: String, value: ReverseGeocode?) = synchronized(memoLock) { memo[cell] = value }
+
+    override suspend fun reverse(point: GeoPoint): ReverseGeocode? {
         val cell = String.format(Locale.US, "%.2f,%.2f", point.latitude, point.longitude)
-        if (memo.containsKey(cell)) return@withLock memo[cell]
-        val wait = lastRequestAt + config.minIntervalMs - time.nowMillis()
-        if (wait > 0) delay(wait)
-        val url = config.baseUrl.newBuilder()
-            .addPathSegment("reverse")
-            .addQueryParameter("format", "jsonv2")
-            .addQueryParameter("lat", String.format(Locale.US, "%.5f", point.latitude))
-            .addQueryParameter("lon", String.format(Locale.US, "%.5f", point.longitude))
-            .addQueryParameter("zoom", "14")
-            .addQueryParameter("addressdetails", "1")
-            .addQueryParameter("accept-language", "tr")
-            .build()
-        try {
-            val response = okHttp.fetchJson(Request.Builder().url(url).build(), json, NominatimReverseResponse.serializer())
-            val result = if (response.error != null || response.address == null) null else ReverseGeocode.from(response)
-            memo[cell] = result
-            result
-        } finally {
-            lastRequestAt = time.nowMillis()
+        memoLookup(cell).let { (hit, value) -> if (hit) return value }
+        val diskKey = "geocode:reverse:v1:$cell"
+        cache?.read(diskKey, CachedReverseGeocode.serializer())?.let { entry ->
+            if (entry.ageMillis(time.nowMillis()) in 0 until config.diskTtlMs) {
+                remember(cell, entry.value.value)
+                return entry.value.value
+            }
+        }
+        return gate.withLock {
+            // Another caller may have resolved this cell while we waited for the gate.
+            memoLookup(cell).let { (hit, value) -> if (hit) return@withLock value }
+            val wait = lastRequestAt + config.minIntervalMs - time.nowMillis()
+            if (wait > 0) delay(wait)
+            val url = config.baseUrl.newBuilder()
+                .addPathSegment("reverse")
+                .addQueryParameter("format", "jsonv2")
+                .addQueryParameter("lat", String.format(Locale.US, "%.5f", point.latitude))
+                .addQueryParameter("lon", String.format(Locale.US, "%.5f", point.longitude))
+                .addQueryParameter("zoom", "14")
+                .addQueryParameter("addressdetails", "1")
+                .addQueryParameter("accept-language", "tr")
+                .build()
+            try {
+                val response = okHttp.fetchJson(Request.Builder().url(url).build(), json, NominatimReverseResponse.serializer())
+                val result = if (response.error != null || response.address == null) null else ReverseGeocode.from(response)
+                remember(cell, result)
+                cache?.write(diskKey, CachedReverseGeocode(result), CachedReverseGeocode.serializer(), time.nowMillis())
+                result
+            } finally {
+                lastRequestAt = time.nowMillis()
+            }
         }
     }
 }

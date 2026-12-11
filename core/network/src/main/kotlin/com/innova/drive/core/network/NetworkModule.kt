@@ -18,6 +18,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.serialization.json.Json
 import okhttp3.Cache
+import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 
 @Module
@@ -38,10 +39,13 @@ object NetworkModule {
     @Provides @Singleton
     fun okHttp(@ApplicationContext context: Context): OkHttpClient = OkHttpClient.Builder()
         .cache(Cache(File(context.cacheDir, "http"), 50L * 1024 * 1024))
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .writeTimeout(20, TimeUnit.SECONDS)
-        .callTimeout(45, TimeUnit.SECONDS)
+        // One shared pool: keep-alive connections to the ~10 hosts we use are reused (no TLS handshake per request).
+        .connectionPool(ConnectionPool(10, 5, TimeUnit.MINUTES))
+        // Fail fast and fall back to the cache instead of leaving a screen on a spinner for half a minute.
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(30, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .addInterceptor { chain ->
             val req = chain.request()
@@ -59,14 +63,20 @@ object NetworkModule {
 
     @Provides @Singleton
     fun overpassClient(okHttp: OkHttpClient, json: Json): OverpassClient = OverpassClient(
-        // Overpass queries carry [timeout:25]; give the server a little longer than that.
-        okHttp.newBuilder().readTimeout(35, TimeUnit.SECONDS).callTimeout(60, TimeUnit.SECONDS).build(),
+        // Queries carry [timeout:10..15]; each instance attempt is capped by OverpassConfig.attemptTimeoutMs and slow
+        // instances are hedged, so the socket timeouts are only a backstop.
+        okHttp.newBuilder().connectTimeout(5, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build(),
         json,
         OverpassConfig.DEFAULT,
     )
 
     @Provides @Singleton
-    fun nominatimClient(okHttp: OkHttpClient, json: Json, time: TimeSource): NominatimClient = NominatimClient(okHttp, json, time)
+    fun nominatimClient(okHttp: OkHttpClient, json: Json, time: TimeSource, cache: CacheStore): NominatimClient = NominatimClient(
+        okHttp.newBuilder().readTimeout(8, TimeUnit.SECONDS).callTimeout(12, TimeUnit.SECONDS).build(),
+        json,
+        time,
+        cache = cache,
+    )
 
     @Provides
     fun reverseGeocoder(client: NominatimClient): ReverseGeocoder = client

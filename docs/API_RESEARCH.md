@@ -98,9 +98,36 @@ Station sample (trimmed):
 
 | | |
 |---|---|
-| Endpoints (in failover order) | `https://overpass-api.de/api/interpreter`, `https://maps.mail.ru/osm/tools/overpass/api/interpreter`, `https://overpass.kumi.systems/api/interpreter` |
+| Endpoints (preference order, re-ranked at runtime by health) | `https://overpass-api.de/api/interpreter`, `https://ovp.dresel.systems/api/interpreter` (Geofabrik "Europe" extract — used only for points inside 34–72 °N / 25 °W–45 °E), `https://maps.mail.ru/osm/tools/overpass/api/interpreter` |
 | Auth | none |
-| Limits / terms | overpass-api.de: ~10 000 queries/day and ≤ 2 concurrent slots per IP; HTTP 429 when slots are exhausted, 504 when overloaded. Data © OpenStreetMap contributors, ODbL — attribution required. |
+| Limits / terms | overpass-api.de: ~10 000 queries/day and ≤ 2 concurrent slots per IP; HTTP 429 when slots are exhausted, 504 when overloaded; "usage in commercial apps … against the usage policy" (INNOVA is a personal app). ovp.dresel.systems: free, no key, commercial use allowed, ≤ 4 parallel queries per IP and region, fair use ("keep the search area small, realistic [timeout], cache results"), logs IP + query text 14 days, no SLA (FAQ read 2026-12-10). maps.mail.ru (wiki lists it as VK Maps): "no requests limitations". Data © OpenStreetMap contributors, ODbL — attribution required. |
+
+Re-verification on **2026-12-10/11** (same container, same User-Agent; times include TLS through the egress proxy):
+- `overpass-api.de` (`/api/status`): still **TLS reset** from this container (~3 s until the reset).
+- `ovp.dresel.systems/api/interpreter`: ✅ HTTP 200 JSON, 0.8–1.7 s for 3–5 km POI queries. `/api/status`: "Rate limit: 4".
+  Türkiye coverage checked with `amenity=pharmacy` (3 km): Ankara 245, Van 117, Hakkari 12, Edirne 55, Antakya 85,
+  Trabzon 99 elements; Kadıköy result byte-identical in size to mail.ru's. Outside the extract it answers **HTTP 200 with
+  an empty list** (Aleppo, Idlib, Yerevan, Nakhchivan, NW Iran: 0; Tbilisi 941, Nicosia 652, Zakho/Iraq 156). Therefore
+  the client never trusts an empty answer from it while a global instance can still be asked. `/api-as/` (Asia) does
+  **not** contain Türkiye (Kadıköy: 0 elements). No gzip (`Content-Encoding` absent).
+- `maps.mail.ru`: ✅ but slow/overloaded: 6–14 s for successful answers; 504 either at once from nginx (~1 s) or after
+  ~26 s of dispatcher queueing ("request_read_and_idx::timeout … too busy") — even with `[timeout:10]`.
+  `maps.vk.com/osm/tools/overpass/api/interpreter` (wiki name of the same service): nginx 504 in 1.4 s.
+- `overpass.kumi.systems` / `overpass.private.coffee`: HTTP 500 HTML on `/api/status`, HTML error page on queries → **removed**.
+- `overpass.osm.jp` (Japan only): proxy 502 — not used.
+- New failure mode recorded: an identical query sent while the previous one is (or just was) running is answered with
+  HTTP 200 HTML `Dispatcher_Client::request_read_and_idx::duplicate_query` → the client shares identical in-flight queries.
+
+Client policy (`OverpassClient`): at most 2 open requests per instance; identical queries in flight are shared; the
+first instance gets 2 s, then the same query is also sent to the next one (hedge) and the first valid answer wins;
+one instance attempt is capped at 12 s; failed instances cool down 60 s (doubling, Retry-After honoured) and move to
+the back; instances that answered within 2 s are preferred. HTML bodies, JSON with `"remark": "runtime error…"` and
+HTTP 429/5xx count as failures.
+
+Measured end-to-end with the app's client from this container (2026-12-10, restaurant 5 km Kadıköy / fuel 5 km Ankara /
+pharmacy 3 km İzmir): **before** (overpass-api.de → mail.ru → kumi, one request at a time, `[timeout:25]`)
+18.6 s / 27.0 s / 12.8 s; **after** 3.9 s for the very first query (overpass-api.de reset + hedge + new TLS), then
+0.4 s / 0.4 s / 1.0 s and 0.34–1.0 s for follow-up queries. Cached results are served without any request.
 
 Verification on 2026-12-08:
 - `overpass-api.de` (incl. `lz4.`/`z.`): **TLS handshake reset from this container** (connection reset by peer
@@ -112,12 +139,17 @@ Verification on 2026-12-08:
   ("runtime error: open64: … osm3s_osm_base"). The client therefore treats any non-JSON body as a failed
   mirror, even on HTTP 200, and fails over.
 
-Query shape (built by `OverpassQueryBuilder`):
+Query shape (built by `OverpassQueryBuilder`; `[timeout:25]` and plain `out center tags` until 2026-12-10):
 ```
-[out:json][timeout:25];
+[out:json][timeout:10];
 (nwr["amenity"="fuel"](around:3000,40.9909,29.0303););
-out center tags;
+out center tags qt;
 ```
+`qt` (quadtile order) is the cheapest output order for the server. No output limit for normal queries: with `qt` a
+limit returns an arbitrary spatial subset, not the nearest elements (dense categories keep a 1 500 safety cap; Kadıköy
+5 km restaurants = 692 elements / 206 KB). Measured sizes, Kadıköy 5 km: restaurant+cafe+parking 1 991 elements /
+525 KB; fuel+services+rest_area+supermarket+pharmacy+hospital+tyres+car_repair+charging_station 991 elements / 369 KB
+(this combined query is what `PlacesRepository.prefetch` sends).
 Sample element (16 fuel stations in 3 km around Kadıköy; fixture `overpass_fuel_kadikoy.json`):
 ```json
 {"type":"node","id":772439779,"lat":41.0050371,"lon":29.0307907,
@@ -247,17 +279,26 @@ implemented. Re-checked on 2026-12-09, see §9.3.
 
 | Module | Source(s) | Cache (normal / low-data) | Stale copy on failure |
 |---|---|---|---|
-| `:data:weather` | Open-Meteo + Nominatim place name | 15 min / 60 min per ~1 km cell | ≤ 12 h |
-| `:data:places` | Overpass (failover: overpass-api.de → maps.mail.ru → kumi) | 10 min / 30 min per ~500 m cell | ≤ 7 days |
-| `:data:fuel` stations | Overpass `amenity=fuel` | 10 min / 30 min | ≤ 7 days |
-| `:data:fuel` prices | distributors first (PO, Shell, TP, Aytemiz), then EPDK only for brand/fuel pairs still missing | 6 h / 12 h per source + region | ≤ 48 h |
+| `:data:weather` | Open-Meteo + Nominatim place name (in parallel) | 15 min / 60 min per ~1 km cell; ≤ 45 min shown at once while refreshing | ≤ 12 h |
+| `:data:places` | Overpass (overpass-api.de, dresel.systems for Türkiye/Europe, maps.mail.ru; hedged failover) | 10 min / 30 min per ~500 m cell; ≤ 24 h shown at once while refreshing | ≤ 7 days |
+| `:data:fuel` stations | Overpass `amenity=fuel` (region lookup in parallel) | 10 min / 30 min; ≤ 24 h shown at once while refreshing | ≤ 7 days |
+| `:data:fuel` prices | distributors (PO, Shell, TP, Aytemiz) and EPDK for brands no distributor covers, all in parallel; EPDK again for pairs a failed distributor left open; the list waits ≤ 6 s per source (distributor deadline 10 s, EPDK 20 s — EPDK took > 45 s on 2026-12-10), late answers fill the cache | 6 h / 12 h per source + region; ≤ 12 h shown at once while refreshing (each price shows its own `updatedAt`) | ≤ 48 h |
 | `:data:fuel` region | Nominatim → province/district, kept per ~1 km cell (no expiry) | — | — |
 | `:data:traffic` | TomTom (optional user key); Ev/İş places in `files/innova-favorites.json` (no network) | 2 min / 5 min | ≤ 15 min |
 | `:data:radio` | Radio Browser (DNS discovery + `/json/servers` daily + bootstrap list, failover) | 6 h / 12 h per category; search 30 min | ≤ 30 days |
 | `:data:earthquake` | AFAD event service (primary) + Kandilli list (secondary), merged | 2 min / 5 min per source | ≤ 6 h |
-| `:data:pharmacy` on duty | İzmir open data (35), Ankara Eczacı Odası (6); province via Nominatim | 30 min / 2 h per province **and day** | same day only (≤ 24 h, key contains the date) |
-| `:data:pharmacy` fallback | Overpass `amenity=pharmacy` (duty status UNKNOWN) | 6 h per ~500 m cell | ≤ 30 days |
-| `:data:speedlimit` | Overpass ways + `out geom`, per 0.01° tile (+55 m margin) | 7 days / 30 days per tile | ≤ 90 days |
+| `:data:pharmacy` on duty | İzmir open data (35), Ankara Eczacı Odası (6); province via Nominatim | 30 min / 2 h per province **and day**; same-day copy ≤ 2 h shown at once while refreshing | same day only (≤ 24 h, key contains the date) |
+| `:data:pharmacy` fallback | Overpass `amenity=pharmacy` (duty status UNKNOWN) | 6 h per ~500 m cell; ≤ 7 days shown at once while refreshing | ≤ 30 days |
+| `:data:speedlimit` | Overpass ways + `out geom` (`[timeout:15]`), per 0.01° tile (+55 m margin); the tile ~45 s ahead is loaded in the background while moving | 7 days / 30 days per tile; expired tile used if the refresh takes > 1 s | ≤ 90 days |
+| Nominatim reverse (shared) | `nominatim.openstreetmap.org`, ≤ 1 req/s | per ~1 km cell in memory **and on disk for 30 days** | — |
+
+"Shown at once while refreshing" = stale-while-revalidate: the copy is returned immediately with its real `fetchedAt`
+(`DataProvenance.fromCache = true`) and the refresh completes in the background; single-shot calls give the network
+1 s to beat the copy. `observe…()` streams emit the copy first and then the network result.
+`NearbyPrefetcher.prefetch(point)` warms places (one combined query), pharmacy, speed limit tile, weather and fuel in
+parallel, at most once per ~1 km cell per 5 min; places/OSM-pharmacy warming is skipped in low-data mode.
+Socket timeouts (shared OkHttp client): connect 6 s, read 15 s, call 30 s (was 10/20/45 s); Overpass connect 5 s,
+Nominatim read 8 s.
 | `:data:toll` tariffs | bundled `assets/toll_tariffs.json` built from the KGM PDFs (§13) — no network | — | — |
 | `:data:toll` Avrasya | Avrasya Tüneli `api/toll/priceHtml` (§13.3) | 24 h / 72 h | ≤ 180 days, then the bundled value |
 | `:data:toll` new-tariff check | KGM tariff index page, list of linked PDFs (§13.1) | 7 days | — |

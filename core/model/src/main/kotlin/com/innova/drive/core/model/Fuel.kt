@@ -2,6 +2,8 @@ package com.innova.drive.core.model
 
 import java.math.BigDecimal
 import java.time.Instant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 enum class FuelType { GASOLINE, DIESEL, LPG }
 
@@ -55,6 +57,10 @@ data class FuelQuery(
 
 interface FuelRepository {
     suspend fun nearbyStations(query: FuelQuery, forceRefresh: Boolean = false): DataResult<List<FuelStation>>
+
+    /** Cache-first stream (see [PlacesRepository.observeNearby]); prices are attached in every emission. */
+    fun observeNearbyStations(query: FuelQuery, forceRefresh: Boolean = false): Flow<DataResult<List<FuelStation>>> =
+        flow { emit(nearbyStations(query, forceRefresh)) }
 }
 
 /** Pure cost calculator inputs/outputs. */

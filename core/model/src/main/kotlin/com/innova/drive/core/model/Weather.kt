@@ -2,6 +2,8 @@ package com.innova.drive.core.model
 
 import java.time.Instant
 import java.time.LocalTime
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 enum class WeatherCondition {
     CLEAR, PARTLY_CLOUDY, CLOUDY, FOG, DRIZZLE, RAIN, HEAVY_RAIN, FREEZING_RAIN, SNOW, HEAVY_SNOW, THUNDERSTORM, UNKNOWN
@@ -54,4 +56,8 @@ data class WeatherReport(
 
 interface WeatherRepository {
     suspend fun weather(at: GeoPoint, forceRefresh: Boolean = false): DataResult<WeatherReport>
+
+    /** Cache-first stream (see [PlacesRepository.observeNearby]). */
+    fun observeWeather(at: GeoPoint, forceRefresh: Boolean = false): Flow<DataResult<WeatherReport>> =
+        flow { emit(weather(at, forceRefresh)) }
 }

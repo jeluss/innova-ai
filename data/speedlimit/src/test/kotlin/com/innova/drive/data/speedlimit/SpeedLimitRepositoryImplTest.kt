@@ -83,7 +83,7 @@ class SpeedLimitRepositoryImplTest {
         OverpassClient(
             OkHttpClient.Builder().readTimeout(readTimeoutMs, TimeUnit.MILLISECONDS).retryOnConnectionFailure(false).build(),
             json,
-            OverpassConfig(listOf(server.url("/api/interpreter"))),
+            OverpassConfig.of(listOf(server.url("/api/interpreter"))),
             Backoff(5, 10),
             maxRounds = 1,
         ),
@@ -91,7 +91,10 @@ class SpeedLimitRepositoryImplTest {
         settings,
         location,
         timeSource,
-    ).also { it.tileBackoff = Backoff(30_000, 60_000) }
+    ).also {
+        it.tileBackoff = Backoff(30_000, 60_000)
+        it.prefetchAhead = false
+    }
 
     private fun q(p: GeoPoint, bearing: Float? = null, speed: Float? = 40f, accuracy: Float? = 5f) = SpeedLimitQuery(p, bearing, speed, accuracy)
 
@@ -108,7 +111,7 @@ class SpeedLimitRepositoryImplTest {
         assertEquals(SpeedLimitKind.OSM_TAGGED, reading.limit!!.kind)
         assertEquals("OpenStreetMap (Overpass)", r.provenance.sourceName)
         val body = URLDecoder.decode(server.takeRequest().body.readUtf8().removePrefix("data="), "UTF-8")
-        assertTrue(body, body.startsWith("[out:json][timeout:25][bbox:41.0195,28.9095,41.0305,28.9205];"))
+        assertTrue(body, body.startsWith("[out:json][timeout:15][bbox:41.0195,28.9095,41.0305,28.9205];"))
         assertTrue(body.contains("out tags geom qt;") && body.contains("\"highway\"=\"speed_camera\""))
         assertTrue(!body.contains("41.02246")) // precise position never sent
     }
@@ -237,5 +240,39 @@ class SpeedLimitRepositoryImplTest {
         assertEquals("4102:2891", SpeedLimitRepositoryImpl.tileKey(41.02246495, 28.9176144))
         assertEquals("-1:-1", SpeedLimitRepositoryImpl.tileKey(-0.001, -0.001))
         assertNotNull(SpeedLimitRepositoryImpl.tileQuery("4102:2891"))
+    }
+
+    @Test fun tileAheadIsLoadedInTheBackgroundWhileMoving() = runTest {
+        server.enqueue(MockResponse().setBody(fixture()))
+        server.enqueue(MockResponse().setBody("""{"elements":[]}"""))
+        val repo = repo().also { it.prefetchAhead = true }
+        // Heading north at 90 km/h near the tile's northern edge → the next tile north is fetched ahead of time.
+        repo.lookup(q(GeoPoint(41.0295, 28.9150), bearing = 0f, speed = 90f))
+        val requests = listOf(server.takeRequest(5, TimeUnit.SECONDS)!!, server.takeRequest(5, TimeUnit.SECONDS)!!)
+            .map { URLDecoder.decode(it.body.readUtf8().removePrefix("data="), "UTF-8") }
+        assertTrue(requests.any { it.contains("[bbox:41.0295,28.9095,41.0405,28.9205]") })
+        // Standing still: nothing ahead.
+        repo.lookup(q(GeoPoint(41.0295, 28.9150), bearing = 0f, speed = 0f))
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test fun expiredTileIsUsedWhileSlowRefreshRuns() = runTest {
+        server.enqueue(MockResponse().setBody(fixture()))
+        repo().lookup(q(davutpasa, davutpasaBearing))
+        now += SpeedLimitRepositoryImpl.TTL_MS + 60_000
+        server.enqueue(MockResponse().setBody(fixture()).setHeadersDelay(1_500, TimeUnit.MILLISECONDS))
+        val repo = repo(readTimeoutMs = 5_000).also { it.graceMs = 200 }
+        val r = repo.lookup(q(davutpasa, davutpasaBearing)) as DataResult.Success
+        assertEquals(30, r.data.limit!!.kmh)
+        assertTrue(r.provenance.fromCache)
+    }
+
+    @Test fun prefetchLoadsTheCurrentTileOnce() = runTest {
+        server.enqueue(MockResponse().setBody(fixture()))
+        val repo = repo()
+        repo.prefetch(davutpasa)
+        repo.prefetch(livingStreet) // same tile, now cached
+        assertEquals(1, server.requestCount)
+        assertTrue((repo.lookup(q(davutpasa, davutpasaBearing)) as DataResult.Success).provenance.fromCache)
     }
 }

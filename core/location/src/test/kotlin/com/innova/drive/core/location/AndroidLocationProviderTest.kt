@@ -121,4 +121,43 @@ class AndroidLocationProviderTest {
         assertNull(fix.altitudeMeters)
         assertEquals("network", fix.provider)
     }
+
+    private fun enableGps() {
+        grant()
+        shadowOf(lm).setLocationEnabled(true)
+        shadowOf(lm).setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+    }
+
+    @Test fun quickLocationUsesRecentParkedFixWithoutWaiting() = runTest {
+        enableGps()
+        val parked = location(41.0, 29.0, ageMs = 3 * 60_000L).apply { speed = 0f }
+        shadowOf(lm).setLastKnownLocation(LocationManager.GPS_PROVIDER, parked)
+        val result = AndroidLocationProvider(app).quickLocation(timeoutMs = 50)
+        assertTrue(result is DataResult.Success)
+        assertEquals(41.0, (result as DataResult.Success).data.point.latitude, 1e-9)
+    }
+
+    @Test fun quickLocationDoesNotTrustAnOldFixTakenWhileDriving() = runTest {
+        enableGps()
+        val driving = location(41.0, 29.0, ageMs = 2 * 60_000L) // speed 12.5 m/s ≈ 45 km/h
+        shadowOf(lm).setLastKnownLocation(LocationManager.GPS_PROVIDER, driving)
+        val result = AndroidLocationProvider(app).quickLocation(timeoutMs = 50)
+        // No fresh fix arrives in the test → the old fix only comes back as stale cache, never as current position.
+        assertTrue(result is DataResult.Error)
+        assertEquals(41.0, (result as DataResult.Error).cached!!.point.latitude, 1e-9)
+    }
+
+    @Test fun quickLocationRejectsInaccurateFix() = runTest {
+        enableGps()
+        val coarse = location(41.0, 29.0, ageMs = 10_000).apply { accuracy = 2_000f; speed = 0f }
+        shadowOf(lm).setLastKnownLocation(LocationManager.GPS_PROVIDER, coarse)
+        val result = AndroidLocationProvider(app).quickLocation(timeoutMs = 50)
+        assertTrue(result is DataResult.Error)
+    }
+
+    @Test fun quickLocationWithoutPermissionIsDenied() = runTest {
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        val result = AndroidLocationProvider(app).quickLocation()
+        assertTrue(result is DataResult.Error && result.error is AppError.PermissionDenied)
+    }
 }

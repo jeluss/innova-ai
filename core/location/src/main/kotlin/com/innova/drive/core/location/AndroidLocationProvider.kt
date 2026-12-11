@@ -142,6 +142,38 @@ class AndroidLocationProvider @Inject constructor(
     }
 
     @SuppressLint("MissingPermission")
+    override suspend fun quickLocation(
+        maxAgeMs: Long,
+        movingMaxAgeMs: Long,
+        maxAccuracyMeters: Float,
+        timeoutMs: Long,
+    ): DataResult<LocationFix> {
+        val perm = readPermission().also { _permission.value = it }
+        if (perm == LocationPermission.DENIED) return denied()
+        val lm = locationManager ?: return DataResult.Error(AppError.Unsupported("no LocationManager"))
+        if (!LocationManagerCompat.isLocationEnabled(lm)) return DataResult.Error(AppError.LocationUnavailable)
+        try {
+            val fusedLast = fused?.let { client -> withTimeoutOrNull(LAST_LOCATION_TIMEOUT_MS) { runCatching { client.lastLocation.await() }.getOrNull() } }
+            val platform = lm.allProviders.mapNotNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() }
+            val candidates = listOfNotNull(fusedLast) + platform
+            val usable = candidates.filter { l ->
+                val moving = l.hasSpeed() && l.speed > LocationProvider.MOVING_SPEED_MS
+                val age = ageMillis(l)
+                age in 0..(if (moving) movingMaxAgeMs else maxAgeMs) && (!l.hasAccuracy() || l.accuracy <= maxAccuracyMeters)
+            }.maxByOrNull { it.elapsedRealtimeNanos }
+            if (usable != null) return success(usable)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (s: SecurityException) {
+            return denied()
+        } catch (t: Throwable) {
+            // fall through to a fresh fix
+        }
+        // Every acceptable cached fix was considered above → ask for a fresh one (older fixes come back only as stale cache).
+        return currentLocation(maxAgeMs = 0, timeoutMs = timeoutMs)
+    }
+
+    @SuppressLint("MissingPermission")
     override fun locationUpdates(intervalMs: Long, highAccuracy: Boolean): Flow<DataResult<LocationFix>> = callbackFlow {
         val perm = readPermission().also { _permission.value = it }
         if (perm == LocationPermission.DENIED) {
@@ -233,6 +265,8 @@ class AndroidLocationProvider @Inject constructor(
         DataProvenance(sourceName = l.provider ?: "location", fetchedAt = Instant.ofEpochMilli(l.time), fromCache = fromCache)
 
     companion object {
+        private const val LAST_LOCATION_TIMEOUT_MS = 1_000L
+
         /** Maps an Android [Location] to [LocationFix]; pure apart from reading the object. */
         fun toFix(l: Location): LocationFix = LocationFix(
             point = GeoPoint(l.latitude.coerceIn(-90.0, 90.0), l.longitude.coerceIn(-180.0, 180.0)),

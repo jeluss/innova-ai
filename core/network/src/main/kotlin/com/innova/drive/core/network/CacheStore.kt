@@ -3,7 +3,12 @@ package com.innova.drive.core.network
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -26,7 +31,9 @@ class CacheStore(
     private val directory: File,
     private val json: Json,
     private val io: CoroutineDispatcher = Dispatchers.IO,
-    private val maxMemoryEntries: Int = 64,
+    private val maxMemoryEntries: Int = 128,
+    /** Runs background refreshes; they outlive the screen that asked, so the answer still lands in the cache. */
+    private val refreshScope: CoroutineScope = CoroutineScope(SupervisorJob() + io),
 ) {
     @Serializable
     private class Envelope(val savedAt: Long, val payload: String)
@@ -59,6 +66,26 @@ class CacheStore(
             }
         }
     }
+
+    private val refreshing = HashMap<String, Deferred<Any?>>()
+
+    /**
+     * Runs [block] (fetch + [write]) at most once at a time per [key]: callers arriving while it runs share the same
+     * result instead of sending a duplicate request. The work runs in the store's background scope, so it completes
+     * (and fills the cache) even when the caller stops waiting.
+     */
+    @Suppress("UNCHECKED_CAST")
+    fun <T> refresh(key: String, block: suspend () -> T): Deferred<T> = synchronized(refreshing) {
+        refreshing[key]?.let { return@synchronized it as Deferred<T> }
+        val job = refreshScope.async(start = CoroutineStart.LAZY) { block() }
+        refreshing[key] = job as Deferred<Any?>
+        job.invokeOnCompletion { synchronized(refreshing) { if (refreshing[key] === job) refreshing.remove(key) } }
+        job.start()
+        job
+    }
+
+    /** Whether a refresh for [key] is running (tests/diagnostics). */
+    fun isRefreshing(key: String): Boolean = synchronized(refreshing) { refreshing.containsKey(key) }
 
     suspend fun remove(key: String) {
         mutex.withLock { memory.remove(key) }

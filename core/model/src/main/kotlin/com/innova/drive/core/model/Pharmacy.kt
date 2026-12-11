@@ -2,6 +2,8 @@ package com.innova.drive.core.model
 
 import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 /**
  * Whether a pharmacy is known to be on duty (nöbetçi).
@@ -81,4 +83,12 @@ interface PharmacyRepository {
 
     /** OSM pharmacies around [near]; every entry has [PharmacyDutyStatus.UNKNOWN]. */
     suspend fun nearbyDutyUnknown(near: GeoPoint, radiusMeters: Int = 3_000, forceRefresh: Boolean = false): DataResult<List<Pharmacy>>
+
+    /** Cache-first stream of [onDutyNear] (see [PlacesRepository.observeNearby]). */
+    fun observeOnDutyNear(near: GeoPoint, forceRefresh: Boolean = false): Flow<DataResult<OnDutyPharmacies>> =
+        flow { emit(onDutyNear(near, forceRefresh)) }
+
+    /** Cache-first stream of [nearbyDutyUnknown]. */
+    fun observeNearbyDutyUnknown(near: GeoPoint, radiusMeters: Int = 3_000, forceRefresh: Boolean = false): Flow<DataResult<List<Pharmacy>>> =
+        flow { emit(nearbyDutyUnknown(near, radiusMeters, forceRefresh)) }
 }

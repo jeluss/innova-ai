@@ -1,6 +1,7 @@
 package com.innova.drive.data.pharmacy
 
 import com.innova.drive.core.model.PharmacyRepository
+import com.innova.drive.core.network.Prefetcher
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -16,6 +17,8 @@ import okhttp3.OkHttpClient
 @InstallIn(SingletonComponent::class)
 abstract class PharmacyModule {
     @Binds @Singleton abstract fun pharmacyRepository(impl: PharmacyRepositoryImpl): PharmacyRepository
+
+    @Binds @IntoSet abstract fun pharmacyPrefetcher(impl: PharmacyRepositoryImpl): Prefetcher
 
     companion object {
         @Provides @IntoSet
