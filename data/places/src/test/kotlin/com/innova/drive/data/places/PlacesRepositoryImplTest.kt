@@ -11,6 +11,7 @@ import com.innova.drive.core.model.SettingsRepository
 import com.innova.drive.core.network.CacheStore
 import com.innova.drive.core.network.overpass.OverpassClient
 import com.innova.drive.core.network.overpass.OverpassConfig
+import app.cash.turbine.test
 import java.net.URLDecoder
 import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
@@ -51,7 +52,7 @@ class PlacesRepositoryImplTest {
         OverpassClient(
             OkHttpClient.Builder().readTimeout(readTimeoutMs, TimeUnit.MILLISECONDS).retryOnConnectionFailure(false).build(),
             json,
-            OverpassConfig(listOf(server.url("/api/interpreter"))),
+            OverpassConfig.of(listOf(server.url("/api/interpreter"))),
             Backoff(5, 10),
             maxRounds = 1,
         ),
@@ -130,5 +131,60 @@ class PlacesRepositoryImplTest {
     @Test fun timeout() = runTest {
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
         assertEquals(AppError.Timeout, (repo(200).nearby(center, PlaceCategory.CAFE) as DataResult.Error).error)
+    }
+
+    @Test fun prefetchWarmsSparseCategoriesWithOneRequest() = runTest {
+        server.enqueue(MockResponse().setBody("""{"elements":[
+          {"type":"node","id":1,"lat":39.931,"lon":32.85,"tags":{"amenity":"fuel","name":"Akaryakıt"}},
+          {"type":"node","id":2,"lat":39.932,"lon":32.85,"tags":{"amenity":"pharmacy","name":"Eczane"}},
+          {"type":"node","id":3,"lat":39.933,"lon":32.85,"tags":{"highway":"rest_area"}}
+        ]}"""))
+        val repo = repo()
+        repo.prefetch(center)
+        val q = URLDecoder.decode(server.takeRequest().body.readUtf8().removePrefix("data="), "UTF-8")
+        assertTrue(q.contains("\"amenity\"=\"fuel\"") && q.contains("\"amenity\"=\"pharmacy\"") && q.contains("\"highway\"=\"rest_area\""))
+        assertTrue(!q.contains("restaurant")) // dense categories are not prefetched
+        val fuel = repo.nearby(center, PlaceCategory.FUEL) as DataResult.Success
+        assertEquals(listOf("osm:node/1"), fuel.data.map { it.id })
+        assertTrue(fuel.provenance.fromCache)
+        assertEquals(listOf("osm:node/2"), (repo.nearby(center, PlaceCategory.PHARMACY) as DataResult.Success).data.map { it.id })
+        assertEquals(0, (repo.nearby(center, PlaceCategory.HOSPITAL) as DataResult.Success).data.size)
+        assertEquals(1, server.requestCount)
+        repo.prefetch(center) // everything fresh → no request
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test fun prefetchIsSkippedInLowDataMode() = runTest {
+        settings.state.value = AppSettings(lowDataMode = true)
+        repo().prefetch(center)
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test fun observeEmitsCachedListAtOnceThenRefreshed() = runTest {
+        server.enqueue(MockResponse().setBody(body))
+        val repo = repo()
+        repo.nearby(center, PlaceCategory.PHARMACY)
+        now += 2 * 60 * 60_000L // expired, but inside the serve-stale window
+        server.enqueue(MockResponse().setBody("""{"elements":[{"type":"node","id":7,"lat":39.9305,"lon":32.85,"tags":{"amenity":"pharmacy","name":"Yeni"}}]}"""))
+        repo.observeNearby(center, PlaceCategory.PHARMACY).test {
+            val cached = awaitItem() as DataResult.Success
+            assertEquals(3, cached.data.size)
+            assertTrue(cached.provenance.fromCache)
+            val fresh = awaitItem() as DataResult.Success
+            assertEquals(listOf("osm:node/7"), fresh.data.map { it.id })
+            awaitComplete()
+        }
+    }
+
+    @Test fun staleListIsShownWhenOverpassIsSlow() = runTest {
+        server.enqueue(MockResponse().setBody(body))
+        val repo = repo(readTimeoutMs = 5_000).also { it.graceMs = 200 }
+        repo.nearby(center, PlaceCategory.PHARMACY)
+        now += 60 * 60_000L
+        server.enqueue(MockResponse().setBody("""{"elements":[]}""").setHeadersDelay(1_500, TimeUnit.MILLISECONDS))
+        val r = repo.nearby(center, PlaceCategory.PHARMACY) as DataResult.Success
+        assertEquals(3, r.data.size)
+        assertTrue(r.provenance.fromCache)
+        assertEquals(1_796_637_600_000L, r.provenance.fetchedAt.toEpochMilli())
     }
 }

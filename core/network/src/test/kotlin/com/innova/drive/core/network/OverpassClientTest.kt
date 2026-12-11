@@ -30,7 +30,7 @@ class OverpassClientTest {
     private fun client(readTimeoutMs: Long = 2_000) = OverpassClient(
         TestSupport.client(readTimeoutMs),
         TestSupport.json,
-        OverpassConfig(listOf(primary.url("/api/interpreter"), mirror.url("/api/interpreter"))),
+        OverpassConfig.of(listOf(primary.url("/api/interpreter"), mirror.url("/api/interpreter"))),
         Backoff(baseDelayMs = 10, maxDelayMs = 20),
         maxRounds = 2,
     )
@@ -39,11 +39,11 @@ class OverpassClientTest {
 
     @Test fun queryBuilderProducesAroundQuery() {
         assertEquals(
-            "[out:json][timeout:25];(nwr[\"amenity\"=\"fuel\"](around:3000,40.990900,29.030300););out center tags;",
+            "[out:json][timeout:10];(nwr[\"amenity\"=\"fuel\"](around:3000,40.990900,29.030300););out center tags qt;",
             ql,
         )
         val multi = OverpassQueryBuilder.around(GeoPoint(1.0, 2.0), 10, listOf(TagSelector("highway", "services"), TagSelector("highway", "rest_area")), limit = 50)
-        assertTrue(multi.contains("nwr[\"highway\"=\"services\"](around:100,") && multi.endsWith("out center tags 50;"))
+        assertTrue(multi.contains("nwr[\"highway\"=\"services\"](around:100,") && multi.endsWith("out center tags qt 50;"))
     }
 
     @Test fun parsesRealFuelResponse() = runTest {

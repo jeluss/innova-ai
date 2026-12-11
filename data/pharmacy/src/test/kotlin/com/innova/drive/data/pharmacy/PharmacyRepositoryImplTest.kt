@@ -1,5 +1,6 @@
 package com.innova.drive.data.pharmacy
 
+import app.cash.turbine.test
 import com.innova.drive.core.common.Backoff
 import com.innova.drive.core.common.TimeSource
 import com.innova.drive.core.model.AppError
@@ -98,7 +99,7 @@ class PharmacyRepositoryImplTest {
                 AnkaraOnDutySource(client, json, server.url("/aeo/")),
             ),
             geocoder,
-            OverpassClient(client, json, OverpassConfig(listOf(server.url("/overpass/api/interpreter"))), Backoff(5, 10), maxRounds = 1),
+            OverpassClient(client, json, OverpassConfig.of(listOf(server.url("/overpass/api/interpreter"))), Backoff(5, 10), maxRounds = 1),
             CacheStore(tmp.root, json),
             settings,
             TimeSource { now },
@@ -244,5 +245,38 @@ class PharmacyRepositoryImplTest {
         assertEquals("+903124352727", normalizePhone("+90 312 435 27 27"))
         assertNull(normalizePhone("-"))
         assertNotNull(normalizePhone("05559893544"))
+    }
+
+    private fun requestsTo(prefix: String) = synchronized(requests) { requests.count { it.path.orEmpty().startsWith(prefix) } }
+
+    @Test fun prefetchWarmsDutyListOfCoveredProvince() = runTest {
+        val repo = repo()
+        repo.prefetch(izmirKonak)
+        assertEquals(1, requestsTo("/izmir"))
+        assertEquals(0, requestsTo("/overpass"))
+        val r = repo.onDutyNear(izmirKonak) as DataResult.Success
+        assertTrue(r.provenance.fromCache)
+        assertEquals(1, requestsTo("/izmir"))
+    }
+
+    @Test fun prefetchWarmsOsmListWhereNoDutySourceExists() = runTest {
+        val repo = repo(geocoderFor(34))
+        repo.prefetch(izmirKonak)
+        assertEquals(0, requestsTo("/izmir") + requestsTo("/aeo"))
+        assertEquals(1, requestsTo("/overpass"))
+        assertTrue((repo.nearbyDutyUnknown(izmirKonak) as DataResult.Success).provenance.fromCache)
+        assertEquals(1, requestsTo("/overpass"))
+    }
+
+    @Test fun observeOnDutyEmitsSameDayCopyThenRefresh() = runTest {
+        val repo = repo()
+        repo.onDutyNear(izmirKonak)
+        now += 45 * 60_000L // past the 30 min TTL, inside the 2 h serve-stale window
+        repo.observeOnDutyNear(izmirKonak).test {
+            assertTrue((awaitItem() as DataResult.Success).provenance.fromCache)
+            assertTrue(!(awaitItem() as DataResult.Success).provenance.fromCache)
+            awaitComplete()
+        }
+        assertEquals(2, requestsTo("/izmir"))
     }
 }

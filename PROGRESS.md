@@ -125,6 +125,17 @@ Local: 507 unit tests, 0 failures; debug APK build.
 - ⬜ Car speed signal availability (decides car-screen video)
 - ⬜ Keyless media: notification access + "Kısıtlanmış ayarlara izin ver" on the S21 (sideloaded), Paylaş → INNOVA Drive from the YouTube app, free TV channels from Turkey
 
+## Data layer speed-up — "Yakınımda" etc. (2026-12-11, backend agent worktree)
+- ✅ Overpass: hedged failover (2 s) across overpass-api.de / ovp.dresel.systems (TR+Europe extract, verified) / maps.mail.ru,
+  health ranking + cooldown, ≤ 2 requests per instance, identical in-flight queries shared, `[timeout:10]` + `qt`,
+  12 s per-instance cap. Measured from the container: 12.8–27 s → 0.4–1.0 s (first query 3.9 s).
+- ✅ Stale-while-revalidate (`cacheFirst` / `cacheFirstFlow`) for places, pharmacy, fuel stations+prices, weather,
+  speed-limit tiles; new default `observe…()` stream methods on the repository interfaces (core:model, additive).
+- ✅ Fuel prices in parallel with per-source deadlines (52.8 s → 6.0 s cold; EPDK slow, keeps filling the cache).
+- ✅ Nominatim reverse results on disk (30 days); weather forecast + place name in parallel.
+- ✅ `NearbyPrefetcher.prefetch(point)` (core:network) + `LocationProvider.quickLocation()` (core:location).
+- ⬜ App/UI wiring: prefetch call sites, `quickLocation` in the car/phone location adapter, `observe…()` in screens.
+
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work
    (Android Auto: :media/:car/:core:safety · Backend: core:network/settings/location + data:fuel/weather/traffic/places/trip/radio ·

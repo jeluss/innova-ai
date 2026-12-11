@@ -59,7 +59,7 @@ suspend fun <T> OkHttpClient.fetchJson(request: Request, json: Json, deserialize
     return withContext(Dispatchers.Default) { decodeJsonText(text, json, deserializer) }
 }
 
-private fun <T> decodeJsonText(text: String, json: Json, deserializer: DeserializationStrategy<T>): T {
+internal fun <T> decodeJsonText(text: String, json: Json, deserializer: DeserializationStrategy<T>): T {
     val trimmed = text.trimStart()
     if (!(trimmed.startsWith("{") || trimmed.startsWith("["))) {
         throw UnexpectedResponseException("expected JSON, got: " + trimmed.take(40).replace(Regex("\\s+"), " "))
