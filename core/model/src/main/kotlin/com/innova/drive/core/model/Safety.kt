@@ -9,10 +9,11 @@ enum class DisplayTarget { PHONE, CAR_SCREEN }
  * Motion state used to gate distracting content (video, TV, browser).
  *
  * Android Auto does not expose parking brake / gear to third-party apps. Therefore
- * [PARKED] is only produced when the car-reported speed is 0 for a sustained period AND
- * phone GPS agrees AND the user confirmed being parked. Anything less is [UNKNOWN] → blocked.
+ * [PARKED] is only produced automatically when the car-reported speed is 0 for a sustained period
+ * AND phone GPS (if a fresh fix exists) agrees. [STOPPED] means the car reports 0 and that hold
+ * period is still running. Anything less is [UNKNOWN] or [MOVING] → blocked on the car screen.
  */
-enum class MotionState { PARKED, STOPPED_UNCONFIRMED, MOVING, UNKNOWN }
+enum class MotionState { PARKED, STOPPED, MOVING, UNKNOWN }
 
 data class SafetyState(
     val motion: MotionState,
@@ -21,8 +22,6 @@ data class SafetyState(
     val carSpeedAvailable: Boolean,
     val lastCarSpeedKmh: Float?,
     val lastGpsSpeedKmh: Float?,
-    /** User tapped "Park ettim" while stationary; cleared automatically on any movement. */
-    val userConfirmedParked: Boolean,
 ) {
     /** Whether video/TV/browser may be shown on the given display. */
     fun videoAllowedOn(target: DisplayTarget): Boolean = when (target) {
@@ -41,6 +40,4 @@ interface SafetyController {
     /** Speed from Android Auto CarHardwareManager (m/s). null = signal lost. */
     fun onCarSpeed(metersPerSecond: Float?)
     fun onCarSpeedUnavailable()
-    /** Called when user taps "Araç park halinde". Ignored unless stationary signals agree. */
-    fun confirmParked(): Boolean
 }

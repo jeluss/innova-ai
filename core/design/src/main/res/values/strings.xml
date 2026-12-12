@@ -5,7 +5,6 @@
     <string name="innova_product" translatable="false">Drive</string>
 
     <!-- Status bar -->
-    <string name="innova_park_chip">Park modu</string>
     <string name="innova_network_online">Çevrimiçi</string>
     <string name="innova_network_offline">Çevrimdışı</string>
     <string name="innova_temperature_c">%1$s°C</string>

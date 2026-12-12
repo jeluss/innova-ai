@@ -31,7 +31,7 @@ still appears, rerun with `--max-workers=2`.
 - Tier 3 Car App NAVIGATION + surface → full Compose car UI incl. park-only video — experimental, off by default,
   toggled in phone settings (component enable/disable).
 - Spotify via App Remote SDK (`data/spotify/libs/*.aar`, Apache-2.0); not proxied into our media session.
-- Park detection: AA gives no parking brake → PARKED requires car speed 0 ≥5 s + GPS agree + user confirmation.
+- Park detection: AA gives no parking brake → PARKED requires car speed 0 ≥30 s + GPS agree (automatic, no tap).
 - Versions: AGP 8.13.2, Kotlin 2.2.21, Gradle 8.14.3, compileSdk 36, targetSdk 35, minSdk 29.
 
 ## Multi-agent workflow

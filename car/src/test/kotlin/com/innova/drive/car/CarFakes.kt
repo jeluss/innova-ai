@@ -107,13 +107,12 @@ internal class FakeSettings(initial: AppSettings = AppSettings()) : SettingsRepo
 
 internal class FakeSafety : SafetyController {
     override val state: StateFlow<SafetyState> =
-        MutableStateFlow(SafetyState(MotionState.UNKNOWN, false, false, null, null, false))
+        MutableStateFlow(SafetyState(MotionState.UNKNOWN, false, false, null, null))
     val speeds = mutableListOf<Float?>()
     var unavailableCalls = 0
     override fun onCarConnectionChanged(connected: Boolean) = Unit
     override fun onCarSpeed(metersPerSecond: Float?) { speeds += metersPerSecond }
     override fun onCarSpeedUnavailable() { unavailableCalls++ }
-    override fun confirmParked(): Boolean = false
 }
 
 internal class FakeLocation : CarLocationSource {

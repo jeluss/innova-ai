@@ -80,7 +80,6 @@ import com.innova.drive.core.design.components.navRailCapacity
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.DisplayTarget
-import com.innova.drive.core.model.MotionState
 import com.innova.drive.core.model.NavigationTarget
 import com.innova.drive.core.model.UiState
 import com.innova.drive.ui.car.R
@@ -265,8 +264,6 @@ internal fun CarFrame(
     // Only what the frame itself shows is collected here, each reduced to the value it needs: the safety state carries
     // live speeds and the session its position, and collecting those whole would recompose the frame several times a
     // second while driving / playing.
-    val parked by remember(holders) { holders.safety.map { it.motion == MotionState.PARKED }.distinctUntilChanged() }
-        .collectAsState(initial = holders.safety.value.motion == MotionState.PARKED)
     val network by holders.deps.network.collectAsState()
     // Read only by the status clock and by relative times (carNow()), not here: the minute tick does not recompose the frame.
     val nowState = clock.collectAsState(initial = null)
@@ -461,7 +458,6 @@ internal fun CarFrame(
                             title = title,
                             showWordmark = onHome,
                             onBack = back,
-                            parked = parked,
                             connectivity = network.toConnectivity(),
                             // Home and Weather show the temperature large; never twice on one screen.
                             temperatureC = outsideTemp?.takeIf { nav.section != CarSection.HOME && nav.section != CarSection.WEATHER },
@@ -535,7 +531,6 @@ private fun FrameStatusBar(
     title: String?,
     showWordmark: Boolean,
     onBack: (() -> Unit)?,
-    parked: Boolean,
     connectivity: StatusConnectivity,
     temperatureC: Int?,
     speedSign: CarStateHolders?,
@@ -548,7 +543,6 @@ private fun FrameStatusBar(
         title = title,
         showWordmark = showWordmark,
         onBack = onBack,
-        parked = parked,
         connectivity = connectivity,
         temperatureC = temperatureC,
         accessory = speedSign?.let { holders -> { StatusSpeedSign(holders) } },

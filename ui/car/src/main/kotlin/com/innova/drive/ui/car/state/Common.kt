@@ -30,15 +30,8 @@ enum class VideoLockReason {
     /** Vehicle is moving. */
     MOVING,
 
-    /** Stationary but the user has not confirmed being parked. */
-    NEEDS_CONFIRMATION,
-
-    /** Signals not yet conclusive (e.g. waiting for 5 s of zero speed). */
+    /** Stopped (hold period running) or signals not yet conclusive; PARKED follows automatically. */
     VERIFYING,
-    ;
-
-    /** Whether "Araç park halinde" may be offered (confirmParked() still validates the signals). */
-    val canConfirm: Boolean get() = this == NEEDS_CONFIRMATION || this == VERIFYING
 }
 
 /** Null when video may be shown on [target]; otherwise the reason it is locked. Pure, no debug bypass. */
@@ -49,7 +42,6 @@ fun videoLockReason(state: SafetyState, target: DisplayTarget): VideoLockReason?
         !state.carConnected -> VideoLockReason.NOT_CONNECTED
         !state.carSpeedAvailable -> VideoLockReason.NO_SPEED_SIGNAL
         state.motion == MotionState.MOVING -> VideoLockReason.MOVING
-        state.motion == MotionState.STOPPED_UNCONFIRMED -> VideoLockReason.NEEDS_CONFIRMATION
         else -> VideoLockReason.VERIFYING
     }
 }

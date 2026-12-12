@@ -19,21 +19,22 @@ import kotlinx.coroutines.launch
 /**
  * Implements the safety policy of ARCHITECTURE.md §4. No flag, build type or setting bypasses it.
  *
- * - [MotionState.PARKED] only when: car connected, car speed signal available, car speed == 0
- *   continuously for ≥ [STATIONARY_HOLD_MS], phone GPS (if a fix younger than [GPS_FIX_MAX_AGE_MS]
- *   exists) < [GPS_PARKED_MAX_KMH], and the user confirmed while all of that held.
- * - Car speed > [CAR_MOVING_KMH] or GPS speed > [GPS_MOVING_KMH] → [MotionState.MOVING] and the
- *   confirmation is cleared. Any non-zero car speed also ends the stationary episode the
- *   confirmation belonged to, so it is cleared as well (stricter than strictly required).
- * - Car speed unavailable or signal lost → never PARKED; confirmation cleared.
- * - [MotionState.STOPPED_UNCONFIRMED] means "every precondition holds, only the user's confirmation
- *   is missing" — the UI may offer the "Araç park halinde" button exactly in this state.
+ * - [MotionState.PARKED] is reached automatically (no user input) only when: car connected, car speed
+ *   signal available, car speed == 0 continuously for ≥ [STATIONARY_HOLD_MS], and phone GPS (if a fix
+ *   younger than [GPS_FIX_MAX_AGE_MS] exists) < [GPS_PARKED_MAX_KMH]. The long hold keeps ordinary
+ *   traffic stops (red lights, queues) out of PARKED.
+ * - Car speed > [CAR_MOVING_KMH] or GPS speed > [GPS_MOVING_KMH] → [MotionState.MOVING] immediately; the
+ *   stationary episode restarts, so a new full hold is required. Any non-zero car speed (creeping) ends the
+ *   episode as well. A fresh GPS fix ≥ [GPS_PARKED_MAX_KMH] while the car claims 0 also restarts the hold:
+ *   both signals must agree for the whole period.
+ * - [MotionState.STOPPED] means "car speed is a trusted 0 and the hold is running" (every condition except
+ *   the elapsed hold holds). Video stays locked on the car screen.
+ * - Car speed unavailable or signal lost → never PARKED; the episode is cleared.
  * - A car speed sample older than [CAR_SPEED_STALE_MS] (host stopped delivering) only keeps the car
  *   "stationary" if a fresh GPS fix agrees (< [GPS_PARKED_MAX_KMH]); otherwise state drops to UNKNOWN and
- *   the stationary episode and confirmation are cleared.
- * - Leaving the stationary condition for any reason (GPS jitter, staleness) clears the confirmation, so
- *   video never resumes on the car screen without a new "Araç park halinde" tap.
- * - Everything else is [MotionState.UNKNOWN] (blocked on the car screen).
+ *   the stationary episode is cleared.
+ * - Disconnect resets every input; zero-speed samples received while disconnected do not start the hold.
+ * - GPS alone is never sufficient. Everything else is [MotionState.UNKNOWN] (blocked on the car screen).
  *
  * GPS is only observed while the car is connected (see [GpsSpeedSource]). If the source completes
  * (e.g. location permission missing), it is re-subscribed every [GPS_RESUBSCRIBE_MS] while connected,
@@ -58,7 +59,6 @@ class SafetyControllerImpl @Inject constructor(
     private var zeroSinceMs: Long? = null
     private var gpsSpeedKmh: Float? = null
     private var gpsFixAtMs: Long? = null
-    private var userConfirmed = false
     private var lastMotion = MotionState.UNKNOWN
 
     private var gpsJob: Job? = null
@@ -71,7 +71,6 @@ class SafetyControllerImpl @Inject constructor(
             carSpeedAvailable = false,
             lastCarSpeedKmh = null,
             lastGpsSpeedKmh = null,
-            userConfirmedParked = false,
         ),
     )
     override val state: StateFlow<SafetyState> = _state.asStateFlow()
@@ -101,7 +100,6 @@ class SafetyControllerImpl @Inject constructor(
                 zeroSinceMs = null
                 gpsSpeedKmh = null
                 gpsFixAtMs = null
-                userConfirmed = false
             }
             recomputeLocked()
         }
@@ -120,10 +118,10 @@ class SafetyControllerImpl @Inject constructor(
             carSpeedKmh = kmh
             carSpeedAtMs = now
             if (kmh <= ZERO_EPSILON_KMH) {
-                if (zeroSinceMs == null) zeroSinceMs = now
+                // The stationary episode only counts from samples received while connected.
+                if (zeroSinceMs == null && carConnected) zeroSinceMs = now
             } else {
                 zeroSinceMs = null
-                userConfirmed = false
             }
             recomputeLocked()
         }
@@ -135,21 +133,7 @@ class SafetyControllerImpl @Inject constructor(
             carSpeedKmh = null
             carSpeedAtMs = null
             zeroSinceMs = null
-            userConfirmed = false
             recomputeLocked()
-        }
-    }
-
-    override fun confirmParked(): Boolean = synchronized(lock) {
-        recomputeLocked()
-        when (lastMotion) {
-            MotionState.PARKED -> true
-            MotionState.STOPPED_UNCONFIRMED -> {
-                userConfirmed = true
-                recomputeLocked()
-                lastMotion == MotionState.PARKED
-            }
-            else -> false
         }
     }
 
@@ -177,20 +161,17 @@ class SafetyControllerImpl @Inject constructor(
 
         val carMoving = carKmh != null && carKmh > CAR_MOVING_KMH
         val gpsMoving = freshGpsKmh != null && freshGpsKmh > GPS_MOVING_KMH
+        // Car claims 0 but a fresh GPS fix says slow movement (between the parked and moving thresholds).
+        val gpsDisagrees = freshGpsKmh != null && freshGpsKmh >= GPS_PARKED_MAX_KMH
 
-        if (carMoving || gpsMoving) {
-            userConfirmed = false
+        if (carMoving || gpsMoving || gpsDisagrees) {
             // The car may still claim 0 while GPS says we move: restart the stationary timer so the
             // two signals must agree for a full hold period again.
             if (zeroSinceMs != null) zeroSinceMs = now
         }
-        if (!carConnected || !carSpeedAvailable) userConfirmed = false
 
-        val stationaryHeld = carConnected && carKmh != null && carKmh <= ZERO_EPSILON_KMH &&
-            zeroSinceMs?.let { now - it >= STATIONARY_HOLD_MS } == true &&
-            (freshGpsKmh == null || freshGpsKmh < GPS_PARKED_MAX_KMH)
-        if (!stationaryHeld) userConfirmed = false
-
+        val carStill = carConnected && carKmh != null && carKmh <= ZERO_EPSILON_KMH
+        val zeroSince = zeroSinceMs
         val motion = when {
             !carConnected -> MotionState.UNKNOWN
             carMoving || gpsMoving -> MotionState.MOVING
@@ -198,7 +179,9 @@ class SafetyControllerImpl @Inject constructor(
             carKmh > ZERO_EPSILON_KMH ->
                 // Creeping (0 < v ≤ 2 km/h): keep MOVING while decelerating, otherwise unknown.
                 if (lastMotion == MotionState.MOVING) MotionState.MOVING else MotionState.UNKNOWN
-            stationaryHeld -> if (userConfirmed) MotionState.PARKED else MotionState.STOPPED_UNCONFIRMED
+            gpsDisagrees -> MotionState.UNKNOWN
+            carStill && zeroSince != null ->
+                if (now - zeroSince >= STATIONARY_HOLD_MS) MotionState.PARKED else MotionState.STOPPED
             else -> MotionState.UNKNOWN
         }
         lastMotion = motion
@@ -209,7 +192,6 @@ class SafetyControllerImpl @Inject constructor(
             carSpeedAvailable = carSpeedAvailable,
             lastCarSpeedKmh = carKmh,
             lastGpsSpeedKmh = freshGpsKmh,
-            userConfirmedParked = userConfirmed && motion == MotionState.PARKED,
         )
         scheduleNextEvaluationLocked(now, gpsFresh)
     }
@@ -232,7 +214,8 @@ class SafetyControllerImpl @Inject constructor(
     }
 
     companion object {
-        const val STATIONARY_HOLD_MS = 5_000L
+        /** Car speed 0 for this long (with GPS agreeing) → PARKED. Long enough to keep traffic stops out. */
+        const val STATIONARY_HOLD_MS = 30_000L
         const val GPS_FIX_MAX_AGE_MS = 10_000L
         /** No car speed sample for this long → the last value is no longer trusted on its own. */
         const val CAR_SPEED_STALE_MS = 15_000L

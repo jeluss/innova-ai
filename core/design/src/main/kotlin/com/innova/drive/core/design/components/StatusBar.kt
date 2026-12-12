@@ -1,7 +1,5 @@
 package com.innova.drive.core.design.components
 
-import androidx.compose.foundation.background
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,7 +8,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,8 +51,7 @@ fun InnovaWordmark(modifier: Modifier = Modifier) {
 
 /**
  * Top status bar (`statusBar`: 60 dp car / 48 dp compact car / 48 dp phone). Left: wordmark (Home) or section title
- * with optional back chevron. Right: [accessory] (e.g. the speed-limit sign on compact Home), park chip (only when
- * parked), connectivity, clock (`numeric`, `textPrimary`; null = not drawn, e.g. when the host draws its own clock),
+ * with optional back chevron. Right: [accessory] (e.g. the speed-limit sign on compact Home), connectivity, clock (`numeric`, `textPrimary`; null = not drawn, e.g. when the host draws its own clock),
  * outside temperature. [endInset] keeps the right end clear of host chrome (Android Auto's "Menü" pill).
  */
 @Composable
@@ -65,7 +61,6 @@ fun InnovaStatusBar(
     title: String? = null,
     showWordmark: Boolean = title == null,
     onBack: (() -> Unit)? = null,
-    parked: Boolean = false,
     connectivity: StatusConnectivity = StatusConnectivity.UNKNOWN,
     temperatureC: Int? = null,
     accessory: (@Composable () -> Unit)? = null,
@@ -118,7 +113,6 @@ fun InnovaStatusBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             accessory?.invoke()
-            if (parked) ParkChip()
             ConnectivityIcon(connectivity)
             if (clock != null) Text(clock, style = type.numeric, color = colors.textPrimary, maxLines = 1, softWrap = false)
             if (temperatureC != null) {
@@ -130,26 +124,6 @@ fun InnovaStatusBar(
                 )
             }
         }
-    }
-}
-
-/** "P  Park modu" chip, `primaryMuted` fill + `primary` text. */
-@Composable
-fun ParkChip(modifier: Modifier = Modifier) {
-    val colors = InnovaTheme.colors
-    val shape = RoundedCornerShape(InnovaTheme.shapes.small)
-    val car = isCarSurface()
-    Row(
-        modifier
-            .height(if (car) 36.dp else 28.dp)
-            .clip(shape)
-            .background(colors.primaryMuted, shape)
-            .padding(horizontal = InnovaTheme.spacing.s + 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(InnovaIcons.Parking, null, tint = colors.primary, modifier = Modifier.size(if (car) 20.dp else 16.dp))
-        Spacer(Modifier.width(InnovaTheme.spacing.xs))
-        Text(stringResource(R.string.innova_park_chip), style = InnovaTheme.typography.caption.copy(fontWeight = FontWeight.Medium), color = colors.primary, maxLines = 1)
     }
 }
 

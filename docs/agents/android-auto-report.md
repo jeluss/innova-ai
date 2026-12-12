@@ -25,18 +25,16 @@ It reports BUILD SUCCESSFUL with **87 unit tests, 0 failures**. :app was not bui
   - It injects `TimeSource`, `GpsSpeedSource` and `@ApplicationScope CoroutineScope`.
   - `PARKED` requires all of the following:
     - the car is connected;
-    - car speed is available and has been exactly 0 for at least 5 s;
-    - if a GPS fix younger than 10 s exists, its speed is below 3 km/h;
-    - the user confirmed while all of the above held.
-  - Car speed above 2 km/h or GPS speed above 8 km/h gives `MOVING` and clears the confirmation.
-  - A confirmation is also cleared by stricter conditions:
-    - any non-zero car speed;
-    - car speed becoming unavailable or NaN;
-    - disconnect.
+    - car speed is available and has been exactly 0 for at least 30 s (was 5 s + a manual confirmation
+      until 2026-12-12; the manual step was removed, `PARKED` is now automatic);
+    - if a GPS fix younger than 10 s exists, its speed is below 3 km/h.
+  - Car speed above 2 km/h or GPS speed above 8 km/h gives `MOVING` and restarts the hold.
+  - The stationary episode also ends on any non-zero car speed, car speed becoming unavailable or NaN, and
+    disconnect.
   - Car speed between 0 and 2 km/h after `MOVING` stays `MOVING`, so slow creep does not flicker the state.
-  - `STOPPED_UNCONFIRMED` means every precondition except the confirmation holds. Every other case is
+  - `STOPPED` means the car speed is a trusted 0 and the hold is running. Every other case is
     `UNKNOWN`. GPS alone never gives `PARKED`.
-  - Deadlines are re-evaluated by a timer: the 5 s hold and GPS fix expiry.
+  - Deadlines are re-evaluated by a timer: the 30 s hold and GPS fix expiry.
 - **`GpsSpeedSource`** (internal interface) is backed by `LocationManagerGpsSpeedSource`.
   - It uses the GPS and passive providers at 1 s intervals through `callbackFlow`.
   - Without the FINE permission it returns an empty flow.

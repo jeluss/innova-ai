@@ -77,8 +77,8 @@ politika engeline takılabilir. Güvenlik kapısı (SafetyController) değiştir
 - **Google Maps yeniden yazılmadı.** INNOVA hedefi Google Maps'e gönderir; Maps'in aktif rotasını okuyamaz.
 - **Bölünmüş ekran düzenini Android Auto belirler.** INNOVA yalnızca medya kartının içeriğini sağlar.
 - **Park algılama:** Android Auto üçüncü taraf uygulamalara el freni/vites bilgisi vermez. Araç ekranında
-  video ancak şu koşulların hepsi sağlanınca açılır: araç hızı sinyali mevcut, ≥5 sn 0 km/s, GPS hızı < 3 km/s,
-  ve "Araç park halinde" onayı. Araç hız sinyali gelmiyorsa araç ekranında video **hiç açılmaz** (telefonda açılır).
+  video ancak şu koşulların hepsi sağlanınca kendiliğinden açılır: araç hızı sinyali mevcut, ≥30 sn kesintisiz
+  0 km/s ve GPS hızı < 3 km/s. Elle onay adımı yoktur. Araç hız sinyali gelmiyorsa araç ekranında video **hiç açılmaz** (telefonda açılır).
   Herhangi bir hareket algılanınca video anında durur ve gizlenir. Bu kontrolü kapatan bir ayar yoktur.
 - **Gelişmiş araç ekranı NAVIGATION kategorisi kullanır.** Android Auto bunu bir harita uygulaması gibi
   görebilir ve Google Maps'i bölünmüş ekrandaki harita alanından çıkarabilir. Bu yüzden varsayılan kapalıdır.

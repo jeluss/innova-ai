@@ -123,8 +123,8 @@ class CarCompactTierTest {
         rule.waitForIdle()
         val pillLeft = with(rule.density) { (800.dp - 228.dp).toPx() }
         val pillBottom = with(rule.density) { 76.dp.toPx() }
-        // Clock, park chip and title all end before the pill.
-        for (text in listOf("14:26", "Park modu", "Yakıt")) {
+        // Clock and title both end before the pill.
+        for (text in listOf("14:26", "Yakıt")) {
             val b = rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             assertTrue("$text at $b overlaps the reserved box", b.right <= pillLeft + 0.5f || b.top >= pillBottom - 0.5f)
         }

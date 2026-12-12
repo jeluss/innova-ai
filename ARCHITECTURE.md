@@ -75,14 +75,17 @@ Android Auto does not give third-party apps parking-brake or gear state. Inputs 
 - Car speed from Car App Library `CarHardwareManager.getCarInfo().addSpeedListener` (may be unavailable).
 - Phone GPS speed.
 - Car connection (`CarConnection`).
-- Explicit user confirmation "Araç park halinde".
 
-Rules (no debug flag may bypass them):
-- `PARKED` only if: car connected AND car speed available AND car speed == 0 for ≥ 5 s AND GPS speed
-  (if a fix < 10 s old exists) < 3 km/h AND user confirmed while these held.
-- Any car speed > 2 km/h or GPS speed > 8 km/h → `MOVING`, confirmation cleared, video/TV/browser on car
-  screen paused and hidden immediately.
-- Car speed unavailable → never `PARKED` on car screen; video only on phone.
+Rules (no debug flag may bypass them; there is no manual "park" input):
+- `PARKED` automatically, only if: car connected AND car speed available AND car speed == 0 continuously for
+  ≥ 30 s AND GPS speed (if a fix < 10 s old exists) < 3 km/h. The 30 s hold keeps traffic stops out.
+- `STOPPED` = car speed is a trusted 0 and the hold is running; video stays locked ("Araç durduktan kısa süre
+  sonra açılır").
+- Any car speed > 2 km/h or GPS speed > 8 km/h → `MOVING`, video/TV/browser on car screen paused and hidden
+  immediately; the stationary episode restarts (a new full 30 s hold is required). Creeping (0–2 km/h) also
+  ends the episode; a fresh GPS fix ≥ 3 km/h while the car says 0 restarts the hold.
+- A car speed sample older than 15 s is only trusted as 0 while a fresh GPS fix agrees.
+- Car speed unavailable → never `PARKED` on car screen; video only on phone. Disconnect resets everything.
 - Phone (not projected) use: allowed unless connected to car and `MOVING`.
 - GPS alone is never sufficient to mark parked.
 

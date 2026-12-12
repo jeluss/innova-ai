@@ -128,14 +128,41 @@ class CarScreensTest {
     }
 
     @Test
-    fun tv_stopped_confirmButtonCallsConfirmParked() {
-        val safety = FakeSafetyController(SafetyStates.stopped).apply { confirmResult = false }
+    fun tv_stopped_showsVerifyingWithoutAnyButton() {
+        val safety = FakeSafetyController(SafetyStates.stopped)
         rule.setContent { TestCarApp(fakeDeps(safety = safety), CarNavState(CarSection.MEDIA, MediaTab.TV)) }
         rule.waitForIdle()
-        rule.onNodeWithText("Araç park halinde").performClick()
+        assertTrue(exists("Video yalnızca park halindeyken"))
+        assertTrue(exists("Araç durduktan kısa süre sonra açılır"))
+        assertTrue(!exists("Araç park halinde"))
+    }
+
+    @Test
+    fun youtube_stopped_isLockedWithoutAnyButton() {
+        rule.setContent { TestCarApp(fakeDeps(safety = FakeSafetyController(SafetyStates.stopped)), CarNavState(CarSection.MEDIA, MediaTab.YOUTUBE)) }
         rule.waitForIdle()
-        assertEquals(1, safety.confirmCalls)
-        assertTrue(exists("Onaylanamadı: araç durağan görünmüyor"))
+        assertTrue(exists("Video yalnızca park halindeyken"))
+        assertTrue(!exists("Araç park halinde"))
+        assertTrue(exists("Arama yalnızca park halindeyken"))
+    }
+
+    @Test
+    fun videoGate_opensAutomatically_whenStoppedTurnsToParked() {
+        val safety = FakeSafetyController(SafetyStates.stopped)
+        rule.setContent { InnovaTheme { VideoGate(safety) { Text("TEST_VIDEO_SURFACE") } } }
+        rule.waitForIdle()
+        assertTrue(!exists("TEST_VIDEO_SURFACE"))
+        safety.mutable.value = SafetyStates.parked
+        rule.waitForIdle()
+        assertTrue(exists("TEST_VIDEO_SURFACE"))
+        assertTrue(!exists("Video yalnızca park halindeyken"))
+    }
+
+    @Test
+    fun statusBar_showsNoParkChip_whenParked() {
+        rule.setContent { TestCarApp(fakeDeps(safety = FakeSafetyController(SafetyStates.parked)), CarNavState(CarSection.FUEL)) }
+        rule.waitForIdle()
+        assertTrue(!exists("Park modu"))
     }
 
     @Test

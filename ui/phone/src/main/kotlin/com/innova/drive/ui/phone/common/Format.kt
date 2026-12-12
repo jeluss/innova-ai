@@ -168,7 +168,7 @@ fun alertFrequencyLabel(f: AlertFrequency): String = stringResource(
 fun motionLabel(m: MotionState): String = stringResource(
     when (m) {
         MotionState.PARKED -> R.string.phone_motion_parked
-        MotionState.STOPPED_UNCONFIRMED -> R.string.phone_motion_stopped
+        MotionState.STOPPED -> R.string.phone_motion_stopped
         MotionState.MOVING -> R.string.phone_motion_moving
         MotionState.UNKNOWN -> R.string.phone_motion_unknown
     },

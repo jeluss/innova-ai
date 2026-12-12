@@ -58,7 +58,7 @@
     <string name="phone_alert_important">Yalnızca önemli</string>
     <string name="phone_alert_normal">Normal</string>
     <string name="phone_motion_parked">Park halinde</string>
-    <string name="phone_motion_stopped">Durdu (park onayı yok)</string>
+    <string name="phone_motion_stopped">Durdu</string>
     <string name="phone_motion_moving">Hareket halinde</string>
     <string name="phone_motion_unknown">Hareket durumu bilinmiyor</string>
     <string name="phone_spotify_state_not_configured">Client ID yok</string>
@@ -314,7 +314,6 @@
     <string name="phone_diag_car_speed_available">Araç hız bilgisi</string>
     <string name="phone_diag_car_speed">Son araç hızı</string>
     <string name="phone_diag_gps_speed">Son GPS hızı</string>
-    <string name="phone_diag_park_confirmed">Park onayı</string>
     <string name="phone_diag_share">Raporu paylaş</string>
     <string name="phone_diag_share_subject">INNOVA Drive tanılama raporu</string>
     <string name="phone_app_android_auto" translatable="false">Android Auto</string>

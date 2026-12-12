@@ -175,6 +175,17 @@ Local: 507 unit tests, 0 failures; debug APK build.
 - ✅ Car media position tick 500 ms → 1 s; other apps' artwork scaled to ≤ 384 px JPEG and cached per bitmap.
 - ⬜ Not measured on the S21. Ask the user for Ayarlar › Pil › kullanım to see INNOVA's real share.
 
+## Park modu removed: automatic PARKED (2026-12-12, Android Auto agent)
+- ✅ No manual "Araç park halinde" step. `PARKED` is automatic: car connected + car speed 0 for ≥ 30 s (was 5 s +
+  tap) + fresh GPS < 3 km/h. New `MotionState.STOPPED` = hold running; the confirm API and the "user confirmed"
+  state field are gone from `:core:model`. Moving rules, stale-speed handling and "no speed → never PARKED" unchanged;
+  GPS 3–8 km/h while the car says 0 now restarts the hold; zero samples before connect do not count.
+- ✅ Car UI: locked video/YouTube panels show title + reason only ("Araç durduktan kısa süre sonra açılır");
+  "Park modu" status chip removed. Phone Tanılama: "Park onayı" row removed, motion "Durdu".
+- ✅ `SafetyControllerImplTest` rewritten for the 30 s policy; ui/car, ui/phone, car fakes/tests updated.
+- ⬜ Not verified on the car (whether the CN7 host keeps sending 0 km/h samples while standing still matters:
+  without fresh samples or a fresh GPS fix the stale-zero rule keeps it out of PARKED).
+
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work
    (Android Auto: :media/:car/:core:safety · Backend: core:network/settings/location + data:fuel/weather/traffic/places/trip/radio ·

@@ -230,14 +230,14 @@ class StateHoldersTest {
     fun videoLockReason_followsSafetyPolicy() {
         assertNull(videoLockReason(SafetyStates.parked, DisplayTarget.CAR_SCREEN))
         assertEquals(VideoLockReason.MOVING, videoLockReason(SafetyStates.moving, DisplayTarget.CAR_SCREEN))
-        assertEquals(VideoLockReason.NEEDS_CONFIRMATION, videoLockReason(SafetyStates.stopped, DisplayTarget.CAR_SCREEN))
+        assertEquals(VideoLockReason.VERIFYING, videoLockReason(SafetyStates.stopped, DisplayTarget.CAR_SCREEN))
         assertEquals(VideoLockReason.NO_SPEED_SIGNAL, videoLockReason(SafetyStates.noSpeed, DisplayTarget.CAR_SCREEN))
         assertEquals(VideoLockReason.NOT_CONNECTED, videoLockReason(SafetyStates.parked.copy(carConnected = false), DisplayTarget.CAR_SCREEN))
         // Phone: only blocked while connected and moving.
         assertNull(videoLockReason(SafetyStates.noSpeed, DisplayTarget.PHONE))
         assertEquals(VideoLockReason.MOVING, videoLockReason(SafetyStates.moving, DisplayTarget.PHONE))
-        assertTrue(VideoLockReason.NEEDS_CONFIRMATION.canConfirm)
-        assertTrue(!VideoLockReason.NO_SPEED_SIGNAL.canConfirm && !VideoLockReason.MOVING.canConfirm)
+        // Phone video while stopped (car connected) is allowed.
+        assertNull(videoLockReason(SafetyStates.stopped, DisplayTarget.PHONE))
     }
 
     @Test

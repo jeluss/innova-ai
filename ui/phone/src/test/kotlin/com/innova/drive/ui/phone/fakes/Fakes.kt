@@ -78,13 +78,12 @@ class FakeSafetyController(initial: SafetyState = SafetyStates.disconnected) : S
     override fun onCarConnectionChanged(connected: Boolean) = Unit
     override fun onCarSpeed(metersPerSecond: Float?) = Unit
     override fun onCarSpeedUnavailable() = Unit
-    override fun confirmParked(): Boolean = false
 }
 
 object SafetyStates {
-    val disconnected = SafetyState(MotionState.UNKNOWN, carConnected = false, carSpeedAvailable = false, lastCarSpeedKmh = null, lastGpsSpeedKmh = null, userConfirmedParked = false)
-    val moving = SafetyState(MotionState.MOVING, carConnected = true, carSpeedAvailable = true, lastCarSpeedKmh = 48f, lastGpsSpeedKmh = 47f, userConfirmedParked = false)
-    val connectedStopped = SafetyState(MotionState.STOPPED_UNCONFIRMED, carConnected = true, carSpeedAvailable = true, lastCarSpeedKmh = 0f, lastGpsSpeedKmh = 0f, userConfirmedParked = false)
+    val disconnected = SafetyState(MotionState.UNKNOWN, carConnected = false, carSpeedAvailable = false, lastCarSpeedKmh = null, lastGpsSpeedKmh = null)
+    val moving = SafetyState(MotionState.MOVING, carConnected = true, carSpeedAvailable = true, lastCarSpeedKmh = 48f, lastGpsSpeedKmh = 47f)
+    val connectedStopped = SafetyState(MotionState.STOPPED, carConnected = true, carSpeedAvailable = true, lastCarSpeedKmh = 0f, lastGpsSpeedKmh = 0f)
 }
 
 class FakeSpotifyController(initial: SpotifyConnectionState = SpotifyConnectionState.NOT_CONFIGURED) : SpotifyController {

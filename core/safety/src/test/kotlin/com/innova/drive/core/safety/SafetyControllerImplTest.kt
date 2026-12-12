@@ -2,6 +2,8 @@ package com.innova.drive.core.safety
 
 import com.innova.drive.core.model.DisplayTarget
 import com.innova.drive.core.model.MotionState
+import com.innova.drive.core.safety.SafetyControllerImpl.Companion.CAR_SPEED_STALE_MS
+import com.innova.drive.core.safety.SafetyControllerImpl.Companion.STATIONARY_HOLD_MS
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.TestScope
@@ -10,6 +12,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,12 +34,35 @@ class SafetyControllerImplTest {
         runCurrent()
     }
 
-    /** Car connected, car reports 0 km/h and we waited [ms]. */
-    private fun TestScope.stoppedFor(c: SafetyControllerImpl, ms: Long) {
+    private fun TestScope.connect(c: SafetyControllerImpl) {
         c.onCarConnectionChanged(true)
         runCurrent()
+    }
+
+    /** The host keeps reporting 0 km/h once a second for [ms] (a sample at the start of every second). */
+    private fun TestScope.zeroFor(c: SafetyControllerImpl, ms: Long) {
+        var left = ms
+        while (left > 0) {
+            c.onCarSpeed(0f)
+            val step = minOf(1_000L, left)
+            waitMs(step)
+            left -= step
+        }
+    }
+
+    /** Car connected, then reports 0 km/h once a second for [ms]. */
+    private fun TestScope.stoppedFor(c: SafetyControllerImpl, ms: Long) {
+        connect(c)
         c.onCarSpeed(0f)
-        waitMs(ms)
+        zeroFor(c, ms)
+    }
+
+    private fun SafetyControllerImpl.assertCarVideoBlocked() =
+        assertFalse(state.value.videoAllowedOn(DisplayTarget.CAR_SCREEN))
+
+    private fun SafetyControllerImpl.assertParked() {
+        assertEquals(MotionState.PARKED, state.value.motion)
+        assertTrue(state.value.videoAllowedOn(DisplayTarget.CAR_SCREEN))
     }
 
     @Test
@@ -51,61 +77,85 @@ class SafetyControllerImplTest {
     }
 
     @Test
-    fun zeroSpeedShorterThanHoldPeriodIsNotStopped() = runTest {
-        val c = controller()
-        stoppedFor(c, 4_999)
-        assertEquals(MotionState.UNKNOWN, c.state.value.motion)
-        assertFalse("confirmation must be rejected before 5 s", c.confirmParked())
-        assertEquals(MotionState.UNKNOWN, c.state.value.motion)
+    fun holdIsThirtySeconds() {
+        assertEquals(30_000L, STATIONARY_HOLD_MS)
     }
 
     @Test
-    fun holdPeriodElapsesWithoutNewSpeedEvents() = runTest {
-        val c = controller()
-        stoppedFor(c, 5_000)
-        assertEquals(MotionState.STOPPED_UNCONFIRMED, c.state.value.motion)
-    }
-
-    @Test
-    fun parkedRequiresConfirmation() = runTest {
-        val c = controller()
-        stoppedFor(c, 6_000)
-        assertEquals(MotionState.STOPPED_UNCONFIRMED, c.state.value.motion)
-        assertTrue(c.confirmParked())
-        val s = c.state.value
-        assertEquals(MotionState.PARKED, s.motion)
-        assertTrue(s.userConfirmedParked)
-        assertTrue(s.videoAllowedOn(DisplayTarget.CAR_SCREEN))
-    }
-
-    @Test
-    fun redLightWithoutConfirmationIsNeverParked() = runTest {
+    fun zeroSpeedIsStoppedImmediatelyButNotParked() = runTest {
         val c = controller()
         stoppedFor(c, 0)
-        repeat(60) {
-            c.onCarSpeed(0f)
-            waitMs(1_000)
-            assertTrue(c.state.value.motion != MotionState.PARKED)
-            assertFalse(c.state.value.videoAllowedOn(DisplayTarget.CAR_SCREEN))
-        }
-        assertEquals(MotionState.STOPPED_UNCONFIRMED, c.state.value.motion)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        c.assertCarVideoBlocked()
     }
 
     @Test
-    fun movementClearsConfirmationAndRequiresNewOne() = runTest {
+    fun zeroSpeedShorterThanHoldIsStoppedNotParked() = runTest {
         val c = controller()
-        stoppedFor(c, 5_000)
-        assertTrue(c.confirmParked())
+        stoppedFor(c, 29_999)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        c.assertCarVideoBlocked()
+    }
+
+    @Test
+    fun thirtySecondsOfZeroIsParkedWithoutAnyTap() = runTest {
+        val c = controller()
+        stoppedFor(c, 30_000)
+        c.assertParked()
+        assertTrue(c.state.value.videoAllowedOn(DisplayTarget.PHONE))
+    }
+
+    @Test
+    fun holdElapsesBetweenSpeedSamples() = runTest {
+        val c = controller()
+        connect(c)
+        // Samples every 10 s (inside the staleness window); the hold must still end exactly at 30 s.
+        c.onCarSpeed(0f)
+        waitMs(10_000)
+        c.onCarSpeed(0f)
+        waitMs(10_000)
+        c.onCarSpeed(0f)
+        waitMs(9_999)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        waitMs(1)
+        c.assertParked()
+    }
+
+    @Test
+    fun trafficStopShorterThanHoldIsNeverParked() = runTest {
+        val c = controller()
+        connect(c)
+        repeat(5) {
+            c.onCarSpeed(0f)
+            repeat(25) {
+                c.onCarSpeed(0f)
+                waitMs(1_000)
+                assertNotEquals(MotionState.PARKED, c.state.value.motion)
+                c.assertCarVideoBlocked()
+            }
+            c.onCarSpeed(kmh(20f))
+            assertEquals(MotionState.MOVING, c.state.value.motion)
+            waitMs(5_000)
+        }
+    }
+
+    @Test
+    fun carMovementBlocksImmediatelyAndRequiresNewFullHold() = runTest {
+        val c = controller()
+        stoppedFor(c, 30_000)
+        c.assertParked()
         c.onCarSpeed(kmh(10f))
         assertEquals(MotionState.MOVING, c.state.value.motion)
-        assertFalse(c.state.value.userConfirmedParked)
-        assertFalse(c.state.value.videoAllowedOn(DisplayTarget.CAR_SCREEN))
+        c.assertCarVideoBlocked()
         assertFalse(c.state.value.videoAllowedOn(DisplayTarget.PHONE))
 
         c.onCarSpeed(0f)
-        waitMs(5_000)
-        assertEquals(MotionState.STOPPED_UNCONFIRMED, c.state.value.motion)
-        assertFalse(c.state.value.userConfirmedParked)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        zeroFor(c, 29_999)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        c.assertCarVideoBlocked()
+        waitMs(1)
+        c.assertParked()
     }
 
     @Test
@@ -117,226 +167,326 @@ class SafetyControllerImplTest {
     }
 
     @Test
-    fun creepingClearsConfirmationEvenBelowMovingThreshold() = runTest {
+    fun creepingEndsTheStationaryEpisodeEvenBelowMovingThreshold() = runTest {
         val c = controller()
-        stoppedFor(c, 5_000)
-        assertTrue(c.confirmParked())
+        stoppedFor(c, 30_000)
+        c.assertParked()
         c.onCarSpeed(kmh(1f))
-        assertTrue(c.state.value.motion != MotionState.PARKED)
+        assertNotEquals(MotionState.PARKED, c.state.value.motion)
+        c.assertCarVideoBlocked()
         c.onCarSpeed(0f)
-        waitMs(5_000)
-        assertEquals(MotionState.STOPPED_UNCONFIRMED, c.state.value.motion)
+        zeroFor(c, 29_000)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        zeroFor(c, 1_000)
+        c.assertParked()
+    }
+
+    @Test
+    fun creepingWhileDeceleratingStaysMoving() = runTest {
+        val c = controller()
+        connect(c)
+        c.onCarSpeed(kmh(30f))
+        c.onCarSpeed(kmh(1f))
+        assertEquals(MotionState.MOVING, c.state.value.motion)
     }
 
     @Test
     fun reversingCountsAsMovement() = runTest {
         val c = controller()
-        stoppedFor(c, 5_000)
-        assertTrue(c.confirmParked())
+        stoppedFor(c, 30_000)
+        c.assertParked()
         c.onCarSpeed(-kmh(5f))
         assertEquals(MotionState.MOVING, c.state.value.motion)
-        assertFalse(c.state.value.userConfirmedParked)
+        c.assertCarVideoBlocked()
     }
 
     @Test
     fun unavailableCarSpeedIsNeverParked() = runTest {
-        val c = controller()
-        c.onCarConnectionChanged(true)
+        val gps = FakeGps()
+        val c = controller(gps)
+        connect(c)
         c.onCarSpeedUnavailable()
-        waitMs(60_000)
-        assertEquals(MotionState.UNKNOWN, c.state.value.motion)
+        repeat(120) {
+            gps.fixes.tryEmit(GpsSpeedFix(0f, 0L))
+            waitMs(1_000)
+            assertEquals(MotionState.UNKNOWN, c.state.value.motion)
+        }
         assertFalse(c.state.value.carSpeedAvailable)
-        assertFalse(c.confirmParked())
-        assertFalse(c.state.value.videoAllowedOn(DisplayTarget.CAR_SCREEN))
+        c.assertCarVideoBlocked()
     }
 
     @Test
-    fun losingSpeedSignalWhileParkedRevokesParkedAndConfirmation() = runTest {
+    fun losingSpeedSignalWhileParkedRevokesParked() = runTest {
         val c = controller()
-        stoppedFor(c, 5_000)
-        assertTrue(c.confirmParked())
+        stoppedFor(c, 30_000)
+        c.assertParked()
         c.onCarSpeed(null)
         assertEquals(MotionState.UNKNOWN, c.state.value.motion)
-        assertFalse(c.state.value.userConfirmedParked)
-        // Signal comes back: a fresh hold period and a fresh confirmation are required.
+        c.assertCarVideoBlocked()
+        // Signal comes back: a fresh full hold period is required.
         c.onCarSpeed(0f)
-        waitMs(5_000)
-        assertEquals(MotionState.STOPPED_UNCONFIRMED, c.state.value.motion)
+        zeroFor(c, 29_999)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        waitMs(1)
+        c.assertParked()
     }
 
     @Test
     fun nanSpeedIsTreatedAsUnavailable() = runTest {
         val c = controller()
-        stoppedFor(c, 5_000)
+        stoppedFor(c, 30_000)
         c.onCarSpeed(Float.NaN)
         assertFalse(c.state.value.carSpeedAvailable)
         assertEquals(MotionState.UNKNOWN, c.state.value.motion)
+        c.assertCarVideoBlocked()
     }
 
     @Test
-    fun gpsFastOverridesZeroCarSpeedAndClearsConfirmation() = runTest {
+    fun gpsFastOverridesZeroCarSpeedAndRequiresNewFullHold() = runTest {
         val gps = FakeGps()
         val c = controller(gps)
-        stoppedFor(c, 5_000)
-        assertTrue(c.confirmParked())
+        stoppedFor(c, 30_000)
+        c.assertParked()
         gps.fixes.emit(GpsSpeedFix(speedKmh = 20f, ageMillis = 0))
         runCurrent()
         assertEquals(MotionState.MOVING, c.state.value.motion)
-        assertFalse(c.state.value.userConfirmedParked)
+        c.assertCarVideoBlocked()
+        gps.fixes.emit(GpsSpeedFix(speedKmh = 0f, ageMillis = 0))
+        runCurrent()
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        zeroFor(c, 29_999)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        waitMs(1)
+        c.assertParked()
     }
 
     @Test
-    fun gpsSlowMovementBlocksParkedUntilFixExpires() = runTest {
+    fun gpsSlowMovementBlocksParkedAndRestartsHold() = runTest {
         val gps = FakeGps()
         val c = controller(gps)
-        stoppedFor(c, 5_000)
+        stoppedFor(c, 30_000)
+        c.assertParked()
         gps.fixes.emit(GpsSpeedFix(speedKmh = 5f, ageMillis = 0))
         runCurrent()
         assertEquals(MotionState.UNKNOWN, c.state.value.motion)
-        assertFalse(c.confirmParked())
-        // The fix becomes stale after 10 s → GPS no longer participates.
-        waitMs(10_000)
+        c.assertCarVideoBlocked()
+        // The fix becomes stale after 10 s → GPS no longer participates, but the hold restarted.
+        zeroFor(c, 10_000)
         assertNull(c.state.value.lastGpsSpeedKmh)
-        assertEquals(MotionState.STOPPED_UNCONFIRMED, c.state.value.motion)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        c.assertCarVideoBlocked()
+        zeroFor(c, 28_000)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        zeroFor(c, 2_000)
+        c.assertParked()
+    }
+
+    @Test
+    fun gpsSlowMovementDuringHoldNeverParks() = runTest {
+        val gps = FakeGps()
+        val c = controller(gps)
+        connect(c)
+        repeat(60) {
+            c.onCarSpeed(0f)
+            gps.fixes.tryEmit(GpsSpeedFix(4f, 0L))
+            waitMs(1_000)
+            assertNotEquals(MotionState.PARKED, c.state.value.motion)
+            c.assertCarVideoBlocked()
+        }
     }
 
     @Test
     fun gpsAgreeingAllowsParked() = runTest {
         val gps = FakeGps()
         val c = controller(gps)
-        stoppedFor(c, 5_000)
-        gps.fixes.emit(GpsSpeedFix(speedKmh = 1.5f, ageMillis = 500))
-        runCurrent()
-        assertEquals(MotionState.STOPPED_UNCONFIRMED, c.state.value.motion)
-        assertTrue(c.confirmParked())
-        assertEquals(MotionState.PARKED, c.state.value.motion)
+        connect(c)
+        repeat(30) {
+            c.onCarSpeed(0f)
+            gps.fixes.tryEmit(GpsSpeedFix(speedKmh = 1.5f, ageMillis = 500))
+            waitMs(1_000)
+        }
+        assertEquals(1.5f, c.state.value.lastGpsSpeedKmh)
+        c.assertParked()
     }
 
     @Test
     fun staleGpsFixIsIgnored() = runTest {
         val gps = FakeGps()
         val c = controller(gps)
-        stoppedFor(c, 5_000)
+        stoppedFor(c, 30_000)
         gps.fixes.emit(GpsSpeedFix(speedKmh = 50f, ageMillis = 15_000))
         runCurrent()
-        assertEquals(MotionState.STOPPED_UNCONFIRMED, c.state.value.motion)
+        assertNull(c.state.value.lastGpsSpeedKmh)
+        c.assertParked()
     }
 
     @Test
     fun gpsAloneIsNeverEnoughForParked() = runTest {
         val gps = FakeGps()
         val c = controller(gps)
-        c.onCarConnectionChanged(true)
-        runCurrent()
-        repeat(20) {
+        connect(c)
+        repeat(90) {
             gps.fixes.emit(GpsSpeedFix(speedKmh = 0f, ageMillis = 0))
             waitMs(1_000)
+            assertEquals(MotionState.UNKNOWN, c.state.value.motion)
         }
-        assertEquals(MotionState.UNKNOWN, c.state.value.motion)
-        assertFalse(c.confirmParked())
+        c.assertCarVideoBlocked()
     }
 
     @Test
     fun disconnectResetsEverythingAndStopsGps() = runTest {
         val gps = FakeGps()
         val c = controller(gps)
-        stoppedFor(c, 5_000)
+        stoppedFor(c, 30_000)
+        c.assertParked()
         assertEquals(1, gps.fixes.subscriptionCount.value)
-        assertTrue(c.confirmParked())
         c.onCarConnectionChanged(false)
         runCurrent()
         val s = c.state.value
         assertEquals(MotionState.UNKNOWN, s.motion)
         assertFalse(s.carConnected)
-        assertFalse(s.userConfirmedParked)
         assertFalse(s.carSpeedAvailable)
+        assertNull(s.lastCarSpeedKmh)
         assertEquals(0, gps.fixes.subscriptionCount.value)
         assertTrue(s.videoAllowedOn(DisplayTarget.PHONE))
         assertFalse(s.videoAllowedOn(DisplayTarget.CAR_SCREEN))
+        // Reconnect: nothing carries over, a new full hold is required.
+        stoppedFor(c, 29_999)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        waitMs(1)
+        c.assertParked()
     }
 
     @Test
     fun speedWhileDisconnectedNeverYieldsParked() = runTest {
         val c = controller()
-        c.onCarSpeed(0f)
-        waitMs(10_000)
+        zeroFor(c, 60_000)
         assertEquals(MotionState.UNKNOWN, c.state.value.motion)
-        assertFalse(c.confirmParked())
+        c.assertCarVideoBlocked()
     }
 
     @Test
-    fun confirmWhileMovingIsRejected() = runTest {
+    fun zeroSamplesBeforeConnectionDoNotCountTowardsHold() = runTest {
         val c = controller()
-        c.onCarConnectionChanged(true)
-        c.onCarSpeed(kmh(50f))
-        assertFalse(c.confirmParked())
-        assertEquals(MotionState.MOVING, c.state.value.motion)
+        zeroFor(c, 60_000)
+        connect(c)
+        assertNotEquals(MotionState.PARKED, c.state.value.motion)
+        zeroFor(c, 29_999)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        c.assertCarVideoBlocked()
+        waitMs(1)
+        c.assertParked()
     }
 
     @Test
-    fun confirmIsIdempotentWhileParked() = runTest {
+    fun parkedPersistsWhileTheCarStaysStill() = runTest {
         val c = controller()
-        stoppedFor(c, 5_000)
-        assertTrue(c.confirmParked())
-        assertTrue(c.confirmParked())
-        repeat(6) {
-            c.onCarSpeed(0f)
-            waitMs(5_000)
+        stoppedFor(c, 30_000)
+        repeat(10) {
+            zeroFor(c, 30_000)
+            c.assertParked()
         }
-        assertEquals(MotionState.PARKED, c.state.value.motion)
     }
 
     @Test
-    fun staleCarSpeedWithoutGpsDropsParkedAndClearsConfirmation() = runTest {
+    fun staleCarSpeedWithoutGpsDropsParked() = runTest {
         val c = controller()
-        stoppedFor(c, 5_000)
-        assertTrue(c.confirmParked())
-        waitMs(SafetyControllerImpl.CAR_SPEED_STALE_MS + 1)
+        stoppedFor(c, 30_000)
+        c.assertParked()
+        // Last sample was at 29 s; the host stops delivering.
+        waitMs(CAR_SPEED_STALE_MS)
         val s = c.state.value
         assertEquals(MotionState.UNKNOWN, s.motion)
-        assertFalse(s.userConfirmedParked)
-        assertFalse(s.videoAllowedOn(DisplayTarget.CAR_SCREEN))
-        // Samples resume: a new full hold period and a new confirmation are required.
+        c.assertCarVideoBlocked()
+        // Samples resume: a new full hold period is required.
         c.onCarSpeed(0f)
-        waitMs(5_000)
-        assertEquals(MotionState.STOPPED_UNCONFIRMED, c.state.value.motion)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        zeroFor(c, 29_999)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        waitMs(1)
+        c.assertParked()
+    }
+
+    @Test
+    fun staleZeroWithoutGpsNeverReachesParked() = runTest {
+        val c = controller()
+        connect(c)
+        c.onCarSpeed(0f) // one sample, then silence
+        waitMs(CAR_SPEED_STALE_MS)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        waitMs(1)
+        assertEquals(MotionState.UNKNOWN, c.state.value.motion)
+        waitMs(60_000)
+        assertEquals(MotionState.UNKNOWN, c.state.value.motion)
+        c.assertCarVideoBlocked()
     }
 
     @Test
     fun staleCarSpeedIsTrustedWhileFreshGpsAgrees() = runTest {
         val gps = FakeGps()
         val c = controller(gps)
-        stoppedFor(c, 5_000)
-        assertTrue(c.confirmParked())
-        repeat(5) {
+        connect(c)
+        c.onCarSpeed(0f) // one sample, then GPS alone keeps confirming
+        repeat(6) {
             gps.fixes.tryEmit(GpsSpeedFix(0.5f, 0L))
             waitMs(5_000)
         }
-        assertEquals(MotionState.PARKED, c.state.value.motion)
+        c.assertParked()
+        repeat(6) {
+            gps.fixes.tryEmit(GpsSpeedFix(0.5f, 0L))
+            waitMs(5_000)
+            c.assertParked()
+        }
     }
 
     @Test
-    fun gpsJitterBreaksStationaryAndRequiresNewConfirmation() = runTest {
+    fun staleNonZeroCarSpeedStillCountsAsMoving() = runTest {
+        val c = controller()
+        connect(c)
+        c.onCarSpeed(kmh(50f))
+        waitMs(CAR_SPEED_STALE_MS + 5_000)
+        assertEquals(MotionState.MOVING, c.state.value.motion)
+    }
+
+    @Test
+    fun gpsJitterBreaksStationaryAndRequiresNewFullHold() = runTest {
         val gps = FakeGps()
         val c = controller(gps)
-        stoppedFor(c, 5_000)
-        assertTrue(c.confirmParked())
+        stoppedFor(c, 30_000)
+        c.assertParked()
         gps.fixes.tryEmit(GpsSpeedFix(5f, 0L)) // between parked (<3) and moving (>8) thresholds
         runCurrent()
         assertEquals(MotionState.UNKNOWN, c.state.value.motion)
+        c.assertCarVideoBlocked()
         gps.fixes.tryEmit(GpsSpeedFix(0f, 0L))
         runCurrent()
-        assertEquals(MotionState.STOPPED_UNCONFIRMED, c.state.value.motion)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        c.assertCarVideoBlocked()
+        zeroFor(c, 29_999)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        waitMs(1)
+        c.assertParked()
     }
 
     @Test
     fun phoneVideoBlockedWhileConnectedWithoutAnyMotionSignal() = runTest {
         val c = controller()
-        c.onCarConnectionChanged(true)
-        runCurrent()
+        connect(c)
         c.onCarSpeedUnavailable()
         assertFalse(c.state.value.videoAllowedOn(DisplayTarget.PHONE))
         c.onCarConnectionChanged(false)
         assertTrue(c.state.value.videoAllowedOn(DisplayTarget.PHONE))
+    }
+
+    @Test
+    fun phoneVideoFollowsMotionWhileConnected() = runTest {
+        val c = controller()
+        connect(c)
+        c.onCarSpeed(kmh(40f))
+        assertFalse(c.state.value.videoAllowedOn(DisplayTarget.PHONE))
+        c.onCarSpeed(0f)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        assertTrue(c.state.value.videoAllowedOn(DisplayTarget.PHONE))
+        c.assertCarVideoBlocked()
     }
 }

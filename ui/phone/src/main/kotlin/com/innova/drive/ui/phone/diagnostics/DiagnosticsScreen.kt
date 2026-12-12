@@ -61,7 +61,7 @@ private fun permissionRes(p: PhonePermission): Int = when (p) {
 
 private fun motionRes(m: MotionState): Int = when (m) {
     MotionState.PARKED -> R.string.phone_motion_parked
-    MotionState.STOPPED_UNCONFIRMED -> R.string.phone_motion_stopped
+    MotionState.STOPPED -> R.string.phone_motion_stopped
     MotionState.MOVING -> R.string.phone_motion_moving
     MotionState.UNKNOWN -> R.string.phone_motion_unknown
 }
@@ -131,7 +131,6 @@ private fun rows(context: Context, s: DiagnosticsUiState): List<Pair<Int, List<D
         DiagRow(str(R.string.phone_diag_car_speed_available), sa?.let { if (it.carSpeedAvailable) yes else no } ?: unknown),
         DiagRow(str(R.string.phone_diag_car_speed), kmh(sa?.lastCarSpeedKmh)),
         DiagRow(str(R.string.phone_diag_gps_speed), kmh(sa?.lastGpsSpeedKmh)),
-        DiagRow(str(R.string.phone_diag_park_confirmed), sa?.let { if (it.userConfirmedParked) yes else no } ?: unknown),
     )
     val car = s.carSurface?.let { carSurfaceRows(context, it) }
     return listOfNotNull(

@@ -94,10 +94,7 @@
     <string name="car_video_reason_not_connected">Araç bağlantısı yok</string>
     <string name="car_video_reason_no_speed">Araç hızı alınamıyor</string>
     <string name="car_video_reason_moving">Araç hareket halinde</string>
-    <string name="car_video_reason_confirm">Araç duruyor. Park ettiyseniz onaylayın.</string>
-    <string name="car_video_reason_verifying">Park durumu doğrulanıyor</string>
-    <string name="car_video_confirm_parked">Araç park halinde</string>
-    <string name="car_video_confirm_rejected">Onaylanamadı: araç durağan görünmüyor</string>
+    <string name="car_video_reason_verifying">Araç durduktan kısa süre sonra açılır</string>
     <string name="car_search_locked">Arama yalnızca park halindeyken</string>
 
     <!-- TV -->

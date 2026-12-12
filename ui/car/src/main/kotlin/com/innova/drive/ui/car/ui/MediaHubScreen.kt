@@ -12,9 +12,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -23,7 +20,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.components.AlertTone
-import com.innova.drive.core.design.components.PrimaryButton
 import com.innova.drive.core.design.components.SegmentedTab
 import com.innova.drive.core.design.components.SegmentedTabs
 import com.innova.drive.core.design.components.TintedIconCircle
@@ -98,18 +94,17 @@ internal fun VideoGate(safety: SafetyController, modifier: Modifier = Modifier, 
     val lock by rememberVideoLock(safety.state)
     val reason = lock
     if (reason != null) {
-        LockedVideoPanel(reason, onConfirm = { safety.confirmParked() }, modifier = modifier)
+        LockedVideoPanel(reason, modifier = modifier)
     } else {
         Box(modifier) { content() }
     }
 }
 
-/** Calm locked state, flat: lock icon, "Video yalnızca park halindeyken", one-line reason, optional confirm button. */
+/** Calm locked state, flat: lock icon, "Video yalnızca park halindeyken" and a one-line reason. No actions. */
 @Composable
-internal fun LockedVideoPanel(reason: VideoLockReason, onConfirm: () -> Boolean, modifier: Modifier = Modifier) {
+internal fun LockedVideoPanel(reason: VideoLockReason, modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
-    var rejected by remember(reason) { mutableStateOf(false) }
     val title = stringResource(R.string.car_video_locked_title)
     Box(modifier.fillMaxSize().semantics { contentDescription = title }, contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 560.dp).padding(InnovaTheme.spacing.l), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -123,7 +118,6 @@ internal fun LockedVideoPanel(reason: VideoLockReason, onConfirm: () -> Boolean,
                         VideoLockReason.NOT_CONNECTED -> R.string.car_video_reason_not_connected
                         VideoLockReason.NO_SPEED_SIGNAL -> R.string.car_video_reason_no_speed
                         VideoLockReason.MOVING -> R.string.car_video_reason_moving
-                        VideoLockReason.NEEDS_CONFIRMATION -> R.string.car_video_reason_confirm
                         VideoLockReason.VERIFYING -> R.string.car_video_reason_verifying
                     },
                 ),
@@ -132,18 +126,6 @@ internal fun LockedVideoPanel(reason: VideoLockReason, onConfirm: () -> Boolean,
                 textAlign = TextAlign.Center,
                 maxLines = 3,
             )
-            if (reason.canConfirm) {
-                Spacer(Modifier.height(InnovaTheme.spacing.xl))
-                PrimaryButton(
-                    stringResource(R.string.car_video_confirm_parked),
-                    onClick = { rejected = !onConfirm() },
-                    icon = InnovaIcons.Parking,
-                )
-                if (rejected) {
-                    Spacer(Modifier.height(InnovaTheme.spacing.s))
-                    Text(stringResource(R.string.car_video_confirm_rejected), style = type.bodySmall, color = colors.warning, textAlign = TextAlign.Center)
-                }
-            }
         }
     }
 }

@@ -70,23 +70,16 @@ class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRep
 class FakeSafetyController(initial: SafetyState = SafetyStates.moving) : SafetyController {
     val mutable = MutableStateFlow(initial)
     override val state: StateFlow<SafetyState> = mutable
-    var confirmCalls = 0
-    var confirmResult = false
     override fun onCarConnectionChanged(connected: Boolean) = Unit
     override fun onCarSpeed(metersPerSecond: Float?) = Unit
     override fun onCarSpeedUnavailable() = Unit
-    override fun confirmParked(): Boolean {
-        confirmCalls++
-        if (confirmResult) mutable.value = SafetyStates.parked
-        return confirmResult
-    }
 }
 
 object SafetyStates {
-    val moving = SafetyState(MotionState.MOVING, carConnected = true, carSpeedAvailable = true, lastCarSpeedKmh = 48f, lastGpsSpeedKmh = 47f, userConfirmedParked = false)
-    val stopped = SafetyState(MotionState.STOPPED_UNCONFIRMED, carConnected = true, carSpeedAvailable = true, lastCarSpeedKmh = 0f, lastGpsSpeedKmh = 0f, userConfirmedParked = false)
-    val noSpeed = SafetyState(MotionState.UNKNOWN, carConnected = true, carSpeedAvailable = false, lastCarSpeedKmh = null, lastGpsSpeedKmh = 0f, userConfirmedParked = false)
-    val parked = SafetyState(MotionState.PARKED, carConnected = true, carSpeedAvailable = true, lastCarSpeedKmh = 0f, lastGpsSpeedKmh = 0f, userConfirmedParked = true)
+    val moving = SafetyState(MotionState.MOVING, carConnected = true, carSpeedAvailable = true, lastCarSpeedKmh = 48f, lastGpsSpeedKmh = 47f)
+    val stopped = SafetyState(MotionState.STOPPED, carConnected = true, carSpeedAvailable = true, lastCarSpeedKmh = 0f, lastGpsSpeedKmh = 0f)
+    val noSpeed = SafetyState(MotionState.UNKNOWN, carConnected = true, carSpeedAvailable = false, lastCarSpeedKmh = null, lastGpsSpeedKmh = 0f)
+    val parked = SafetyState(MotionState.PARKED, carConnected = true, carSpeedAvailable = true, lastCarSpeedKmh = 0f, lastGpsSpeedKmh = 0f)
 }
 
 class FakeLocation(var point: GeoPoint? = TestData.here) : CarUiLocationSource {

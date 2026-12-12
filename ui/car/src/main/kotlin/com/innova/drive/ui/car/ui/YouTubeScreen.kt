@@ -73,7 +73,7 @@ internal fun YouTubeScreen(state: YouTubeScreenState, safety: SafetyController, 
     var section by remember { mutableStateOf<YtSection?>(null) }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m)) {
-        YouTubeHomeCard(lock = lock, onOpen = onOpenHome, onConfirm = { safety.confirmParked() })
+        YouTubeHomeCard(lock = lock, onOpen = onOpenHome)
         if (hasKey == true) {
             CarSearchField(
                 value = query,
@@ -151,10 +151,10 @@ private enum class YtSection { CHANNELS, FAVORITES, RECENTS }
 
 /**
  * Primary action: the real YouTube mobile site, full screen (no URL chrome). While video is locked the row says so
- * in one line and offers "Araç park halinde" when the car is stopped. Channels / shared links stay below.
+ * in one line. Channels / shared links stay below.
  */
 @Composable
-private fun YouTubeHomeCard(lock: com.innova.drive.ui.car.state.VideoLockReason?, onOpen: () -> Unit, onConfirm: () -> Boolean) {
+private fun YouTubeHomeCard(lock: com.innova.drive.ui.car.state.VideoLockReason?, onOpen: () -> Unit) {
     val colors = InnovaTheme.colors
     Row(Modifier.fillMaxWidth().testTag("yt_home_card"), verticalAlignment = Alignment.CenterVertically) {
         if (lock == null) {
@@ -174,10 +174,6 @@ private fun YouTubeHomeCard(lock: com.innova.drive.ui.car.state.VideoLockReason?
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (lock.canConfirm) {
-                Spacer(Modifier.width(InnovaTheme.spacing.m))
-                PrimaryButton(stringResource(R.string.car_video_confirm_parked), onClick = { onConfirm() }, icon = InnovaIcons.Parking)
-            }
         }
     }
 }
