@@ -95,10 +95,15 @@ Rules (no debug flag may bypass them):
   inside `:ui:car` (a `Presentation` is not a `ComponentActivity`).
 - `:car` hosts it in a `Presentation` on a `VirtualDisplay` sized to the AA surface, setting ViewTree
   Lifecycle/ViewModelStore/SavedStateRegistry/OnBackPressedDispatcher owners on the `ComposeView`.
-  `:car` → app glue contract: `CarSurfaceContent.Content(visibleInsets, carDarkMode, navigator: CarSurfaceNavigator, onRequestExit)`.
-  Insets: the stable area is preferred (falls back to the visible area) so controls do not move when AA
-  auto-hides its action strip. `carDarkMode` = `CarContext.isDarkMode`, refreshed on `onCarConfigurationChanged`.
-  The navigator launches `startCarApp(ACTION_NAVIGATE, geo:lat,lng)`.
+  `:car` → app glue contract: `CarSurfaceContent.Content(visibleInsets, carDarkMode, navigator, onRequestExit, chrome)`
+  with `chrome = CarSurfaceChrome(hostShowsClock, topEndReserved)` and `handlesTopEndReserved = true`.
+  Geometry (`SurfaceGeometry.kt`): insets from the stable area, thin visible-area bars respected; the top band of the
+  NavigationTemplate action strip is handed back as height and only a top-end box (AA's "Menü" pill) stays reserved —
+  InnovaCarRoot keeps it free. Density: the VirtualDisplay dpi is chosen by us so the usable area is ≥ ~400 dp tall /
+  640 dp wide where possible (floor max(120, ⅔·hostDpi)); recreated only on ≥ 8 dpi change. AA draws its own clock,
+  so the car UI hides its status clock. Last metrics are saved to prefs `car_surface_metrics` (phone Tanılama).
+  `carDarkMode` = `CarContext.isDarkMode`. The navigator launches `startCarApp(ACTION_NAVIGATE, geo:lat,lng)`.
+  Short frames (< 380 dp tall) use the compact size tier (56 dp targets, compact rail with "Tümü"); Home never scrolls.
 - Input: touch → synthetic touch events. Car apps never receive raw keys; in pan mode, rotary nudge / touchpad
   `onScroll` is translated into D-pad focus keys, `onScale` into Tab/Shift+Tab (undocumented, best effort) and a
   "Seç" action sends DPAD_CENTER. Car back goes to the content's `BackHandler` first (CarFrame: up, then Home),

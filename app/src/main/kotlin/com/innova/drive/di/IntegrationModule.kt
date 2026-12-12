@@ -40,13 +40,12 @@ object IntegrationModule {
      * and navigation through `CarContext.startCarApp` (the only route a car app may use to open Maps).
      *
      * Host chrome ([CarSurfaceChrome]): AA always draws its own clock on the car screen (`hostShowsClock`), so the
-     * car UI's status clock is hidden there (`InnovaCarRoot(showStatusClock = false)` once :ui:car offers it).
-     * `handlesTopEndReserved` stays false until InnovaCarRoot keeps `chrome.topEndReserved` free; then flip it to true
-     * and pass the size through, and the band next to AA's "Menü" pill becomes usable height.
+     * car UI's status clock is hidden there. InnovaCarRoot keeps `chrome.topEndReserved` (AA's "Menü" pill) free, so
+     * `handlesTopEndReserved` is true and the band beside the pill is usable height.
      */
     @Provides
     fun carSurfaceContent(): CarSurfaceContent = object : CarSurfaceContent {
-        override val handlesTopEndReserved: Boolean get() = false
+        override val handlesTopEndReserved: Boolean get() = true
 
         @Composable
         override fun Content(
@@ -63,6 +62,8 @@ object IntegrationModule {
                     visibleInsets = visibleInsets,
                     onRequestExit = onRequestExit,
                     carDarkMode = carDarkMode,
+                    showStatusClock = !chrome.hostShowsClock,
+                    topEndReserved = chrome.topEndReserved,
                 )
             }
         }
