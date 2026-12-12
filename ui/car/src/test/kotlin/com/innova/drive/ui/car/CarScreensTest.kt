@@ -59,9 +59,9 @@ class CarScreensTest {
 
     private fun assertFuelLabels() {
         rule.waitForIdle()
-        // Row caption: update time for station prices, a two-word kind for averages (never passed off as the station's).
-        assertTrue("price kind label in row", exists("Dağıtıcı fiyatı"))
-        assertFalse("no narration for plain station prices", exists("İstasyon fiyatı", substring = true))
+        // Row caption: update time for station prices, a one-word kind for averages (never passed off as the station's).
+        assertTrue("price kind label in row", exists("Dağıtıcı"))
+        assertFalse("no narration for plain station prices", exists("İstasyon", substring = true))
         assertTrue("update stamp in detail", exists("Güncellendi", substring = true))
         assertFalse("no source footer", exists("Kaynak", substring = true))
         assertTrue("price with ₺ suffix", exists("43,62 ₺"))

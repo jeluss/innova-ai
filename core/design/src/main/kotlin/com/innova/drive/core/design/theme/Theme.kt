@@ -7,6 +7,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import com.innova.drive.core.model.ThemeMode
 
 /** Which surface the UI is rendered on. Car = larger touch targets, landscape, reduced motion option. */
@@ -52,6 +53,24 @@ fun InnovaTheme(
     ) {
         MaterialTheme(colorScheme = material, content = content)
     }
+}
+
+/**
+ * Switches the car UI below this point to the compact tier ([CompactCarSizes] + [compactCarTypography]) when
+ * [compact] is true; otherwise leaves the current theme alone. Only meaningful inside a CAR [InnovaTheme].
+ */
+@Composable
+fun InnovaCompactTier(compact: Boolean, textScale: Float = 1f, content: @Composable () -> Unit) {
+    if (!compact || !LocalInnovaSizes.current.car) {
+        content()
+        return
+    }
+    val typography = remember(textScale) { compactCarTypography(textScale) }
+    CompositionLocalProvider(
+        LocalInnovaSizes provides CompactCarSizes,
+        LocalInnovaTypography provides typography,
+        content = content,
+    )
 }
 
 /** Accessors: `InnovaTheme.colors.primary` etc. */

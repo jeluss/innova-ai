@@ -3,6 +3,10 @@ package com.innova.drive.core.design.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -85,10 +89,11 @@ fun MessageView(
     action: (@Composable () -> Unit)? = null,
 ) {
     val car = isCarSurface()
-    Box(modifier.fillMaxSize().padding(InnovaTheme.spacing.l), contentAlignment = Alignment.Center) {
+    val compact = InnovaTheme.sizes.compact
+    val block: @Composable () -> Unit = {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = if (car) 560.dp else 420.dp)) {
-            TintedIconCircle(icon, tone, size = if (car) 64.dp else 48.dp)
-            Spacer(Modifier.height(InnovaTheme.spacing.m))
+            TintedIconCircle(icon, tone, size = if (compact) 44.dp else if (car) 64.dp else 48.dp)
+            Spacer(Modifier.height(if (compact) InnovaTheme.spacing.s else InnovaTheme.spacing.m))
             Text(
                 title,
                 style = InnovaTheme.typography.titleSmall,
@@ -113,6 +118,19 @@ fun MessageView(
                 action()
             }
         }
+    }
+    if (!car) {
+        Box(modifier.fillMaxSize().padding(InnovaTheme.spacing.l), contentAlignment = Alignment.Center) { block() }
+        return
+    }
+    // Car: on short canvases the block scrolls rather than clipping its action (never inside an unbounded parent).
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val inner = if (constraints.hasBoundedHeight) {
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
+        } else {
+            Modifier.fillMaxWidth()
+        }
+        Box(inner.padding(if (compact) InnovaTheme.spacing.s else InnovaTheme.spacing.l), contentAlignment = Alignment.Center) { block() }
     }
 }
 

@@ -72,8 +72,10 @@ internal fun FuelScreen(state: FuelScreenState) {
     val currentSort = sorts.firstOrNull { it.first == sort } ?: sorts.first()
     val sortLabel = stringResource(currentSort.second)
     val sortCd = stringResource(R.string.car_fuel_sort_cd, sortLabel)
+    val compact = InnovaTheme.sizes.compact
     Column(Modifier.fillMaxSize().padding(ScreenPadding)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m)) {
+        // Compact tier: tighter gaps and a label-only sort chip, so the three fuel tabs stay fully visible.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) InnovaTheme.spacing.s else InnovaTheme.spacing.m)) {
             SegmentedTabs(tabs, fuelType, state::selectFuelType, Modifier.weight(1f))
             InnovaChip(
                 sortLabel,
@@ -82,12 +84,12 @@ internal fun FuelScreen(state: FuelScreenState) {
                     val i = sorts.indexOfFirst { it.first == sort }
                     state.selectSort(sorts[(i + 1).mod(sorts.size)].first)
                 },
-                icon = InnovaIcons.Sort,
+                icon = if (compact) null else InnovaIcons.Sort,
                 modifier = Modifier.semantics { contentDescription = sortCd },
             )
             InnovaIconButton(InnovaIcons.Refresh, stringResource(com.innova.drive.core.design.R.string.innova_retry), onClick = state::refresh, tint = InnovaTheme.colors.textSecondary)
         }
-        Spacer(Modifier.height(InnovaTheme.spacing.m))
+        Spacer(Modifier.height(if (compact) InnovaTheme.spacing.xs else InnovaTheme.spacing.m))
         UiStateView(stations, Modifier.weight(1f).fillMaxWidth(), onRetry = state::refresh) { list, _ ->
             if (list.isEmpty()) {
                 EmptyView(stringResource(R.string.car_fuel_no_stations), icon = InnovaIcons.Fuel)

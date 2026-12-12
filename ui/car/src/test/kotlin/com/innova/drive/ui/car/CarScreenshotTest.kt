@@ -36,7 +36,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Renders the car screens at the target canvases and writes PNGs to `ui/car/build/screenshots/` for visual review
  * (copied to `docs/screenshots/car/`). Test fakes only. Canvases: 914×411 dp (S21 Ultra car preview), 800×480,
- * 1280×720, 1920×720 and ~700×480 dp (CN7 8" Android Auto surface minus Android Auto's own rail).
+ * 1280×720, 1920×720, ~700×480 dp (CN7 8" Android Auto surface minus Android Auto's own rail) and the short
+ * compact-tier canvases 520×300, 600×340 and 640×400 dp (CN7 at 240 dpi minus the Coolwalk dock).
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -65,6 +66,7 @@ class CarScreenshotTest {
         sign: Boolean = false,
         external: FakeExternalMedia = FakeExternalMedia(),
         favorites: FakeFavorites = FakeFavorites(),
+        reserved: Boolean = false,
     ) {
         val speed = if (sign) FakeSpeedLimitRepository(DataResult.Success(InfoTestData.reading(50), TestData.provenance)) else FakeSpeedLimitRepository()
         val safety = FakeSafetyController(if (parked) SafetyStates.parked else SafetyStates.moving)
@@ -73,6 +75,8 @@ class CarScreenshotTest {
                 fakeDeps(safety = safety, speedLimit = speed, external = external, favorites = favorites),
                 nav,
                 if (playing) FakePlayback(samplePlaying()) else FakePlayback(),
+                showStatusClock = !reserved,
+                topEndReserved = if (reserved) MenuPill else androidx.compose.ui.unit.DpSize.Zero,
             )
         }
     }
@@ -136,8 +140,21 @@ class CarScreenshotTest {
         capture(name)
     }
 
-    private fun tvFullscreen(name: String) {
-        show(CarNavState(CarSection.MEDIA, MediaTab.TV), parked = true, playing = false)
+    /** Android Auto draws the clock and its "Menü" pill (≈ 228×76 dp on the CN7) over the top-end corner. */
+    private val MenuPill = androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(228f), androidx.compose.ui.unit.Dp(76f))
+
+    private fun homeMenuPill(name: String) {
+        show(CarNavState(CarSection.HOME), sign = true, reserved = true)
+        capture(name)
+    }
+
+    private fun fuelMenuPill(name: String) {
+        show(CarNavState(CarSection.FUEL), parked = true, reserved = true)
+        capture(name)
+    }
+
+    private fun tvFullscreen(name: String, reserved: Boolean = false) {
+        show(CarNavState(CarSection.MEDIA, MediaTab.TV), parked = true, playing = false, reserved = reserved)
         rule.waitForIdle()
         rule.onNodeWithText("Örnek Haber TV").performClick()
         rule.waitForIdle()
@@ -147,6 +164,11 @@ class CarScreenshotTest {
 
     private fun youtubeKiosk(name: String) {
         show(CarNavState(CarSection.MEDIA, MediaTab.YOUTUBE).apply { openYouTube(videoAllowed = true) }, parked = true, playing = false)
+        capture(name)
+    }
+
+    private fun tvLockedSmall(name: String) {
+        show(CarNavState(CarSection.MEDIA, MediaTab.TV))
         capture(name)
     }
 
@@ -260,4 +282,59 @@ class CarScreenshotTest {
     @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun settings_1280x720() = settings("settings_1280x720")
     @Test @Config(qualifiers = "w1920dp-h720dp-land-mdpi") fun settings_1920x720() = settings("settings_1920x720")
     @Test @Config(qualifiers = "w700dp-h480dp-land-mdpi") fun settings_cn7700x480() = settings("settings_cn7_700x480")
+
+    // Short Android Auto canvases (CN7 at 240 dpi ≈ 533×320 dp minus the host's chrome): compact tier, no scrolling Home.
+    @Test @Config(qualifiers = "w520dp-h300dp-land-mdpi") fun home_520x300() = home("home_520x300")
+    @Test @Config(qualifiers = "w600dp-h340dp-land-mdpi") fun home_600x340() = home("home_600x340")
+    @Test @Config(qualifiers = "w640dp-h400dp-land-mdpi") fun home_640x400() = home("home_640x400")
+    @Test @Config(qualifiers = "w520dp-h300dp-land-mdpi") fun homeIdle_520x300() = homeIdle("home_idle_520x300")
+    @Test @Config(qualifiers = "w600dp-h340dp-land-mdpi") fun homeIdle_600x340() = homeIdle("home_idle_600x340")
+    @Test @Config(qualifiers = "w640dp-h400dp-land-mdpi") fun homeIdle_640x400() = homeIdle("home_idle_640x400")
+    @Test @Config(qualifiers = "w520dp-h300dp-land-mdpi") fun homeSpotify_520x300() = homeSpotify("home_spotify_520x300")
+    @Test @Config(qualifiers = "w600dp-h340dp-land-mdpi") fun homeSpotify_600x340() = homeSpotify("home_spotify_600x340")
+    @Test @Config(qualifiers = "w640dp-h400dp-land-mdpi") fun homeSpotify_640x400() = homeSpotify("home_spotify_640x400")
+    @Test @Config(qualifiers = "w520dp-h300dp-land-mdpi") fun nowPlaying_520x300() = nowPlaying("now_playing_520x300")
+    @Test @Config(qualifiers = "w600dp-h340dp-land-mdpi") fun nowPlaying_600x340() = nowPlaying("now_playing_600x340")
+    @Test @Config(qualifiers = "w640dp-h400dp-land-mdpi") fun nowPlaying_640x400() = nowPlaying("now_playing_640x400")
+    @Test @Config(qualifiers = "w520dp-h300dp-land-mdpi") fun fuel_520x300() = fuel("fuel_520x300")
+    @Test @Config(qualifiers = "w600dp-h340dp-land-mdpi") fun fuel_600x340() = fuel("fuel_600x340")
+    @Test @Config(qualifiers = "w640dp-h400dp-land-mdpi") fun fuel_640x400() = fuel("fuel_640x400")
+    @Test @Config(qualifiers = "w520dp-h300dp-land-mdpi") fun traffic_520x300() = traffic("traffic_520x300")
+    @Test @Config(qualifiers = "w600dp-h340dp-land-mdpi") fun traffic_600x340() = traffic("traffic_600x340")
+    @Test @Config(qualifiers = "w640dp-h400dp-land-mdpi") fun traffic_640x400() = traffic("traffic_640x400")
+    @Test @Config(qualifiers = "w520dp-h300dp-land-mdpi") fun mediaHub_520x300() = mediaHub("media_hub_520x300")
+    @Test @Config(qualifiers = "w520dp-h300dp-land-mdpi") fun weather_520x300() = weather("weather_520x300")
+    @Test @Config(qualifiers = "w520dp-h300dp-land-mdpi") fun pharmacy_520x300() = pharmacy("pharmacy_520x300")
+    @Test @Config(qualifiers = "w520dp-h300dp-land-mdpi") fun earthquakes_520x300() = earthquakes("earthquakes_520x300")
+    @Test @Config(qualifiers = "w520dp-h300dp-land-mdpi") fun settings_520x300() = settings("settings_520x300")
+    @Test @Config(qualifiers = "w520dp-h300dp-land-mdpi") fun tvParked_520x300() = tvParked("tv_parked_520x300")
+    @Test @Config(qualifiers = "w520dp-h300dp-land-mdpi") fun tvLockedSmall_520x300() = tvLockedSmall("tv_locked_520x300")
+    @Test @Config(qualifiers = "w520dp-h300dp-land-mdpi") fun youtubeKiosk_520x300() = youtubeKiosk("youtube_kiosk_520x300")
+    @Test @Config(qualifiers = "w520dp-h300dp-land-mdpi") fun allApps_520x300() = allApps("all_apps_520x300")
+    @Test @Config(qualifiers = "w520dp-h300dp-land-mdpi") fun trafficNoPlaces_520x300() = trafficNoPlaces("traffic_empty_520x300")
+
+    // CN7 at ~160 dpi: ≈ 800×314 dp with the top band reserved, ≈ 800×390 dp when the UI keeps the "Menü" box free.
+    @Test @Config(qualifiers = "w800dp-h314dp-land-mdpi") fun home_800x314() = home("home_800x314")
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun home_800x390() = home("home_800x390")
+    @Test @Config(qualifiers = "w800dp-h314dp-land-mdpi") fun homeIdle_800x314() = homeIdle("home_idle_800x314")
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun homeIdle_800x390() = homeIdle("home_idle_800x390")
+    @Test @Config(qualifiers = "w800dp-h314dp-land-mdpi") fun homeSpotify_800x314() = homeSpotify("home_spotify_800x314")
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun homeSpotify_800x390() = homeSpotify("home_spotify_800x390")
+    @Test @Config(qualifiers = "w800dp-h314dp-land-mdpi") fun nowPlaying_800x314() = nowPlaying("now_playing_800x314")
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun nowPlaying_800x390() = nowPlaying("now_playing_800x390")
+    @Test @Config(qualifiers = "w800dp-h314dp-land-mdpi") fun fuel_800x314() = fuel("fuel_800x314")
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun fuel_800x390() = fuel("fuel_800x390")
+    @Test @Config(qualifiers = "w800dp-h314dp-land-mdpi") fun traffic_800x314() = traffic("traffic_800x314")
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun traffic_800x390() = traffic("traffic_800x390")
+    @Test @Config(qualifiers = "w800dp-h314dp-land-mdpi") fun mediaHub_800x314() = mediaHub("media_hub_800x314")
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun mediaHub_800x390() = mediaHub("media_hub_800x390")
+    @Test @Config(qualifiers = "w800dp-h314dp-land-mdpi") fun weather_800x314() = weather("weather_800x314")
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun weather_800x390() = weather("weather_800x390")
+    @Test @Config(qualifiers = "w800dp-h314dp-land-mdpi") fun tvParked_800x314() = tvParked("tv_parked_800x314")
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun tvParked_800x390() = tvParked("tv_parked_800x390")
+    @Test @Config(qualifiers = "w800dp-h314dp-land-mdpi") fun allApps_800x314() = allApps("all_apps_800x314")
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun allApps_800x390() = allApps("all_apps_800x390")
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun homeMenuPill_800x390() = homeMenuPill("home_menu_pill_800x390")
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun fuelMenuPill_800x390() = fuelMenuPill("fuel_menu_pill_800x390")
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun tvFullscreenMenuPill_800x390() = tvFullscreen("tv_fullscreen_menu_pill_800x390", reserved = true)
 }

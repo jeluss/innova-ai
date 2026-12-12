@@ -22,11 +22,16 @@ import com.innova.drive.core.design.components.TransportControls
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.ui.car.playback.CarPlayback
-import com.innova.drive.ui.car.playback.PlaybackUiState
+import com.innova.drive.ui.car.playback.rememberPlaybackMeta
+import com.innova.drive.ui.car.playback.rememberProgressReader
+import androidx.compose.runtime.getValue
 
 /** 64 dp bottom bar on non-media screens: 48 dp art, title/artist, prev/play/next. Tap opens Now Playing. */
 @Composable
-internal fun MiniPlayer(state: PlaybackUiState, playback: CarPlayback, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+internal fun MiniPlayer(playback: CarPlayback, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    // Position-free state: the ticking position only redraws the progress line.
+    val state by playback.rememberPlaybackMeta()
+    val progress = playback.rememberProgressReader()
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     val lowData = LocalLowDataMode.current
@@ -57,7 +62,7 @@ internal fun MiniPlayer(state: PlaybackUiState, playback: CarPlayback, onOpen: (
                 state.subtitle?.let { Text(it, style = type.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 if (!state.isLive && state.durationMs > 0) {
                     Spacer(Modifier.height(4.dp))
-                    ThinProgressBar(state.positionMs.toFloat() / state.durationMs, Modifier.fillMaxWidth(0.9f))
+                    ThinProgressBar(progress, Modifier.fillMaxWidth(0.9f))
                 }
             }
             TransportControls(

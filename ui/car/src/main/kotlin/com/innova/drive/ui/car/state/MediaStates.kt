@@ -1,5 +1,13 @@
 package com.innova.drive.ui.car.state
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import com.innova.drive.core.model.AppError
 import com.innova.drive.core.model.BuiltInPlaylists
 import com.innova.drive.core.model.ChannelGroup
@@ -387,7 +395,48 @@ class ExternalMediaState(
     fun next() { scope.launch { runCatching { controller?.skipNext() } } }
     fun previous() { scope.launch { runCatching { controller?.skipPrevious() } } }
     suspend fun artwork(): ByteArray? = runCatching { controller?.artwork() }.getOrNull()
+
+    private val artLock = Mutex()
+    @Volatile private var artCache: Pair<String, ImageBitmap>? = null
+
+    /** Artwork already decoded for [key], if any (no work; lets a screen start with the image instead of a placeholder). */
+    fun cachedArtwork(key: String): ImageBitmap? = artCache?.takeIf { it.first == key }?.second
+
+    /**
+     * The session's artwork for [key] (`ExternalPlayback.artworkKey`), fetched and decoded once per key and
+     * downsampled to at most [maxPx] on a background thread; later calls (returning to Home, the Spotify tab) reuse it.
+     */
+    suspend fun artworkBitmap(key: String, maxPx: Int = ArtworkMaxPx): ImageBitmap? = artLock.withLock {
+        cachedArtwork(key)?.let { return@withLock it }
+        val bytes = artwork() ?: return@withLock null
+        val image = withContext(Dispatchers.Default) { decodeArtwork(bytes, maxPx) } ?: return@withLock null
+        artCache = key to image
+        image
+    }
 }
+
+/** Largest edge of decoded session artwork: the biggest car hero art is ~280 dp. */
+internal const val ArtworkMaxPx = 384
+
+/** Decodes [bytes] downsampled so that the longer edge is at most about [maxPx]; null when not an image. */
+internal fun decodeArtwork(bytes: ByteArray, maxPx: Int): ImageBitmap? = runCatching {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    val longest = maxOf(bounds.outWidth, bounds.outHeight)
+    if (longest <= 0) return@runCatching null
+    var sample = 1
+    while (longest / (sample * 2) >= maxPx) sample *= 2
+    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return@runCatching null
+    val edge = maxOf(bitmap.width, bitmap.height)
+    val scaled = if (edge > maxPx) {
+        val k = maxPx.toFloat() / edge
+        Bitmap.createScaledBitmap(bitmap, (bitmap.width * k).toInt().coerceAtLeast(1), (bitmap.height * k).toInt().coerceAtLeast(1), true)
+    } else {
+        bitmap
+    }
+    scaled.prepareToDraw()
+    scaled.asImageBitmap()
+}.getOrNull()
 
 class SpotifyScreenState(
     private val scope: CoroutineScope,
@@ -408,6 +457,8 @@ class SpotifyScreenState(
     fun externalNext() = externalState.next()
     fun externalPrevious() = externalState.previous()
     suspend fun externalArtwork(): ByteArray? = externalState.artwork()
+    fun cachedExternalArtwork(key: String): ImageBitmap? = externalState.cachedArtwork(key)
+    suspend fun externalArtworkBitmap(key: String): ImageBitmap? = externalState.artworkBitmap(key)
 
     /** Null until the controller reports its first state. */
     val connection: StateFlow<SpotifyConnectionState?> = controller.connectionState.stateIn(scope, SharingStarted.Eagerly, null)

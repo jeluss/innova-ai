@@ -221,7 +221,7 @@ fun InnovaChip(
                 .clip(shape)
                 .background(fill, shape)
                 .focusRing(visuals.focused, shape)
-                .padding(horizontal = if (isCarSurface()) InnovaTheme.spacing.l + 4.dp else InnovaTheme.spacing.m + 2.dp),
+                .padding(horizontal = if (isCarSurface() && !InnovaTheme.sizes.compact) InnovaTheme.spacing.l + 4.dp else InnovaTheme.spacing.m + 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {

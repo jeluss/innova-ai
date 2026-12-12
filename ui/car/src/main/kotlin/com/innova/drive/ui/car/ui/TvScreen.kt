@@ -99,8 +99,8 @@ internal fun TvScreen(
     val nowNext by state.nowNext.collectAsState()
     val defaultLoading by state.defaultLoading.collectAsState()
     val defaultError by state.defaultError.collectAsState()
-    val safetyState by safety.state.collectAsState()
-    val locked = videoLockReason(safetyState, LocalDisplayTarget.current) != null
+    val lock by rememberVideoLock(safety.state)
+    val locked = lock != null
     val lowData = LocalLowDataMode.current
 
     // Full screen only while something may play.
@@ -125,7 +125,11 @@ internal fun TvScreen(
         }
         return
     }
-    val listWeight = if (LocalCarLayout.current.compact) 0.44f else 0.36f
+    val listWeight = when {
+        InnovaTheme.sizes.compact -> 0.5f
+        LocalCarLayout.current.compact -> 0.44f
+        else -> 0.36f
+    }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 0.dp else GroupGap)) {
         if (!fullscreen) {
             Column(Modifier.weight(listWeight).fillMaxHeight()) {
@@ -160,7 +164,11 @@ internal fun TvScreen(
         // Short panels: when the programme lines would squeeze the 16:9 player below a useful size, the player wins
         // and the favourite toggle moves onto the picture.
         val epgRoom = maxHeight - 96.dp >= minOf(maxWidth * (9f / 16f), 260.dp)
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.l)) {
+        // Compact panes: when there is no room for the programme lines but a 56 dp row fits under the picture, the
+        // channel name and favourite toggle go there instead of crowding the small picture.
+        val rowGap = if (InnovaTheme.sizes.compact) InnovaTheme.spacing.s else InnovaTheme.spacing.l
+        val nameRow = !epgRoom && !fullscreen && maxHeight - minOf(maxWidth * (9f / 16f), maxHeight) >= InnovaTheme.sizes.minTouch + rowGap
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(rowGap)) {
             val ch = selected
             VideoGate(safety, Modifier.fillMaxWidth().weight(1f, fill = true)) {
                 if (ch == null) {
@@ -173,7 +181,8 @@ internal fun TvScreen(
                             live = true,
                             onStart = playback::pause,
                             rounded = !fullscreen,
-                            modifier = if (fullscreen) Modifier.fillMaxSize() else Modifier.fillMaxHeight().aspectRatio(16f / 9f, matchHeightConstraintsFirst = true),
+                            // Largest 16:9 box that fits the pane either way (narrow compact panes: width-bound).
+                            modifier = if (fullscreen) Modifier.fillMaxSize() else Modifier.aspectRatio(16f / 9f),
                             overlay = { playing, toggle ->
                                 if (fullscreen) {
                                     FullscreenOverlay(
@@ -186,7 +195,7 @@ internal fun TvScreen(
                                     )
                                 } else {
                                     LiveBadge(Modifier.align(Alignment.TopEnd).padding(InnovaTheme.spacing.m))
-                                    if (!epgRoom) {
+                                    if (!epgRoom && !nameRow) {
                                         FloatingControl(
                                             if (ch.isFavorite) InnovaIcons.Star else InnovaIcons.StarBorder,
                                             stringResource(if (ch.isFavorite) R.string.car_favorite_remove else R.string.car_favorite_add),
@@ -213,6 +222,7 @@ internal fun TvScreen(
                 }
             }
             if (ch != null && !fullscreen && epgRoom) EpgBlock(ch, nowNext, onToggleFavorite = { state.toggleFavorite(ch) })
+            if (ch != null && nameRow) ChannelNameRow(ch, onToggleFavorite = { state.toggleFavorite(ch) })
         }
         }
     }
@@ -320,6 +330,21 @@ private fun EpgBlock(channel: TvChannel, nowNext: Pair<EpgProgram?, EpgProgram?>
             now?.let { EpgLine(formatClock(it.start, zone), it.title, highlight = true) }
             next?.let { EpgLine(formatClock(it.start, zone), it.title, highlight = false) }
         }
+    }
+}
+
+/** Channel name + favourite toggle in one 56 dp row (compact panes without room for now / next). */
+@Composable
+private fun ChannelNameRow(channel: TvChannel, onToggleFavorite: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(channel.name, style = InnovaTheme.typography.titleSmall, color = InnovaTheme.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        InnovaIconButton(
+            icon = if (channel.isFavorite) InnovaIcons.Star else InnovaIcons.StarBorder,
+            contentDescription = stringResource(if (channel.isFavorite) R.string.car_favorite_remove else R.string.car_favorite_add),
+            onClick = onToggleFavorite,
+            selected = channel.isFavorite,
+            tint = if (channel.isFavorite) InnovaTheme.colors.primary else InnovaTheme.colors.textSecondary,
+        )
     }
 }
 

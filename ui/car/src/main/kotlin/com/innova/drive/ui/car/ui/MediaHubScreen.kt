@@ -44,8 +44,7 @@ internal fun MediaHubScreen(holders: CarStateHolders, playback: CarPlayback, nav
         NowPlayingScreen(holders, playback)
         return
     }
-    val safety by holders.safety.collectAsState()
-    val lock = videoLockReason(safety, LocalDisplayTarget.current)
+    val lock by rememberVideoLock(holders.safety)
     if (nav.youtubeKiosk) {
         YouTubeKiosk(holders.youtubeKiosk, holders.deps.safety, onClose = { nav.youtubeKiosk = false })
         return
@@ -96,8 +95,8 @@ private val NoPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
  */
 @Composable
 internal fun VideoGate(safety: SafetyController, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val state by safety.state.collectAsState()
-    val reason = videoLockReason(state, LocalDisplayTarget.current)
+    val lock by rememberVideoLock(safety.state)
+    val reason = lock
     if (reason != null) {
         LockedVideoPanel(reason, onConfirm = { safety.confirmParked() }, modifier = modifier)
     } else {

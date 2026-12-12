@@ -1,6 +1,13 @@
 package com.innova.drive.ui.car.ui
 
 import androidx.compose.foundation.background
+import com.innova.drive.ui.car.playback.rememberSessionProgressReader
+import com.innova.drive.ui.car.playback.rememberProgressReader
+import com.innova.drive.ui.car.playback.rememberPlaybackMeta
+import com.innova.drive.core.design.components.PriorityColumn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,6 +15,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,9 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,24 +80,25 @@ import com.innova.drive.ui.car.state.CarStateHolders
 import com.innova.drive.ui.car.state.ExternalMediaState
 import com.innova.drive.ui.car.state.MediaTab
 import com.innova.drive.ui.car.state.SpeedSign
-import com.innova.drive.ui.car.state.videoLockReason
 import kotlin.math.roundToInt
 
 /**
- * Home: calm and content-first. A media hero (the only filled surface), a glance column (speed limit when known,
- * temperature + condition, best fuel price) and one dock of large icon-over-label shortcuts. Nothing is boxed; the
- * dock shows as many shortcuts as fit at full size and the rest live behind "Tümü". Temperature is not repeated in
- * the status bar on this screen.
+ * Home: calm and content-first, one screen that never scrolls. A media hero (the only filled surface), a glance
+ * column (speed limit when known, temperature + condition, best fuel price) and one dock of icon-over-label shortcuts.
+ * Nothing is boxed or ellipsized: the dock shows as many shortcuts as fit and the rest live behind "Tümü"; the glance
+ * column drops its least important lines when short ([PriorityColumn]); on the compact tier the speed limit moves to
+ * the status row. Temperature is not repeated in the status bar on this screen.
  */
 @Composable
 internal fun HomeScreen(holders: CarStateHolders, playback: CarPlayback, nav: CarNavState) {
-    val safety by holders.safety.collectAsState()
-    val videoAllowed = videoLockReason(safety, LocalDisplayTarget.current) == null
+    val lock by rememberVideoLock(holders.safety)
+    val videoAllowed = lock == null
     if (nav.allAppsOpen) {
         AllAppsScreen(allShortcuts(nav, videoAllowed))
         return
     }
-    val playbackState by playback.state.collectAsState()
+    // Position-free: the ticking position only redraws the hero's progress line.
+    val playbackState by playback.rememberPlaybackMeta()
     val externalAccess by holders.externalMedia.access.collectAsState()
     val externalPlayback by holders.externalMedia.playback.collectAsState()
     // The user may have granted notification access on the phone since the last visit.
@@ -99,20 +106,22 @@ internal fun HomeScreen(holders: CarStateHolders, playback: CarPlayback, nav: Ca
     val mediaSource = homeMediaSource(playbackState, externalPlayback)
     val weather by holders.weather.weather.collectAsState()
     val bestFuel by holders.home.bestFuel.collectAsState()
-    val signs = remember(holders) { holders.speedLimit.signs() }
-    val sign by signs.collectAsState(initial = null)
+    val compact = InnovaTheme.sizes.compact
+    // Compact tier: the frame shows the speed limit in the status row (and collects it there).
+    val sign = if (compact) null else rememberSpeedSign(holders)
     val shortcuts = dockShortcuts(nav, videoAllowed)
-    val gap = InnovaTheme.spacing.l
+    val gap = GroupGap
 
-    BoxWithConstraints(Modifier.fillMaxSize().padding(ScreenPadding)) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(ScreenPadding).testTag("home_root")) {
+        RecompositionProbe("home")
         val heroWeight = when {
             maxWidth < 640.dp -> 0.56f
             maxWidth < 1000.dp -> 0.6f
             maxWidth >= 1500.dp -> 0.55f
             else -> 0.64f
         }
-        val dashboard: @Composable (Modifier) -> Unit = { m ->
-            Row(m, horizontalArrangement = Arrangement.spacedBy(GroupGap)) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 HomeMedia(
                     source = mediaSource,
                     own = playbackState,
@@ -133,26 +142,17 @@ internal fun HomeScreen(holders: CarStateHolders, playback: CarPlayback, nav: Ca
                     modifier = Modifier.weight(1f - heroWeight).fillMaxHeight(),
                 )
             }
-        }
-        val dockHeight = com.innova.drive.core.design.components.LauncherTileHeightCar
-        if (maxHeight - dockHeight - gap < MinDashboardHeight) {
-            // Very small canvases (e.g. 640×360 dp at 320 dpi): the dashboard fills the viewport, the dock is one
-            // scroll / focus step below. Nothing is shrunk or truncated.
-            val viewport = maxHeight
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gap)) {
-                dashboard(Modifier.fillMaxWidth().height(viewport))
-                ShortcutDock(shortcuts, onAll = { nav.allAppsOpen = true })
-            }
-        } else {
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
-                dashboard(Modifier.weight(1f).fillMaxWidth())
-                ShortcutDock(shortcuts, onAll = { nav.allAppsOpen = true })
-            }
+            ShortcutDock(shortcuts, onAll = { nav.allAppsOpen = true })
         }
     }
 }
 
-private val MinDashboardHeight = 176.dp
+@Composable
+private fun rememberSpeedSign(holders: CarStateHolders): SpeedSign? {
+    val signs = remember(holders) { holders.speedLimit.signs() }
+    val sign by signs.collectAsState(initial = null)
+    return sign
+}
 
 // ---------------- Media hero ----------------
 
@@ -171,8 +171,6 @@ private data class HeroModel(
     val loading: Boolean,
     val canPrevious: Boolean,
     val canNext: Boolean,
-    /** 0..1, null = no progress line (live / unknown duration). */
-    val progress: Float?,
     val error: StreamError?,
 )
 
@@ -191,6 +189,7 @@ private fun HomeMedia(
     modifier: Modifier = Modifier,
 ) {
     val lowData = LocalLowDataMode.current
+    val ownProgress = playback.rememberProgressReader()
     when (source) {
         HomeMediaSource.Idle -> IdleHero(
             unavailable = own.unavailable,
@@ -211,9 +210,9 @@ private fun HomeMedia(
                     loading = s.isBuffering,
                     canPrevious = s.canSkipPrevious,
                     canNext = s.canSkipNext,
-                    progress = if (!s.isLive && s.durationMs > 0) s.positionMs.toFloat() / s.durationMs else null,
                     error = s.error,
                 ),
+                progress = if (!s.isLive && s.durationMs > 0) ownProgress else null,
                 onPlayPause = playback::togglePlayPause,
                 onPrevious = playback::previous,
                 onNext = playback::next,
@@ -223,11 +222,12 @@ private fun HomeMedia(
         }
         is HomeMediaSource.External -> {
             val p = source.playback
-            val image by produceState<ByteArray?>(null, p.artworkKey, lowData) {
-                value = if (lowData || p.artworkKey == null) null else external.artwork()
+            val key = p.artworkKey
+            // Decoded once per artwork key (downsampled, cached by the state holder), not per visit or recomposition.
+            val image by produceState(if (lowData || key == null) null else external.cachedArtwork(key), key, lowData) {
+                value = if (lowData || key == null) null else external.artworkBitmap(key)
             }
-            val position = rememberSessionPosition(p)
-            val duration = p.durationMs
+            val progress = rememberSessionProgressReader(p)
             MediaHero(
                 model = HeroModel(
                     title = p.title ?: stringResource(R.string.car_ext_untitled),
@@ -240,9 +240,9 @@ private fun HomeMedia(
                     loading = false,
                     canPrevious = p.canSkipPrevious,
                     canNext = p.canSkipNext,
-                    progress = if (duration != null && duration > 0 && p.positionMs != null) (position.toFloat() / duration).coerceIn(0f, 1f) else null,
                     error = null,
                 ),
+                progress = progress,
                 onPlayPause = external::playPause,
                 onPrevious = external::previous,
                 onNext = external::next,
@@ -260,8 +260,10 @@ private fun IdleHero(unavailable: Boolean, accessHint: Boolean, onOpenRadio: () 
     val shape = RoundedCornerShape(InnovaTheme.shapes.large)
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         // The hint only where it fits under the button, measured (short dashboards keep the plain idle state).
-        val pad = InnovaTheme.spacing.xl
-        val gap = InnovaTheme.spacing.l
+        val compact = InnovaTheme.sizes.compact
+        val pad = if (compact) InnovaTheme.spacing.l else InnovaTheme.spacing.xl
+        val gap = if (compact) InnovaTheme.spacing.s else InnovaTheme.spacing.l
+        val well = if (compact) 48.dp else 64.dp
         val hint = stringResource(R.string.car_home_ext_access_hint)
         val hintStyle = InnovaTheme.typography.bodySmall
         val measurer = rememberTextMeasurer()
@@ -270,16 +272,16 @@ private fun IdleHero(unavailable: Boolean, accessHint: Boolean, onOpenRadio: () 
         val textWidth = maxWidth - pad * 2 - iconSmall - InnovaTheme.spacing.s
         val roomForHint = accessHint && textWidth > 0.dp && with(density) {
             val layout = measurer.measure(hint, hintStyle, maxLines = 2, constraints = Constraints(maxWidth = textWidth.roundToPx()))
-            val needed = pad * 2 + 64.dp + gap * 2 + InnovaTheme.sizes.minTouch + layout.size.height.toDp()
+            val needed = pad * 2 + well + gap * 2 + InnovaTheme.sizes.minTouch + layout.size.height.toDp()
             !layout.hasVisualOverflow && needed <= maxHeight
         }
         Column(
-            Modifier.fillMaxWidth().clip(shape).background(colors.surface, shape).padding(InnovaTheme.spacing.xl).testTag("home_hero"),
-            verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.l),
+            Modifier.fillMaxWidth().clip(shape).background(colors.surface, shape).padding(pad).testTag("home_hero"),
+            verticalArrangement = Arrangement.spacedBy(gap),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                HeroIconWell()
-                Spacer(Modifier.width(InnovaTheme.spacing.l))
+                HeroIconWell(well)
+                Spacer(Modifier.width(if (compact) InnovaTheme.spacing.m else InnovaTheme.spacing.l))
                 Text(
                     stringResource(R.string.car_np_nothing),
                     style = InnovaTheme.typography.title,
@@ -311,12 +313,20 @@ private fun MediaHero(
     onNext: () -> Unit,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
+    /** 0..1, read in the draw pass only; null = no progress line (live / unknown duration). */
+    progress: (() -> Float)? = null,
 ) {
     val colors = InnovaTheme.colors
     val shape = RoundedCornerShape(InnovaTheme.shapes.large)
     val source = remember { MutableInteractionSource() }
+    val compact = InnovaTheme.sizes.compact
     BoxWithConstraints(modifier) {
-        val pad = if (maxHeight < 240.dp) InnovaTheme.spacing.l else InnovaTheme.spacing.xl
+        RecompositionProbe("hero")
+        val pad = when {
+            compact || maxHeight < 200.dp -> InnovaTheme.spacing.m
+            maxHeight < 240.dp -> InnovaTheme.spacing.l
+            else -> InnovaTheme.spacing.xl
+        }
         val innerW = maxWidth - pad * 2
         val innerH = maxHeight - pad * 2
         val big = innerH >= 260.dp
@@ -334,7 +344,7 @@ private fun MediaHero(
                     modifier = Modifier.size(size),
                     cornerRadius = InnovaTheme.shapes.medium,
                 )
-                if (model.isLive) LiveBadge(Modifier.align(Alignment.TopStart).padding(InnovaTheme.spacing.s))
+                if (model.isLive && size >= 96.dp) LiveBadge(Modifier.align(Alignment.TopStart).padding(InnovaTheme.spacing.s))
             }
         }
         val transport: @Composable (Modifier) -> Unit = { m ->
@@ -347,7 +357,7 @@ private fun MediaHero(
                 canNext = model.canNext,
                 loading = model.loading,
                 compact = !big,
-                spacing = InnovaTheme.spacing.m,
+                spacing = if (compact) InnovaTheme.spacing.s else InnovaTheme.spacing.m,
                 modifier = m,
             )
         }
@@ -361,79 +371,90 @@ private fun MediaHero(
                     art(sideArt)
                     Spacer(Modifier.width(InnovaTheme.spacing.xl))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xl)) {
-                        HeroText(model, large = big)
+                        HeroText(model, large = big, modifier = Modifier.heightIn(max = sideArt - transportH - InnovaTheme.spacing.xl))
                         transport(Modifier)
                     }
                 }
-                HeroProgress(model.progress)
+                HeroProgress(progress)
             }
         } else {
-            val artSize = (innerH - transportH - InnovaTheme.spacing.m).coerceIn(56.dp, minOf(120.dp, innerW * 0.3f))
+            // Artwork + text over the transport row, centred. Compact tier: 64–72 dp art and 56 dp controls; the text
+            // never pushes the transport out (lines are dropped instead).
+            val artGap = if (compact) InnovaTheme.spacing.s else InnovaTheme.spacing.m
+            val artMax = if (compact) minOf(72.dp, innerW * 0.36f) else minOf(120.dp, innerW * 0.3f)
+            val artSize = (innerH - transportH - artGap).coerceIn(48.dp, artMax.coerceAtLeast(48.dp))
+            val textMax = (innerH - transportH - artGap).coerceAtLeast(artSize)
             Box(surface.fillMaxSize()) {
-                Column(Modifier.fillMaxSize().padding(pad), verticalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.fillMaxSize().padding(pad), verticalArrangement = Arrangement.spacedBy(artGap, Alignment.CenterVertically)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         art(artSize)
-                        Spacer(Modifier.width(InnovaTheme.spacing.l))
-                        HeroText(model, large = false, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(if (compact) InnovaTheme.spacing.m else InnovaTheme.spacing.l))
+                        HeroText(model, large = false, modifier = Modifier.weight(1f).heightIn(max = textMax))
                     }
                     transport(Modifier.fillMaxWidth())
                 }
-                HeroProgress(model.progress)
+                HeroProgress(progress)
             }
         }
     }
 }
 
-/** Thin progress line along the hero's bottom edge (not for live streams). */
+/** Thin progress line along the hero's bottom edge (not for live streams); redraws on ticks, never recomposes. */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.HeroProgress(progress: Float?) {
+private fun androidx.compose.foundation.layout.BoxScope.HeroProgress(progress: (() -> Float)?) {
     if (progress != null) {
         ThinProgressBar(
             progress,
-            Modifier.align(Alignment.BottomCenter).padding(horizontal = InnovaTheme.spacing.l).padding(bottom = 6.dp),
+            Modifier.align(Alignment.BottomCenter).padding(horizontal = InnovaTheme.spacing.l).padding(bottom = 6.dp).testTag("home_hero_progress"),
         )
     }
 }
 
+/** Title (two lines), then artist, error and source app while they fit; lines are dropped, not clipped. */
 @Composable
 private fun HeroText(state: HeroModel, large: Boolean, modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
-    Column(modifier) {
+    PriorityColumn(modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(
             state.title,
             style = if (large) type.headline else type.titleSmall,
             color = colors.textPrimary,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.priority(0),
         )
         state.subtitle?.let {
-            Text(it, style = type.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(it, style = type.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.priority(2))
         }
         state.sourceApp?.let {
-            Text(it, style = type.caption, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("home_hero_app"))
+            Text(it, style = type.caption, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.priority(3).testTag("home_hero_app"))
         }
         state.error?.let { err ->
-            Text(streamErrorMessage(err), style = type.bodySmall, color = colors.warning, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(streamErrorMessage(err), style = type.bodySmall, color = colors.warning, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.priority(1))
         }
     }
 }
 
 @Composable
-private fun HeroIconWell() {
+private fun HeroIconWell(size: Dp) {
     Box(
         Modifier
-            .size(64.dp)
+            .size(size)
             .clip(RoundedCornerShape(InnovaTheme.shapes.large))
             .background(InnovaTheme.colors.surfaceElevated),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(InnovaIcons.Media, null, tint = InnovaTheme.colors.primary, modifier = Modifier.size(32.dp))
+        Icon(InnovaIcons.Media, null, tint = InnovaTheme.colors.primary, modifier = Modifier.size(size / 2))
     }
 }
 
 // ---------------- Glance ----------------
 
+/**
+ * Weather over fuel. Short columns keep the temperature first, then the fuel price; secondary lines (condition when
+ * stacked, road risk, "En uygun Benzin", station, stale captions) are dropped by priority instead of being clipped.
+ */
 @Composable
 private fun GlanceColumn(
     weather: UiState<WeatherReport>,
@@ -445,15 +466,14 @@ private fun GlanceColumn(
     onRetryFuel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BoxWithConstraints(modifier) {
+    BoxWithConstraints(modifier.testTag("home_glance")) {
         // Narrow glance column (CN7 under Android Auto's own rail): the condition goes under the temperature.
         val stacked = maxWidth < (if (sign != null) 280.dp else 220.dp)
-        // Very short dashboards (640×360 dp class): the station line yields its row to the price.
-        val stationLine = maxHeight >= 220.dp
         val shortRisk = maxWidth < 360.dp
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.l, Alignment.CenterVertically)) {
-            WeatherGlance(weather, sign, stacked = stacked, shortRisk = shortRisk, onClick = onWeather, onRetry = onRetryWeather)
-            FuelGlance(fuel, stationLine = stationLine, onClick = onFuel, onRetry = onRetryFuel)
+        val gap = if (InnovaTheme.sizes.compact) InnovaTheme.spacing.s else InnovaTheme.spacing.l
+        PriorityColumn(Modifier.fillMaxSize(), spacing = gap, verticalAlignment = Alignment.CenterVertically) {
+            WeatherGlance(weather, sign, stacked = stacked, shortRisk = shortRisk, onClick = onWeather, onRetry = onRetryWeather, modifier = Modifier.priority(0))
+            FuelGlance(fuel, onClick = onFuel, onRetry = onRetryFuel, modifier = Modifier.priority(1))
         }
     }
 }
@@ -464,17 +484,28 @@ private fun GlanceItem(onClick: () -> Unit, modifier: Modifier = Modifier, conte
     Box(
         modifier
             .fillMaxWidth()
+            // A full touch target even when only one short line (the price) is left.
+            .defaultMinSize(minHeight = InnovaTheme.sizes.minTouch)
             .innovaClickable(shape = shape, onClick = onClick)
             .padding(horizontal = InnovaTheme.spacing.s, vertical = InnovaTheme.spacing.xs),
+        contentAlignment = Alignment.CenterStart,
     ) { content() }
 }
 
 /** Temperature + condition (+ road risk when at least moderate), with the speed-limit roundel when one is known. */
 @Composable
-private fun WeatherGlance(state: UiState<WeatherReport>, sign: SpeedSign?, stacked: Boolean, shortRisk: Boolean, onClick: () -> Unit, onRetry: () -> Unit) {
+private fun WeatherGlance(
+    state: UiState<WeatherReport>,
+    sign: SpeedSign?,
+    stacked: Boolean,
+    shortRisk: Boolean,
+    onClick: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         // Speed limit: only composed when a limit is known; never speed cameras.
         if (sign != null) {
             Box(Modifier.padding(start = InnovaTheme.spacing.s).testTag("speed_limit")) { SpeedLimitSign(sign.kmh, size = 68.dp) }
@@ -486,34 +517,40 @@ private fun WeatherGlance(state: UiState<WeatherReport>, sign: SpeedSign?, stack
             is UiState.Ready -> GlanceItem(onClick, Modifier.weight(1f).testTag("home_weather")) {
                 val report = state.data
                 val risk = topRisk(report.risk, short = shortRisk)
-                val temp: @Composable () -> Unit = {
+                val temp: @Composable (Modifier) -> Unit = { m ->
                     Text(
                         stringResource(R.string.car_temp, report.current.temperatureC.roundToInt()),
                         style = type.display,
                         color = colors.textPrimary,
                         maxLines = 1,
                         softWrap = false,
+                        modifier = m,
                     )
                 }
-                val condition: @Composable () -> Unit = {
-                    Text(conditionLabel(report.current.condition), style = type.body, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (risk != null) {
-                        Text(risk.first, style = type.bodySmall, color = risk.second.color(), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
+                val condition: @Composable (Modifier) -> Unit = { m ->
+                    Text(conditionLabel(report.current.condition), style = type.body, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = m)
                 }
-                Column {
+                val riskLine: @Composable (Modifier) -> Unit = { m ->
+                    if (risk != null) Text(risk.first, style = type.bodySmall, color = risk.second.color(), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = m)
+                }
+                PriorityColumn {
                     if (stacked) {
-                        temp()
-                        condition()
+                        // A road risk matters more to the driver than the sky: it stays longer than the condition.
+                        temp(Modifier.priority(0))
+                        condition(Modifier.priority(3))
+                        riskLine(Modifier.priority(2))
                     } else {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            temp()
+                        Row(Modifier.priority(0), verticalAlignment = Alignment.CenterVertically) {
+                            temp(Modifier)
                             Spacer(Modifier.width(InnovaTheme.spacing.m))
-                            Column(Modifier.weight(1f)) { condition() }
+                            PriorityColumn(Modifier.weight(1f)) {
+                                condition(Modifier.priority(0))
+                                riskLine(Modifier.priority(1))
+                            }
                         }
                     }
                     if (state.staleError != null && state.provenance != null) {
-                        StaleDataCaption(state.provenance!!.fetchedAt, zone = LocalCarZone.current, offline = false)
+                        StaleDataCaption(state.provenance!!.fetchedAt, zone = LocalCarZone.current, offline = false, modifier = Modifier.priority(5))
                     }
                 }
             }
@@ -521,29 +558,36 @@ private fun WeatherGlance(state: UiState<WeatherReport>, sign: SpeedSign?, stack
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FuelGlance(state: UiState<BestFuel>, stationLine: Boolean, onClick: () -> Unit, onRetry: () -> Unit) {
+private fun FuelGlance(state: UiState<BestFuel>, onClick: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     when (state) {
-        UiState.Loading -> GlanceSkeleton(Modifier.fillMaxWidth())
-        is UiState.Failed -> GlanceError(appErrorMessage(state.error), onRetry, Modifier.fillMaxWidth())
-        is UiState.Ready -> GlanceItem(onClick, Modifier.testTag("home_fuel")) {
+        UiState.Loading -> GlanceSkeleton(modifier.fillMaxWidth())
+        is UiState.Failed -> GlanceError(appErrorMessage(state.error), onRetry, modifier.fillMaxWidth())
+        is UiState.Ready -> GlanceItem(onClick, modifier.testTag("home_fuel")) {
             val best = state.data
             val station = best.station
             val price = best.price
-            Column {
+            PriorityColumn {
                 Text(
                     stringResource(R.string.car_home_best_fuel, fuelTypeLabel(best.fuelType)),
                     style = type.bodySmall,
                     color = colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 2,
+                    modifier = Modifier.priority(2),
                 )
                 when {
-                    station == null -> Text(stringResource(R.string.car_fuel_no_stations), style = type.body, color = colors.textSecondary, maxLines = 2)
-                    price == null -> Text(stringResource(R.string.car_fuel_no_price), style = type.body, color = colors.textSecondary, maxLines = 1)
-                    else -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    station == null -> Text(stringResource(R.string.car_fuel_no_stations), style = type.body, color = colors.textSecondary, maxLines = 2, modifier = Modifier.priority(0))
+                    price == null -> Text(stringResource(R.string.car_fuel_no_price), style = type.body, color = colors.textSecondary, maxLines = 2, modifier = Modifier.priority(0))
+                    // Price and its kind pill / time; the pill moves under the price when the column is narrow.
+                    else -> FlowRow(
+                        Modifier.priority(0),
+                        horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
+                        verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xxs),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             priceText(price.pricePerLiter),
                             style = type.numeric.copy(fontSize = type.headline.fontSize * 1.25f, lineHeight = type.headline.lineHeight * 1.2f),
@@ -551,26 +595,26 @@ private fun FuelGlance(state: UiState<BestFuel>, stationLine: Boolean, onClick: 
                             maxLines = 1,
                             softWrap = false,
                         )
-                        Spacer(Modifier.width(InnovaTheme.spacing.m))
                         // Station prices carry their time; averages say what they are (never passed off as this station's).
                         if (price.kind == PriceKind.STATION) {
                             Text(updatedText(price.updatedAt), style = type.caption, color = colors.textTertiary, maxLines = 1, softWrap = false)
                         } else {
-                            InfoPill(priceKindLabel(price.kind))
+                            InfoPill(priceKindLabel(price.kind), Modifier.testTag("home_fuel_kind"))
                         }
                     }
                 }
-                if (station != null && stationLine) {
+                if (station != null) {
                     Text(
                         stringResource(R.string.car_home_station_line, station.name, distanceText(station.distanceMeters).replace(' ', '\u00A0')),
                         style = type.bodySmall,
                         color = colors.textSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.priority(3),
                     )
                 }
                 if (state.staleError != null && state.provenance != null) {
-                    StaleDataCaption(state.provenance!!.fetchedAt, zone = LocalCarZone.current)
+                    StaleDataCaption(state.provenance!!.fetchedAt, zone = LocalCarZone.current, modifier = Modifier.priority(4))
                 }
             }
         }

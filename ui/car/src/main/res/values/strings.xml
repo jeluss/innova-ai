@@ -146,9 +146,9 @@
     <string name="car_fuel_sort_brand">Tercih edilen</string>
     <string name="car_fuel_sort_balanced">Dengeli</string>
     <string name="car_fuel_no_price">Fiyat bilgisi yok</string>
-    <string name="car_fuel_kind_station">İstasyon fiyatı</string>
-    <string name="car_fuel_kind_brand">Dağıtıcı fiyatı</string>
-    <string name="car_fuel_kind_regional">Bölge ortalaması</string>
+    <string name="car_fuel_kind_station">İstasyon</string>
+    <string name="car_fuel_kind_brand">Dağıtıcı</string>
+    <string name="car_fuel_kind_regional">Bölge</string>
     <string name="car_fuel_updated">Güncellendi %1$s</string>
     <string name="car_fuel_route">Rota</string>
     <string name="car_fuel_no_stations">Yakında istasyon bulunamadı</string>

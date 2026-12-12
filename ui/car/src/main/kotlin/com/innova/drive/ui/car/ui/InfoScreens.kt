@@ -108,7 +108,7 @@ private fun PharmacyList(list: PharmacyList, onRefresh: () -> Unit, onNavigate: 
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     val zone = LocalCarZone.current
-    val today = (LocalCarNow.current ?: Instant.now()).atZone(zone).toLocalDate()
+    val today = (carNow() ?: Instant.now()).atZone(zone).toLocalDate()
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xs)) {
         val coverage = list.coverage
         val header = if (list.onDuty && coverage != null) {
@@ -212,7 +212,7 @@ private fun magnitudeTone(m: Double): AlertTone = when {
 /** Relative time ("12 dk önce"), from the frame clock (tests pin it). */
 @Composable
 private fun quakeTimeText(time: Instant): String {
-    val now = LocalCarNow.current ?: Instant.now()
+    val now = carNow() ?: Instant.now()
     val mins = Duration.between(time, now).toMinutes().coerceAtLeast(0)
     return when {
         mins < 1 -> stringResource(R.string.car_quake_just_now)

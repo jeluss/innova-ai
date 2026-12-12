@@ -62,6 +62,21 @@ enum class CarSection(val railPriority: Int) {
             val keep = railOrder.sortedBy { it.railPriority }.take(capacity.coerceIn(1, railOrder.size)).toSet()
             return railOrder.filter { it in keep }
         }
+
+        /**
+         * Rail for [capacity] slots: every section when they all fit; otherwise the highest-priority sections plus a
+         * last "Tümü" slot ([RailLayout.more]) that opens the all-apps page, so no section is ever unreachable from
+         * the rail. Pure, unit tested.
+         */
+        fun railLayout(capacity: Int): RailLayout =
+            if (capacity >= railOrder.size) RailLayout(railOrder, more = false) else RailLayout(railFor((capacity - 1).coerceAtLeast(1)), more = true)
+    }
+}
+
+/** Sections shown in the rail and whether a trailing "Tümü" slot follows them. */
+data class RailLayout(val sections: List<CarSection>, val more: Boolean) {
+    init {
+        require(sections.isNotEmpty())
     }
 }
 

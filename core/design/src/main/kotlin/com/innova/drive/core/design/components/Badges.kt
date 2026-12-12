@@ -91,7 +91,8 @@ fun InfoPill(text: String, modifier: Modifier = Modifier, color: Color = InnovaT
             .background(color.copy(alpha = 0.14f))
             .padding(horizontal = InnovaTheme.spacing.s, vertical = InnovaTheme.spacing.xxs),
     ) {
-        Text(text, style = InnovaTheme.typography.caption, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Pills carry one or two short words and are never ellipsized: callers wrap them to the next line instead.
+        Text(text, style = InnovaTheme.typography.caption, color = color, maxLines = 1, softWrap = false)
     }
 }
 

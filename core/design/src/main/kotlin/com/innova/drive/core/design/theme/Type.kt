@@ -36,6 +36,31 @@ private val Base = FontFamily.SansSerif
 
 fun innovaTypography(scale: Float = 1f, car: Boolean = false): InnovaTypography = if (car) carTypography(scale) else phoneTypography(scale)
 
+/**
+ * Compact car scale for short canvases (< 400 dp tall, e.g. 533×320 dp at 240 dpi, where 1 dp is 1.5 px): one step
+ * down from [carTypography], still nothing below 16 sp, primary text ≥ 20 sp.
+ */
+fun compactCarTypography(scale: Float = 1f): InnovaTypography {
+    fun s(v: Int) = (v * scale).sp
+    val normal = FontWeight.Normal
+    val medium = FontWeight.Medium
+    val numericLarge = TextStyle(fontFamily = Base, fontWeight = normal, fontSize = s(44), lineHeight = s(50), fontFeatureSettings = "tnum")
+    return InnovaTypography(
+        display = TextStyle(fontFamily = Base, fontWeight = normal, fontSize = s(44), lineHeight = s(50), fontFeatureSettings = "tnum"),
+        headline = TextStyle(fontFamily = Base, fontWeight = medium, fontSize = s(26), lineHeight = s(32)),
+        title = TextStyle(fontFamily = Base, fontWeight = medium, fontSize = s(22), lineHeight = s(28)),
+        titleSmall = TextStyle(fontFamily = Base, fontWeight = medium, fontSize = s(20), lineHeight = s(26)),
+        body = TextStyle(fontFamily = Base, fontWeight = normal, fontSize = s(18), lineHeight = s(24)),
+        bodySmall = TextStyle(fontFamily = Base, fontWeight = normal, fontSize = s(16), lineHeight = s(22)),
+        label = TextStyle(fontFamily = Base, fontWeight = medium, fontSize = s(17), lineHeight = s(22)),
+        caption = TextStyle(fontFamily = Base, fontWeight = normal, fontSize = s(16), lineHeight = s(20)),
+        numericLarge = numericLarge,
+        numeric = TextStyle(fontFamily = Base, fontWeight = medium, fontSize = s(20), lineHeight = s(26), fontFeatureSettings = "tnum"),
+        numericHero = numericLarge.copy(fontSize = s(60), lineHeight = s(64)),
+        overline = TextStyle(fontFamily = Base, fontWeight = medium, fontSize = s(16), lineHeight = s(22), letterSpacing = 0.4.sp),
+    )
+}
+
 private fun phoneTypography(scale: Float): InnovaTypography {
     fun s(v: Int) = (v * scale).sp
     return InnovaTypography(

@@ -61,8 +61,7 @@ internal fun YouTubeScreen(state: YouTubeScreenState, safety: SafetyController, 
         YouTubePlayerPane(state, video, safety, playback)
         return
     }
-    val safetyState by safety.state.collectAsState()
-    val lock = videoLockReason(safetyState, LocalDisplayTarget.current)
+    val lock by rememberVideoLock(safety.state)
     val searchAllowed = lock == null
     val hasKey by state.hasKey.collectAsState()
     val query by state.query.collectAsState()

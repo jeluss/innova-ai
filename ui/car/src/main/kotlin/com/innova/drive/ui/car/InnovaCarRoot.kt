@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.theme.InnovaSurface
 import com.innova.drive.core.design.theme.InnovaTheme
@@ -47,6 +48,14 @@ fun InnovaCarRoot(
      * null keeps the previous behaviour (dark on the car screen, system setting in the phone preview).
      */
     carDarkMode: Boolean? = null,
+    /** False when the host already shows a clock (Android Auto's status area): ours is not drawn. */
+    showStatusClock: Boolean = true,
+    /**
+     * Box at the top-end corner of the content area (inside [visibleInsets]) that host chrome covers, e.g. Android
+     * Auto's "Menü" pill (CN7 ≈ 228×76 dp). Kept free of controls and essential text: the status row ends before it;
+     * screens without a status row (immersive TV / YouTube) start below it.
+     */
+    topEndReserved: DpSize = DpSize.Zero,
 ) {
     val context = LocalContext.current
     val deps = remember(context) {
@@ -68,6 +77,8 @@ fun InnovaCarRoot(
         displayTarget = displayTarget,
         onRequestExit = onRequestExit,
         carDarkMode = carDarkMode,
+        showStatusClock = showStatusClock,
+        topEndReserved = topEndReserved,
     )
 }
 
@@ -87,6 +98,8 @@ internal fun CarApp(
     holders: CarStateHolders? = null,
     nav: CarNavState? = null,
     carDarkMode: Boolean? = null,
+    showStatusClock: Boolean = true,
+    topEndReserved: DpSize = DpSize.Zero,
 ) {
     val scope = rememberCoroutineScope()
     val h = holders ?: remember(deps) { CarStateHolders(scope, deps) }
@@ -110,6 +123,8 @@ internal fun CarApp(
                 visibleInsets = visibleInsets,
                 onRequestExit = onRequestExit,
                 modifier = modifier,
+                showStatusClock = showStatusClock,
+                topEndReserved = topEndReserved,
             )
         }
     }

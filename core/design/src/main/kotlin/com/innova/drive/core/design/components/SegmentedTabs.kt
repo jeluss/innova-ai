@@ -84,7 +84,11 @@ fun <K> SegmentedTabs(
 }
 
 @Composable
-private fun tabHorizontalPadding(): Dp = if (isCarSurface()) InnovaTheme.spacing.l else InnovaTheme.spacing.s
+private fun tabHorizontalPadding(): Dp = when {
+    InnovaTheme.sizes.compact -> InnovaTheme.spacing.m
+    isCarSurface() -> InnovaTheme.spacing.l
+    else -> InnovaTheme.spacing.s
+}
 
 @Composable
 private fun <K> SegmentPill(tab: SegmentedTab<K>, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {

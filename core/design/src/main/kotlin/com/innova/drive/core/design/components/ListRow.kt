@@ -205,7 +205,7 @@ fun SwitchRow(
 
 /** Convenience to tell whether the current theme uses car metrics. */
 @Composable
-fun isCarSurface(): Boolean = InnovaTheme.sizes.minTouch > 56.dp
+fun isCarSurface(): Boolean = InnovaTheme.sizes.car
 
 /** Horizontal arrangement helper with standard gutter. */
 val GutterArrangement: Arrangement.HorizontalOrVertical

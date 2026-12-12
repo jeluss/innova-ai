@@ -19,6 +19,8 @@ internal fun TestCarApp(
     displayTarget: DisplayTarget = DisplayTarget.CAR_SCREEN,
     onRequestExit: () -> Unit = {},
     carDarkMode: Boolean? = null,
+    showStatusClock: Boolean = true,
+    topEndReserved: androidx.compose.ui.unit.DpSize = androidx.compose.ui.unit.DpSize.Zero,
 ) {
     TimeZone.setDefault(TimeZone.getTimeZone(TestData.zone))
     CompositionLocalProvider(LocalCarZone provides TestData.zone) {
@@ -30,6 +32,8 @@ internal fun TestCarApp(
             onRequestExit = onRequestExit,
             nav = nav,
             carDarkMode = carDarkMode,
+            showStatusClock = showStatusClock,
+            topEndReserved = topEndReserved,
         )
     }
 }

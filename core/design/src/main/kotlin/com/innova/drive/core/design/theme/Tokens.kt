@@ -116,7 +116,8 @@ data class InnovaSpacing(
 )
 
 /**
- * Touch target and control sizes. Car: 76 dp minimum (Android Auto design guideline), phone 48 dp.
+ * Touch target and control sizes. Car: 76 dp minimum (Android Auto design guideline), phone 48 dp; the compact car
+ * tier ([CompactCarSizes], short car canvases < 400 dp tall) uses 56 dp.
  * Visual shapes may be smaller than the hit box (e.g. a 48 dp chip pill inside a 76 dp tall target).
  */
 @Immutable
@@ -135,6 +136,13 @@ data class InnovaSizes(
     val statusBar: Dp = 48.dp,
     /** Visual height of chips and segmented pills (hit box stays [minTouch]). */
     val pill: Dp = 40.dp,
+    /** Car metrics (head unit), as opposed to the phone. */
+    val car: Boolean = false,
+    /** Compact car tier: short canvases (≈ 520×300 … 900×400 dp) get 56 dp targets and a smaller type scale. */
+    val compact: Boolean = false,
+    /** Launcher tile: icon well and minimum tile height (icon over a one-word label). */
+    val launcherIcon: Dp = 48.dp,
+    val launcherTile: Dp = 96.dp,
 )
 
 val CarSizes = InnovaSizes(
@@ -148,6 +156,30 @@ val CarSizes = InnovaSizes(
     focusRing = 3.dp,
     statusBar = 60.dp,
     pill = 56.dp,
+    car = true,
+    launcherIcon = 56.dp,
+    launcherTile = 104.dp,
+)
+
+/**
+ * Compact car tier: Android Auto surfaces that end up short after the host's own chrome (CN7 8" at 240 dpi ≈
+ * 533×320 dp, minus the Coolwalk dock). 56 dp targets (the Car App Library minimum), 48 dp status bar, 72 dp rail.
+ */
+val CompactCarSizes = InnovaSizes(
+    minTouch = 56.dp,
+    primaryControl = 64.dp,
+    navRailWidth = 72.dp,
+    iconSmall = 20.dp,
+    icon = 24.dp,
+    iconLarge = 28.dp,
+    listRow = 64.dp,
+    focusRing = 3.dp,
+    statusBar = 48.dp,
+    pill = 44.dp,
+    car = true,
+    compact = true,
+    launcherIcon = 36.dp,
+    launcherTile = 68.dp,
 )
 val PhoneSizes = InnovaSizes(minTouch = 48.dp, primaryControl = 56.dp, navRailWidth = 64.dp, listRow = 56.dp, focusRing = 2.dp, pill = 40.dp)
 

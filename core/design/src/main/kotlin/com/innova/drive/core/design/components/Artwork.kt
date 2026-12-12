@@ -1,6 +1,7 @@
 package com.innova.drive.core.design.components
 
 import android.content.Context
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -39,7 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Artwork image (Coil). Shows a calm `surfaceElevated` tile with [fallbackIcon] while loading,
+ * Artwork image (Coil; an [ImageBitmap] model is drawn as is). Shows a calm `surfaceElevated` tile with [fallbackIcon] while loading,
  * on error and when [model] is null (e.g. low-data mode). Crossfade is disabled when the theme's
  * motion is reduced.
  */
@@ -55,6 +57,13 @@ fun Artwork(
     val shape = RoundedCornerShape(cornerRadius)
     val context = LocalContext.current
     val motion = InnovaTheme.motion
+    // Already decoded artwork (e.g. another app's session art, decoded once and downsampled): drawn directly.
+    if (model is ImageBitmap) {
+        Box(modifier.clip(shape).background(InnovaTheme.colors.surfaceElevated)) {
+            Image(model, contentDescription, Modifier.fillMaxSize(), contentScale = contentScale)
+        }
+        return
+    }
     var loaded by remember(model) { mutableStateOf(false) }
     Box(
         modifier

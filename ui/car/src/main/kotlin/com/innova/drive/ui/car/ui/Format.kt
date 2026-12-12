@@ -1,7 +1,9 @@
 package com.innova.drive.ui.car.ui
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.State
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -36,8 +38,16 @@ private val HourMinute: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 internal fun formatClock(instant: Instant, zone: ZoneId): String = HourMinute.withZone(zone).format(instant)
 
-/** Current time of the car UI (the frame's minute ticker; tests pin it). Null → system clock. */
-internal val LocalCarNow = compositionLocalOf<Instant?> { null }
+/**
+ * Current time of the car UI (the frame's minute ticker; tests pin it), as a state: only composables that read
+ * [carNow] recompose when the minute changes, not the frame that provides it. Null value → system clock.
+ */
+internal val LocalCarClock = staticCompositionLocalOf<State<Instant?>> { mutableStateOf(null) }
+
+/** The frame clock's current minute, or null when no clock is provided. Recomposes the caller once a minute. */
+@Composable
+@ReadOnlyComposable
+internal fun carNow(): Instant? = LocalCarClock.current.value
 
 private val DayMonth: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", TurkishLocale)
 
@@ -49,7 +59,7 @@ internal fun formatUpdated(instant: Instant, zone: ZoneId, now: Instant): String
 
 @Composable
 internal fun updatedText(instant: Instant): String =
-    formatUpdated(instant, LocalCarZone.current, LocalCarNow.current ?: Instant.now())
+    formatUpdated(instant, LocalCarZone.current, carNow() ?: Instant.now())
 
 /** "43,62" — 2 decimals, Turkish separators. */
 internal fun formatPriceNumber(price: BigDecimal): String {

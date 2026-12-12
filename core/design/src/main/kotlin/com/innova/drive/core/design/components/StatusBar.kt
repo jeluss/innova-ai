@@ -25,6 +25,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.R
 import com.innova.drive.core.design.icons.InnovaIcons
@@ -52,12 +53,14 @@ fun InnovaWordmark(modifier: Modifier = Modifier) {
 }
 
 /**
- * Top status bar (`statusBar`: 56 dp car / 48 dp phone). Left: wordmark (Home) or section title with optional back chevron.
- * Right: park chip (only when parked), connectivity, clock (`numeric`, `textPrimary`), outside temperature.
+ * Top status bar (`statusBar`: 60 dp car / 48 dp compact car / 48 dp phone). Left: wordmark (Home) or section title
+ * with optional back chevron. Right: [accessory] (e.g. the speed-limit sign on compact Home), park chip (only when
+ * parked), connectivity, clock (`numeric`, `textPrimary`; null = not drawn, e.g. when the host draws its own clock),
+ * outside temperature. [endInset] keeps the right end clear of host chrome (Android Auto's "Menü" pill).
  */
 @Composable
 fun InnovaStatusBar(
-    clock: String,
+    clock: String?,
     modifier: Modifier = Modifier,
     title: String? = null,
     showWordmark: Boolean = title == null,
@@ -65,14 +68,17 @@ fun InnovaStatusBar(
     parked: Boolean = false,
     connectivity: StatusConnectivity = StatusConnectivity.UNKNOWN,
     temperatureC: Int? = null,
+    accessory: (@Composable () -> Unit)? = null,
+    endInset: Dp = 0.dp,
 ) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
+    val compact = InnovaTheme.sizes.compact
     Row(
         modifier
             .fillMaxWidth()
             .height(InnovaTheme.sizes.statusBar)
-            .padding(end = InnovaTheme.spacing.xl),
+            .padding(end = (if (compact) InnovaTheme.spacing.l else InnovaTheme.spacing.xl) + endInset.coerceAtLeast(0.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
@@ -84,7 +90,7 @@ fun InnovaStatusBar(
                 iconSize = 24.dp,
             )
         } else {
-            Spacer(Modifier.width(InnovaTheme.spacing.xl))
+            Spacer(Modifier.width(if (compact) InnovaTheme.spacing.l else InnovaTheme.spacing.xl))
         }
         if (showWordmark) {
             InnovaWordmark()
@@ -93,20 +99,25 @@ fun InnovaStatusBar(
                 Text(title, style = type.titleSmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else if (title != null) {
+            // Weighted, so the right-hand group (measured first) is never pushed out by a long title.
             Text(
                 title,
                 style = type.titleSmall,
                 color = colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier.weight(1f, fill = false).semantics { heading() },
             )
         }
         Spacer(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xl), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(if (compact) InnovaTheme.spacing.l else InnovaTheme.spacing.xl),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            accessory?.invoke()
             if (parked) ParkChip()
             ConnectivityIcon(connectivity)
-            Text(clock, style = type.numeric, color = colors.textPrimary, maxLines = 1)
+            if (clock != null) Text(clock, style = type.numeric, color = colors.textPrimary, maxLines = 1, softWrap = false)
             if (temperatureC != null) {
                 Text(
                     stringResource(R.string.innova_temperature_c, temperatureC.toString()),

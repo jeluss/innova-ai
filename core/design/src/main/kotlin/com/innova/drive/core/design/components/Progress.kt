@@ -55,6 +55,21 @@ fun ThinProgressBar(progress: Float, modifier: Modifier = Modifier) {
 }
 
 /**
+ * [ThinProgressBar] whose value is read only while drawing: a ticking position invalidates this bar's draw pass and
+ * nothing else (no recomposition of the caller). [progress] returns 0..1.
+ */
+@Composable
+fun ThinProgressBar(progress: () -> Float, modifier: Modifier = Modifier) {
+    val colors = InnovaTheme.colors
+    Canvas(modifier.fillMaxWidth().height(3.dp)) {
+        val p = progress().coerceIn(0f, 1f)
+        val r = CornerRadius(size.height / 2, size.height / 2)
+        drawRoundRect(colors.outlineStrong, cornerRadius = r)
+        if (p > 0f) drawRoundRect(colors.primary, size = Size(size.width * p, size.height), cornerRadius = r)
+    }
+}
+
+/**
  * Seek bar: thin 3 dp track, 10 dp thumb only while dragging (or focused), elapsed/total times below.
  * Tap or drag to seek. [durationMs] <= 0 renders a disabled bar.
  */

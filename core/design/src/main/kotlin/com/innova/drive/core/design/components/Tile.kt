@@ -57,7 +57,7 @@ fun Tile(
                 .padding(InnovaTheme.spacing.s),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TileIcon(icon, tint, if (car) LauncherIconCar else 40.dp)
+            TileIcon(icon, tint, if (car && !InnovaTheme.sizes.compact) LauncherIconCar else 40.dp)
             Spacer(Modifier.width(InnovaTheme.spacing.m))
             Column(Modifier.weight(1f)) {
                 Text(title, style = type.titleSmall, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -67,17 +67,20 @@ fun Tile(
             }
         }
     } else {
+        val sizes = InnovaTheme.sizes
+        // Compact car tier (short canvases): 36 dp well, tighter padding, 68 dp tile (still ≥ 56 dp hit box).
+        val pad = if (sizes.compact) InnovaTheme.spacing.xs else InnovaTheme.spacing.s
         Column(
             modifier
-                .defaultMinSize(minHeight = if (car) LauncherTileHeightCar else 96.dp)
+                .defaultMinSize(minHeight = sizes.launcherTile)
                 .innovaClickable(enabled = enabled, shape = shape, onClick = onClick)
-                .padding(vertical = InnovaTheme.spacing.s, horizontal = InnovaTheme.spacing.xs),
+                .padding(vertical = pad, horizontal = InnovaTheme.spacing.xs),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            TileIcon(icon, tint, if (car) LauncherIconCar else 48.dp)
-            Spacer(Modifier.height(InnovaTheme.spacing.s))
-            Text(title, style = type.label, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            TileIcon(icon, tint, sizes.launcherIcon)
+            Spacer(Modifier.height(if (sizes.compact) InnovaTheme.spacing.xxs else InnovaTheme.spacing.s))
+            Text(title, style = type.label, color = colors.textPrimary, maxLines = 1, softWrap = false, textAlign = TextAlign.Center)
             if (subtitle != null) {
                 Text(subtitle, style = type.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             }
@@ -85,14 +88,17 @@ fun Tile(
     }
 }
 
-/** Car launcher icon well. */
+/** Car launcher icon well (regular tier; the compact tier uses `InnovaSizes.launcherIcon`). */
 val LauncherIconCar: Dp = 56.dp
 
-/** Minimum height of a car launcher tile (well + gap + one label line + padding). */
+/** Minimum height of a car launcher tile (well + gap + one label line + padding); see `InnovaSizes.launcherTile`. */
 val LauncherTileHeightCar: Dp = 104.dp
 
 /** Width a launcher tile needs so that a label of [labelWidth] fits on one line; never below the touch size. */
 fun launcherTileWidth(labelWidth: Dp, minTouch: Dp): Dp = maxOf(minTouch + 16.dp, labelWidth + 20.dp)
+
+/** Height of one launcher tile row in the current tier. */
+val launcherTileHeight: Dp @Composable get() = InnovaTheme.sizes.launcherTile
 
 @Composable
 private fun TileIcon(icon: ImageVector, tint: Color, size: Dp) {
@@ -103,6 +109,6 @@ private fun TileIcon(icon: ImageVector, tint: Color, size: Dp) {
             .background(InnovaTheme.colors.surfaceElevated),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.5f))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(maxOf(size * 0.5f, 20.dp)))
     }
 }

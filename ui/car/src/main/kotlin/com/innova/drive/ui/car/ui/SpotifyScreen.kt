@@ -158,11 +158,11 @@ private fun ExternalPlayer(state: SpotifyScreenState, p: ExternalPlayback) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     val lowData = LocalLowDataMode.current
-    val image by produceState<ByteArray?>(null, p.artworkKey, lowData) {
-        value = if (lowData || p.artworkKey == null) null else state.externalArtwork()
+    val key = p.artworkKey
+    val image by produceState(if (lowData || key == null) null else state.cachedExternalArtwork(key), key, lowData) {
+        value = if (lowData || key == null) null else state.externalArtworkBitmap(key)
     }
     val duration = p.durationMs
-    val position = rememberSessionPosition(p)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Artwork(image, null, InnovaIcons.Media, Modifier.size(112.dp))
         Spacer(Modifier.width(InnovaTheme.spacing.l))
@@ -175,7 +175,7 @@ private fun ExternalPlayer(state: SpotifyScreenState, p: ExternalPlayback) {
     }
     Spacer(Modifier.height(InnovaTheme.spacing.m))
     if (duration != null && duration > 0 && p.positionMs != null) {
-        Seekbar(position, duration, onSeek = {}, enabled = false, modifier = Modifier.fillMaxWidth())
+        ExternalSeekbar(p, duration)
     }
     TransportControls(
         isPlaying = p.isPlaying,
@@ -189,19 +189,6 @@ private fun ExternalPlayer(state: SpotifyScreenState, p: ExternalPlayback) {
     )
 }
 
-/** Sessions report position snapshots; this advances the position locally between updates while playing. */
-@Composable
-internal fun rememberSessionPosition(p: ExternalPlayback): Long {
-    val duration = p.durationMs
-    var position by remember(p) { mutableLongStateOf(p.positionMs ?: 0L) }
-    LaunchedEffect(p) {
-        while (p.isPlaying && p.positionMs != null && (duration == null || position < duration)) {
-            delay(1_000)
-            position = if (duration != null) (position + 1_000).coerceAtMost(duration) else position + 1_000
-        }
-    }
-    return position
-}
 
 @Composable
 private fun SpotifyConnected(state: SpotifyScreenState, openApp: () -> Unit) {
@@ -304,4 +291,11 @@ private fun SpotifyPlayer(state: SpotifyScreenState, p: SpotifyPlayerState) {
         compact = LocalCarLayout.current.compact,
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/** Read-only seek bar with times; its own scope, so the per-second tick recomposes only this bar. */
+@Composable
+private fun ExternalSeekbar(p: ExternalPlayback, duration: Long) {
+    val position = com.innova.drive.ui.car.playback.rememberSessionPosition(p)
+    Seekbar(position, duration, onSeek = {}, enabled = false, modifier = Modifier.fillMaxWidth())
 }

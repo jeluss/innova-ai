@@ -1,6 +1,15 @@
 package com.innova.drive.ui.car.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.State
+import com.innova.drive.core.design.components.SpeedLimitSign
+import com.innova.drive.core.design.theme.CompactCarSizes
+import com.innova.drive.core.design.theme.InnovaCompactTier
+import com.innova.drive.ui.car.playback.rememberHasMedia
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -58,6 +67,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.common.NetworkStatus
@@ -115,11 +126,50 @@ internal val LocalKioskBack = staticCompositionLocalOf { KioskBack() }
 /** Display target for video gating. */
 internal val LocalDisplayTarget = staticCompositionLocalOf { DisplayTarget.CAR_SCREEN }
 
-/** Standard outer padding of screen content: generous sides, content starts right under the status bar. */
-internal val ScreenPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp)
+/**
+ * Standard outer padding of screen content: generous sides, content starts right under the status bar. The compact
+ * tier (short canvases) keeps 16 dp sides and gives the rest of the height to content.
+ */
+internal val ScreenPadding: PaddingValues
+    @Composable @ReadOnlyComposable get() = if (InnovaTheme.sizes.compact) CompactScreenPadding else RegularScreenPadding
 
-/** Gap between content groups (spacing groups content; no outlines). */
-internal val GroupGap = 24.dp
+private val RegularScreenPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp)
+private val CompactScreenPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)
+
+/** Gap between content groups (spacing groups content; no outlines). 12 dp in the compact tier. */
+internal val GroupGap: Dp
+    @Composable @ReadOnlyComposable get() = if (InnovaTheme.sizes.compact) 12.dp else 24.dp
+
+/**
+ * Car canvases (after the host's insets) shorter than this use the compact tier: 56 dp targets, 48 dp status bar,
+ * 72 dp rail and the compact type scale, so Home fits without scrolling down to ~520×300 dp.
+ */
+internal val CompactTierMaxHeight = 380.dp
+
+/** What the host's top-end box (e.g. Android Auto's "Menü" pill) takes from the frame. */
+@Immutable
+internal data class TopEndReserve(
+    /** Extra end padding of the status row. */
+    val statusEnd: Dp,
+    /** Top padding of the content when there is no status row (immersive screens). */
+    val contentTop: Dp,
+)
+
+/**
+ * The host's reserved top-end box ([reserved], inside the insets) on a frame of [width]×[height]: with a status row
+ * the row ends before the box; without one the content starts below it. Unspecified or negative sizes count as none,
+ * and a bad value can take at most half the width / 40 % of the height. Pure, unit tested.
+ */
+internal fun topEndReserve(reserved: DpSize, width: Dp, height: Dp, statusRow: Boolean): TopEndReserve {
+    if (!reserved.isSpecified) return TopEndReserve(0.dp, 0.dp)
+    val w = reserved.width.coerceIn(0.dp, (width * 0.5f).coerceAtLeast(0.dp))
+    val h = reserved.height.coerceIn(0.dp, (height * 0.4f).coerceAtLeast(0.dp))
+    if (w <= 0.dp || h <= 0.dp) return TopEndReserve(0.dp, 0.dp)
+    return if (statusRow) TopEndReserve(statusEnd = w, contentTop = 0.dp) else TopEndReserve(statusEnd = 0.dp, contentTop = h)
+}
+
+/** Whether a frame of [height] (after insets) uses the compact tier. Pure. */
+internal fun useCompactTier(height: Dp): Boolean = height < CompactTierMaxHeight
 
 /** Back action of the full-screen YouTube page (page history first, then close). Set by the kiosk while shown. */
 @androidx.compose.runtime.Stable
@@ -191,6 +241,12 @@ internal fun sectionLabel(section: CarSection): String = stringResource(
     },
 )
 
+/** Rail slot: a section, or the trailing "Tümü" slot when not every section fits. */
+internal sealed interface RailKey {
+    data class Section(val section: CarSection) : RailKey
+    data object All : RailKey
+}
+
 @Composable
 internal fun CarFrame(
     holders: CarStateHolders,
@@ -201,15 +257,23 @@ internal fun CarFrame(
     visibleInsets: PaddingValues,
     onRequestExit: () -> Unit,
     modifier: Modifier = Modifier,
+    showStatusClock: Boolean = true,
+    topEndReserved: DpSize = DpSize.Zero,
 ) {
     val colors = InnovaTheme.colors
     val motion = InnovaTheme.motion
-    val safety by holders.safety.collectAsState()
+    // Only what the frame itself shows is collected here, each reduced to the value it needs: the safety state carries
+    // live speeds and the session its position, and collecting those whole would recompose the frame several times a
+    // second while driving / playing.
+    val parked by remember(holders) { holders.safety.map { it.motion == MotionState.PARKED }.distinctUntilChanged() }
+        .collectAsState(initial = holders.safety.value.motion == MotionState.PARKED)
     val network by holders.deps.network.collectAsState()
-    val now by clock.collectAsState(initial = null)
-    val weather by holders.weather.weather.collectAsState()
-    val playbackState by playback.state.collectAsState()
-    val zone = LocalCarZone.current
+    // Read only by the status clock and by relative times (carNow()), not here: the minute tick does not recompose the frame.
+    val nowState = clock.collectAsState(initial = null)
+    val outsideTemp by remember(holders) {
+        holders.weather.weather.map { (it as? UiState.Ready)?.data?.current?.temperatureC?.roundToInt() }.distinctUntilChanged()
+    }.collectAsState(initial = null)
+    val hasMedia by playback.rememberHasMedia()
     var toast by remember { mutableStateOf<String?>(null) }
     val focusManager = LocalFocusManager.current
     val railFocus = remember { FocusRequester() }
@@ -247,10 +311,11 @@ internal fun CarFrame(
     CompositionLocalProvider(
         LocalCarToast provides { msg: String -> toast = msg },
         LocalDisplayTarget provides displayTarget,
-        LocalCarNow provides now,
+        LocalCarClock provides nowState,
         LocalKioskBack provides kioskBack,
     ) {
         BoxWithConstraints(modifier.fillMaxSize().background(colors.background)) {
+            RecompositionProbe("frame")
             val dir = LocalLayoutDirection.current
             val raw = FrameInsets(
                 left = visibleInsets.calculateLeft(dir),
@@ -260,8 +325,11 @@ internal fun CarFrame(
             )
             val safe = clampInsets(raw, maxWidth, maxHeight)
             val frameHeight = maxHeight - safe.top - safe.bottom
-            val capacity = navRailCapacity(frameHeight, InnovaTheme.sizes.minTouch)
-            val railSections = CarSection.railFor(capacity)
+            val compactTier = useCompactTier(frameHeight)
+            val reserve = topEndReserve(topEndReserved, maxWidth - safe.left - safe.right, frameHeight, statusRow = !nav.immersive)
+            val railTouch = if (compactTier) CompactCarSizes.minTouch else InnovaTheme.sizes.minTouch
+            val rail = CarSection.railLayout(navRailCapacity(frameHeight, railTouch))
+            val railSections = rail.sections
             val inRail = nav.section in railSections
             // Sections that left the rail (short screens) get a back arrow to Home.
             val back: (() -> Unit)? = subBack ?: if (!inRail) { { nav.open(CarSection.HOME) } } else null
@@ -328,6 +396,7 @@ internal fun CarFrame(
                 }
             }
 
+            InnovaCompactTier(compactTier) {
             Row(
                 Modifier
                     .fillMaxSize()
@@ -347,10 +416,27 @@ internal fun CarFrame(
                 // keeps its place in the tree, so a playing TV stream is not restarted when toggling full screen.
                 val immersive = nav.immersive
                 if (!immersive) {
+                    val allLabel = stringResource(R.string.car_tile_all)
+                    val entries = railSections.map { NavRailEntry<RailKey>(RailKey.Section(it), sectionIcon(it), sectionLabel(it)) } +
+                        if (rail.more) listOf(NavRailEntry<RailKey>(RailKey.All, InnovaIcons.AllApps, allLabel)) else emptyList()
+                    // "Tümü" is selected on the all-apps page and in sections that are not in the rail.
+                    val selectedKey: RailKey? = when {
+                        rail.more && ((nav.section == CarSection.HOME && nav.allAppsOpen) || !inRail) -> RailKey.All
+                        inRail -> RailKey.Section(nav.section)
+                        else -> null
+                    }
                     NavRail(
-                        entries = railSections.map { NavRailEntry(it, sectionIcon(it), sectionLabel(it)) },
-                        selected = nav.section.takeIf { inRail },
-                        onSelect = { s -> if (s == nav.section) popToRoot(s) else nav.open(s) },
+                        entries = entries,
+                        selected = selectedKey,
+                        onSelect = { key ->
+                            when (key) {
+                                RailKey.All -> {
+                                    nav.open(CarSection.HOME)
+                                    nav.allAppsOpen = true
+                                }
+                                is RailKey.Section -> if (key.section == nav.section) popToRoot(key.section) else nav.open(key.section)
+                            }
+                        },
                         selectedFocusRequester = railFocus,
                         modifier = Modifier.testTag("car_rail"),
                     )
@@ -363,19 +449,23 @@ internal fun CarFrame(
                         else -> sectionLabel(nav.section)
                     }
                     if (!immersive) {
-                        InnovaStatusBar(
-                            clock = now?.let { formatClock(it, zone) } ?: "",
+                        val onHome = nav.section == CarSection.HOME && !nav.allAppsOpen
+                        FrameStatusBar(
+                            clock = nowState.takeIf { showStatusClock },
                             title = title,
-                            showWordmark = nav.section == CarSection.HOME && !nav.allAppsOpen,
+                            showWordmark = onHome,
                             onBack = back,
-                            parked = safety.motion == MotionState.PARKED,
+                            parked = parked,
                             connectivity = network.toConnectivity(),
                             // Home and Weather show the temperature large; never twice on one screen.
-                            temperatureC = (weather as? UiState.Ready)?.data?.current?.temperatureC?.roundToInt()
-                                ?.takeIf { nav.section != CarSection.HOME && nav.section != CarSection.WEATHER },
+                            temperatureC = outsideTemp?.takeIf { nav.section != CarSection.HOME && nav.section != CarSection.WEATHER },
+                            // Compact Home gives the glance column's height to temperature and fuel: the speed limit
+                            // moves up here.
+                            speedSign = if (compactTier && onHome) holders else null,
+                            endInset = reserve.statusEnd,
                         )
                     }
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = reserve.contentTop)) {
                         CompositionLocalProvider(LocalCarLayout provides CarLayout(maxWidth, maxHeight)) {
                             if (motion.enabled) {
                                 AnimatedContent(
@@ -409,7 +499,7 @@ internal fun CarFrame(
                     // Short panels (800×480 / CN7 class) give the height to the content: the Home hero, the playing
                     // row in media lists and the steering-wheel keys carry playback there.
                     val roomForMini = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 560
-                    val showMini = !immersive && roomForMini && playbackState.hasMedia && when (nav.section) {
+                    val showMini = !immersive && roomForMini && hasMedia && when (nav.section) {
                         CarSection.HOME -> false
                         CarSection.MEDIA -> !nav.nowPlayingOpen && (nav.mediaTab == MediaTab.RADIO || nav.mediaTab == MediaTab.LOCAL)
                         else -> true
@@ -420,7 +510,6 @@ internal fun CarFrame(
                         exit = if (motion.enabled) fadeOut(tween(motion.short)) + slideOutVertically(tween(motion.short)) { it / 2 } else ExitTransition.None,
                     ) {
                         MiniPlayer(
-                            state = playbackState,
                             playback = playback,
                             onOpen = { nav.openNowPlaying() },
                             modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
@@ -428,8 +517,46 @@ internal fun CarFrame(
                     }
                 }
             }
+            }
         }
     }
+}
+
+/** Status bar with its own scope: the clock (once a minute) and the speed sign recompose only this bar. */
+@Composable
+private fun FrameStatusBar(
+    clock: State<Instant?>?,
+    title: String?,
+    showWordmark: Boolean,
+    onBack: (() -> Unit)?,
+    parked: Boolean,
+    connectivity: StatusConnectivity,
+    temperatureC: Int?,
+    speedSign: CarStateHolders?,
+    endInset: Dp,
+) {
+    val zone = LocalCarZone.current
+    InnovaStatusBar(
+        // Null when the host draws its own clock (Android Auto): ours would duplicate it.
+        clock = clock?.let { c -> c.value?.let { formatClock(it, zone) } ?: "" },
+        title = title,
+        showWordmark = showWordmark,
+        onBack = onBack,
+        parked = parked,
+        connectivity = connectivity,
+        temperatureC = temperatureC,
+        accessory = speedSign?.let { holders -> { StatusSpeedSign(holders) } },
+        endInset = endInset,
+    )
+}
+
+/** Speed-limit roundel in the status row (compact Home); only composed when a limit is known. */
+@Composable
+private fun StatusSpeedSign(holders: CarStateHolders) {
+    val signs = remember(holders) { holders.speedLimit.signs() }
+    val sign by signs.collectAsState(initial = null)
+    val s = sign ?: return
+    Box(Modifier.testTag("speed_limit")) { SpeedLimitSign(s.kmh, size = 40.dp) }
 }
 
 private fun PaddingValues.calculateLeft(dir: LayoutDirection): Dp =

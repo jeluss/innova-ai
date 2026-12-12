@@ -98,8 +98,7 @@ internal fun FloatingControl(
  */
 @Composable
 internal fun YouTubeKiosk(state: BrowserScreenState, safety: SafetyController, onClose: () -> Unit) {
-    val safetyState by safety.state.collectAsState()
-    val lock = videoLockReason(safetyState, LocalDisplayTarget.current)
+    val lock by rememberVideoLock(safety.state)
     LaunchedEffect(lock) { if (lock != null) onClose() }
     val back = LocalKioskBack.current
     var webView by remember { mutableStateOf<WebView?>(null) }
