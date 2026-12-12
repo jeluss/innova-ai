@@ -16,8 +16,12 @@ import kotlin.math.abs
  *   DOWN near the edge opposite to the scroll direction, MOVEs following the deltas, UP after
  *   [SCROLL_IDLE_MS] without further scroll events. If the finger would leave the active area the
  *   drag is lifted and restarted so long lists keep scrolling.
- * - `onFling(vx, vy)` → ends an ongoing drag immediately (the MOVE history yields the velocity) or,
- *   without one, synthesizes a short fast drag in the fling direction. Best effort.
+ * - `onFling(vx, vy)` → ends an ongoing drag with a short tail of MOVEs at the host's velocity (so the view's
+ *   velocity tracker flings at the speed the user flung, not at whatever the binder arrival times of the MOVEs
+ *   suggest) or, without a drag, synthesizes a short fast drag in the fling direction. Best effort.
+ *
+ * Event times are kept monotonic: synthetic tails lie slightly in the future, and the next gesture never starts
+ * before them.
  *
  * Must be used on the main thread.
  */
@@ -31,6 +35,7 @@ class TouchInjector(
     private var downTime = 0L
     private var x = 0f
     private var y = 0f
+    private var lastEventTime = 0L
 
     private val endDragRunnable = Runnable { endDrag() }
 
@@ -41,14 +46,14 @@ class TouchInjector(
 
     fun click(px: Float, py: Float) {
         endDrag()
-        val t = clock()
+        val t = now()
         send(MotionEvent.ACTION_DOWN, t, t, px, py)
         send(MotionEvent.ACTION_UP, t, t + TAP_DURATION_MS, px, py)
     }
 
     fun scroll(distanceX: Float, distanceY: Float) {
         if (area.isEmpty) return
-        val t = clock()
+        val t = now()
         if (!dragging) startDrag(t, distanceX, distanceY)
         var nx = x - distanceX
         var ny = y - distanceY
@@ -68,22 +73,26 @@ class TouchInjector(
     }
 
     fun fling(velocityX: Float, velocityY: Float) {
-        if (dragging) {
+        if (area.isEmpty || (velocityX == 0f && velocityY == 0f)) {
             endDrag()
             return
         }
-        if (area.isEmpty || (velocityX == 0f && velocityY == 0f)) return
         // Fling velocity is in the finger's direction; a scroll distance is the opposite sign.
-        val t0 = clock()
-        startDrag(t0, -velocityX, -velocityY)
-        val stepMs = FLING_STEP_MS
-        repeat(FLING_STEPS) { i ->
-            val t = t0 + stepMs * (i + 1)
-            x = (x + velocityX * stepMs / 1000f).coerceIn(area.left.toFloat(), (area.right - 1).toFloat())
-            y = (y + velocityY * stepMs / 1000f).coerceIn(area.top.toFloat(), (area.bottom - 1).toFloat())
+        val t0 = now()
+        val wasDragging = dragging
+        if (wasDragging) {
+            handler.removeCallbacks(endDragRunnable)
+        } else {
+            startDrag(t0, -velocityX, -velocityY)
+        }
+        val steps = if (wasDragging) FLING_TAIL_STEPS else FLING_STEPS
+        repeat(steps) { i ->
+            val t = t0 + FLING_STEP_MS * (i + 1)
+            x = (x + velocityX * FLING_STEP_MS / 1000f).coerceIn(area.left.toFloat(), (area.right - 1).toFloat())
+            y = (y + velocityY * FLING_STEP_MS / 1000f).coerceIn(area.top.toFloat(), (area.bottom - 1).toFloat())
             send(MotionEvent.ACTION_MOVE, downTime, t, x, y)
         }
-        send(MotionEvent.ACTION_UP, downTime, t0 + stepMs * FLING_STEPS, x, y)
+        send(MotionEvent.ACTION_UP, downTime, t0 + FLING_STEP_MS * steps, x, y)
         dragging = false
     }
 
@@ -92,14 +101,14 @@ class TouchInjector(
         handler.removeCallbacks(endDragRunnable)
         if (!dragging) return
         dragging = false
-        send(MotionEvent.ACTION_UP, downTime, clock(), x, y)
+        send(MotionEvent.ACTION_UP, downTime, now(), x, y)
     }
 
     fun cancel() {
         handler.removeCallbacks(endDragRunnable)
         if (dragging) {
             dragging = false
-            send(MotionEvent.ACTION_CANCEL, downTime, clock(), x, y)
+            send(MotionEvent.ACTION_CANCEL, downTime, now(), x, y)
         }
     }
 
@@ -123,7 +132,10 @@ class TouchInjector(
     private fun inside(px: Float, py: Float) =
         px >= area.left && px < area.right && py >= area.top && py < area.bottom
 
+    private fun now(): Long = maxOf(clock(), lastEventTime)
+
     private fun send(action: Int, down: Long, time: Long, px: Float, py: Float) {
+        lastEventTime = maxOf(lastEventTime, time)
         val event = MotionEvent.obtain(down, time, action, px, py, 0)
         event.source = InputDevice.SOURCE_TOUCHSCREEN
         try {
@@ -134,10 +146,15 @@ class TouchInjector(
     }
 
     companion object {
-        const val SCROLL_IDLE_MS = 150L
+        /**
+         * A drag stays down this long without a further `onScroll`. Long enough that a hiccup in the host's event
+         * delivery does not split one finger drag into several gestures (each new one loses the touch slop).
+         */
+        const val SCROLL_IDLE_MS = 250L
         const val TAP_DURATION_MS = 40L
         const val FLING_STEP_MS = 10L
         const val FLING_STEPS = 4
+        const val FLING_TAIL_STEPS = 3
         private const val EDGE_NEAR = 0.15f
         private const val EDGE_FAR = 0.85f
     }
