@@ -131,14 +131,26 @@ class SystemMediaSessions @Inject constructor(
         }.getOrNull()
     }
 
+    /** Last encoded artwork, keyed by the source bitmap: repeated calls for the same track cost nothing. */
+    @Volatile private var artworkCache: Pair<Bitmap, ByteArray>? = null
+
     override suspend fun artwork(): ByteArray? {
         val bitmap = withContext(Dispatchers.Main.immediate) { active?.metadata?.let(SessionMapping::artworkBitmap) } ?: return null
+        artworkCache?.let { (src, bytes) -> if (src === bitmap) return bytes }
         return withContext(Dispatchers.Default) {
             runCatching {
-                ByteArrayOutputStream().use { out ->
-                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-                    out.toByteArray()
+                // Apps hand over full-size covers (often 1000+ px); the car and phone show them at ≤ 384 px.
+                val longest = maxOf(bitmap.width, bitmap.height)
+                val scaled = if (longest > MAX_ARTWORK_PX) {
+                    val f = MAX_ARTWORK_PX.toFloat() / longest
+                    Bitmap.createScaledBitmap(bitmap, (bitmap.width * f).toInt().coerceAtLeast(1), (bitmap.height * f).toInt().coerceAtLeast(1), true)
+                } else {
+                    bitmap
                 }
+                ByteArrayOutputStream().use { out ->
+                    scaled.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                    out.toByteArray()
+                }.also { artworkCache = bitmap to it }
             }.getOrNull()
         }
     }
@@ -155,6 +167,10 @@ class SystemMediaSessions @Inject constructor(
         val c = active ?: return@withContext
         runCatching { block(c) }
         Unit
+    }
+
+    private companion object {
+        const val MAX_ARTWORK_PX = 384
     }
 }
 

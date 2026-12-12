@@ -165,6 +165,16 @@ Local: 507 unit tests, 0 failures; debug APK build.
 - ✅ Screenshots at 520×300 … 1920×720 incl. 800×314 / 800×390 (+ "Menü" box); overflow + no-scroll tests.
 - ⬜ Not verified on the car.
 
+## Battery pass after user report "çok şarj yiyor" (2026-12-12, orchestrator)
+- ✅ Trip recording (high-accuracy GPS every 2 s) stops when Android Auto disconnects; before, a trip started in the
+  car kept GPS on until stopped by hand.
+- ✅ No nearby prefetch on process start (system starts the process in the background for workers / listener binding);
+  only on car connect and MainActivity.onStart.
+- ✅ Earthquake worker never turns on GPS once a coarse area is known: `LocationProvider.lastKnownLocation()` (new,
+  default null) → stored area → one network-level fix only before the first area.
+- ✅ Car media position tick 500 ms → 1 s; other apps' artwork scaled to ≤ 384 px JPEG and cached per bitmap.
+- ⬜ Not measured on the S21. Ask the user for Ayarlar › Pil › kullanım to see INNOVA's real share.
+
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work
    (Android Auto: :media/:car/:core:safety · Backend: core:network/settings/location + data:fuel/weather/traffic/places/trip/radio ·

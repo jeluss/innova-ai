@@ -142,6 +142,21 @@ class AndroidLocationProvider @Inject constructor(
     }
 
     @SuppressLint("MissingPermission")
+    override suspend fun lastKnownLocation(): LocationFix? {
+        val perm = readPermission().also { _permission.value = it }
+        if (perm == LocationPermission.DENIED) return null
+        val lm = locationManager ?: return null
+        return try {
+            val fusedLast = fused?.let { client -> withTimeoutOrNull(LAST_LOCATION_TIMEOUT_MS) { runCatching { client.lastLocation.await() }.getOrNull() } }
+            newer(fusedLast, platformLastKnown(lm))?.let { toFix(it) }
+        } catch (c: CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    @SuppressLint("MissingPermission")
     override suspend fun quickLocation(
         maxAgeMs: Long,
         movingMaxAgeMs: Long,

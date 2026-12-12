@@ -177,7 +177,7 @@ class MediaControllerPlayback(
     companion object {
         /** Fully-qualified class of the media session service in `:media` (by name only, no compile dependency). */
         const val SERVICE_CLASS = "com.innova.drive.media.InnovaMediaService"
-        private const val POSITION_INTERVAL_MS = 500L
+        private const val POSITION_INTERVAL_MS = 1_000L
 
         fun radioItem(station: RadioStation): MediaItem {
             val stream = Uri.parse(station.streamUrl)

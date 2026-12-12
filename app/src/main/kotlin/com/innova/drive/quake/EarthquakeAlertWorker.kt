@@ -67,11 +67,15 @@ class EarthquakeAlertWorker(context: Context, params: WorkerParameters) : Corout
     }
 
     private suspend fun currentArea(location: LocationProvider): GeoPoint? {
-        val fix = when (val r = location.currentLocation(maxAgeMs = 6 * 60 * 60_000L, timeoutMs = 15_000)) {
-            is DataResult.Success -> r.data.point
-            is DataResult.Error -> r.cached?.point
-        }
         val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // Battery: a coarse area is enough, so the worker never turns on GPS while an area is known. The newest fix
+        // the system already has is used; a fresh (network-level) fix only before the very first area exists.
+        val fix = location.lastKnownLocation()?.point
+            ?: if (prefs.contains(KEY_LAT)) null
+            else when (val r = location.currentLocation(maxAgeMs = 24 * 60 * 60_000L, timeoutMs = 8_000)) {
+                is DataResult.Success -> r.data.point
+                is DataResult.Error -> r.cached?.point
+            }
         if (fix != null) {
             // Coarse only: one decimal (~11 km) is plenty for a 200 km radius and keeps no precise trace.
             val lat = (fix.latitude * 10).roundToInt() / 10.0

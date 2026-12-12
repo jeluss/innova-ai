@@ -63,6 +63,12 @@ interface LocationProvider {
     ): DataResult<LocationFix> = currentLocation(movingMaxAgeMs, timeoutMs)
 
     /**
+     * Newest fix the system already has (fused or platform last-known), whatever its age. Never turns on GPS or
+     * waits: for background work that only needs a coarse area. Null without permission or when none exists.
+     */
+    suspend fun lastKnownLocation(): LocationFix? = null
+
+    /**
      * Continuous updates, active only while collected (unregistered on cancellation). Balanced power by
      * default; [highAccuracy] uses GPS (trip recording). Emits one [DataResult.Error] and completes when
      * permission is missing.

@@ -9,12 +9,12 @@ import com.innova.drive.core.model.DataResult
 import com.innova.drive.core.model.SafetyController
 import com.innova.drive.core.network.NearbyPrefetcher
 import com.innova.drive.core.model.SettingsRepository
+import com.innova.drive.core.model.TripRepository
 import com.innova.drive.parking.ParkingAutoSaver
 import com.innova.drive.quake.EarthquakeAlertWorker
 import com.innova.drive.weather.PreTripWeatherAlert
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -32,6 +32,7 @@ class InnovaApplication : Application() {
     @Inject lateinit var nearbyPrefetcher: NearbyPrefetcher
     @Inject lateinit var locationProvider: LocationProvider
     @Inject lateinit var safetyController: SafetyController
+    @Inject lateinit var tripRepository: TripRepository
 
     override fun onCreate() {
         super.onCreate()
@@ -43,11 +44,17 @@ class InnovaApplication : Application() {
         parkingAutoSaver.start()
         // Estimated road-weather risk here and at Ev/İş when a drive starts (Android Auto connects).
         preTripWeatherAlert.start()
-        // Warm the nearby caches (places, pharmacy, fuel, weather, speed limit) at start and whenever Android Auto
-        // connects, so car screens open with data instead of a spinner.
-        prefetchNearby()
+        // Warm the nearby caches (places, pharmacy, fuel, weather, speed limit) whenever Android Auto connects (and in
+        // MainActivity.onStart), so car screens open with data. Not on process start: the system also starts the
+        // process in the background (workers, media/notification-listener binding), where it would only cost battery.
+        // A trip recording (GPS every 2 s) ends with the drive: it never keeps running after Android Auto disconnects.
         appScope.launch {
-            safetyController.state.map { it.carConnected }.distinctUntilChanged().filter { it }.collect { prefetchNearby() }
+            var wasConnected = false
+            safetyController.state.map { it.carConnected }.distinctUntilChanged().collect { connected ->
+                if (connected) prefetchNearby()
+                else if (wasConnected) runCatching { tripRepository.stopTrip() }
+                wasConnected = connected
+            }
         }
         // Post-event earthquake notifications follow the user's setting (on by default).
         appScope.launch {
