@@ -98,18 +98,21 @@ fun InnovaStatusBar(
                 Spacer(Modifier.width(InnovaTheme.spacing.m))
                 Text(title, style = type.titleSmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-        } else if (title != null) {
-            // Weighted, so the right-hand group (measured first) is never pushed out by a long title.
+        }
+        // The title takes the free width (the right-hand group is measured first, so it is never pushed out).
+        if (!showWordmark && title != null) {
             Text(
                 title,
                 style = type.titleSmall,
                 color = colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
+            Spacer(Modifier.width(InnovaTheme.spacing.m))
+        } else {
+            Spacer(Modifier.weight(1f))
         }
-        Spacer(Modifier.weight(1f))
         Row(
             horizontalArrangement = Arrangement.spacedBy(if (compact) InnovaTheme.spacing.l else InnovaTheme.spacing.xl),
             verticalAlignment = Alignment.CenterVertically,

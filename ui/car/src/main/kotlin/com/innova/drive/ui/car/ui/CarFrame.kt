@@ -327,7 +327,12 @@ internal fun CarFrame(
             val frameHeight = maxHeight - safe.top - safe.bottom
             val compactTier = useCompactTier(frameHeight)
             val reserve = topEndReserve(topEndReserved, maxWidth - safe.left - safe.right, frameHeight, statusRow = !nav.immersive)
-            val railTouch = if (compactTier) CompactCarSizes.minTouch else InnovaTheme.sizes.minTouch
+            // Full-size rail items only when every section fits at that size; otherwise the compact 56 dp rail.
+            val railTouch = if (!compactTier && navRailCapacity(frameHeight, InnovaTheme.sizes.minTouch) >= CarSection.railOrder.size) {
+                InnovaTheme.sizes.minTouch
+            } else {
+                CompactCarSizes.minTouch
+            }
             val rail = CarSection.railLayout(navRailCapacity(frameHeight, railTouch))
             val railSections = rail.sections
             val inRail = nav.section in railSections
@@ -438,6 +443,7 @@ internal fun CarFrame(
                             }
                         },
                         selectedFocusRequester = railFocus,
+                        itemSize = railTouch,
                         modifier = Modifier.testTag("car_rail"),
                     )
                 }

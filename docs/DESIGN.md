@@ -25,11 +25,17 @@ Design at 800×480 and the CN7 surface (~700×480 dp under Android Auto's own ra
 | Class | Rule | Examples |
 |---|---|---|
 | compact | width < 900 dp | 800×480, 640×360 dp (1280×720 px at 320 dpi) |
-| short | height < 400 dp | 914×411, 640×360 dp: dashboard fills the first viewport, dock below (scrolls if needed) |
+| compact tier | frame height < 380 dp (after the host's insets) | 800×314, 640×360, 520×300 dp (CN7 under Android Auto): `CompactCarSizes` (56 dp targets, 48 dp status bar, 72 dp rail, 68 dp launcher tiles) + `compactCarTypography` (nothing under 16 sp, primary ≥ 20 sp), 16 dp sides, 12 dp group gap |
+| short | height < 400 dp | 914×411, 800×390 dp: regular tier, Home still one screen |
 | tall | height ≥ 600 dp | 1024×600, 1280×720 |
 | ultraWide | aspect ≥ 2.2 | 1920×720: wider hero and glance; groups keep a readable width, centred |
 | portraitish | aspect < 1.45 | 1440×1080: same grammar, more rows |
 
+Home never scrolls at any size ≥ 520×300 dp: the hero shrinks (64–72 dp art, 56 dp controls in the compact tier),
+the glance column drops lines by priority (`PriorityColumn`: temperature, then fuel price; road risk, condition, "En
+uygun …", station and stale captions go first) and on the compact tier the speed-limit sign moves into the status
+row. `CarTextOverflowTest` asserts no text overflows and that Home has no scrollable node and nothing outside its
+viewport, at 520×300, 600×340, 640×360, 640×400, 800×314, 800×390, CN7 700×480, 800×480 … 1920×720.
 Grow content, never stretch controls. `visibleInsets` are honoured and clamped (≤ 40 % per axis, negatives → 0)
 so a bad host value can never collapse the UI. Densities 120–320 dpi are covered by the dp metrics.
 
@@ -44,20 +50,24 @@ so a bad host value can never collapse the UI. Densities 120–320 dpi are cover
 - The car's day/night flag (`carDarkMode`) wins over ThemeMode on the car screen; default is dark.
 
 ## Frame (every car screen)
-1. **Nav rail** (left, 96 dp): 76 dp items, 26 dp outline icons, selected = `primaryMuted` fill + 4 dp leading
-   indicator. Adaptive: `navRailCapacity()` decides how many sections fit; sections leave the rail by
-   `railPriority` (Ana ekran, Medya, Yakıt, Ayarlar, Hava, Yakındaki yerler, Yolculuk, Nöbetçi eczane,
-   Depremler). Sections not in the rail are reached from Home tiles and get a back arrow to Home. Re-tapping
+1. **Nav rail** (left, 96 dp; 72 dp compact): 76 dp items (56 dp compact), 26 dp outline icons, selected =
+   `primaryMuted` fill + 4 dp leading indicator. Adaptive: `navRailCapacity()` decides how many slots fit; when not
+   every section fits, the last slot is "Tümü" (all-apps page) and sections leave the rail by `railPriority`
+   (Ana ekran, Medya, Yakıt, Ayarlar, Hava, Yakındaki yerler, Yolculuk, Nöbetçi eczane, Depremler). "Tümü" is
+   selected while a section outside the rail is shown; such sections also get a back arrow to Home. Re-tapping
    the selected item pops to the section root.
-2. **Status bar** (top, 60 dp on car): wordmark on Home, section title + back chevron elsewhere; park chip,
-   network, clock, outside temperature (not on Home / Weather, which show it large — never twice on a screen).
+2. **Status bar** (top, 60 dp on car, 48 dp compact): wordmark on Home, section title + back chevron elsewhere; park
+   chip, network, clock, outside temperature (not on Home / Weather, which show it large — never twice on a screen).
+   Under Android Auto the host draws its own clock (`showStatusClock = false`), and its "Menü" pill covers a
+   top-end box (`topEndReserved`, CN7 ≈ 228×76 dp): the status row ends before it, immersive screens start below
+   it. Nothing interactive goes in the top-right corner.
 3. **Content**: 24 dp sides, 8 dp top, 16 dp bottom; 24 dp between groups.
 4. **Mini player** on non-media screens when something is playing and the panel is ≥ 560 dp tall. Short panels
    (800×480, CN7) give that height to content; playback stays on the Home hero, media list rows and wheel keys.
 5. **Immersive** (YouTube kiosk, TV full screen): no rail, no status bar, no mini player.
 
 ## Touch, focus and input (rotary / D-pad / touchpad)
-- Car touch targets ≥ 76 dp (`CarSizes`); phone ≥ 48 dp. Exception: the status-bar back chevron (60 dp bar).
+- Car touch targets ≥ 76 dp (`CarSizes`), ≥ 56 dp in the compact tier (`CompactCarSizes`); phone ≥ 48 dp. Exception: the status-bar back chevron (60 dp bar).
 - Every clickable is focusable (`CarFocusTest` checks all sections). Focus ring: 3 dp `focus` colour with a gap,
   plus `focusFill` background. Rail is a focus group with focus restore; when a screen swap drops focus (not in
   touch mode) it returns to the selected rail item.
@@ -121,6 +131,16 @@ reach the screen.
 ## Phone app
 Not a copy of the car UI. Portrait, settings-centric. Same tokens, phone sizes. "Araç ekranı önizleme" hosts the
 car root. Data-source licences: Ayarlar › Hakkında › Veri kaynakları.
+
+## Performance (car)
+- Nothing per frame recomposes a screen. Ticking values are read where they are drawn: the progress line reads the
+  position in its draw pass (`ThinProgressBar(progress: () -> Float)`), other apps' session position advances at
+  most once a second into a state only that line reads. Screens collect `rememberPlaybackMeta()` (no position),
+  `rememberVideoLock()` (not the raw `SafetyState`, which carries live speeds) and `carNow()` (minute clock, read
+  only by the status clock and relative times).
+- Other apps' artwork is decoded once per artwork key, downsampled to ≤ 384 px off the main thread and reused.
+- No shadows or blur; motion is opacity / translate / colour only. `CarCompactTierTest` counts recompositions of
+  the frame, Home and the hero while the position and speed tick.
 
 ## Motion
 120–220 ms, standard easing, opacity/translate and colour only (`innovaTween`, `animatedStateColor`, section

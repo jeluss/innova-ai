@@ -167,7 +167,7 @@ internal fun TvScreen(
         // Compact panes: when there is no room for the programme lines but a 56 dp row fits under the picture, the
         // channel name and favourite toggle go there instead of crowding the small picture.
         val rowGap = if (InnovaTheme.sizes.compact) InnovaTheme.spacing.s else InnovaTheme.spacing.l
-        val nameRow = !epgRoom && !fullscreen && maxHeight - minOf(maxWidth * (9f / 16f), maxHeight) >= InnovaTheme.sizes.minTouch + rowGap
+        val nameRow = !epgRoom && !fullscreen && maxHeight - minOf(maxWidth * (9f / 16f), maxHeight) >= InnovaTheme.sizes.minTouch
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(rowGap)) {
             val ch = selected
             VideoGate(safety, Modifier.fillMaxWidth().weight(1f, fill = true)) {

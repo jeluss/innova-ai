@@ -147,6 +147,20 @@ Local: 507 unit tests, 0 failures; debug APK build.
 - 🟡 Diagnostics prefs `car_surface_metrics` (width, height, host_dpi, used_dpi, stable, visible, content, updated_at).
 - ⬜ Not verified on the car. Next drive: read Tanılama metrics (real stable/visible areas, host dpi).
 
+## Car UI fit + stutter, after first CN7 test (2026-12-12, UI/UX agent worktree)
+- 🟡 Compact tier (`CompactCarSizes` + `compactCarTypography`) for frames < 380 dp tall: 56 dp targets, 48 dp status
+  bar, 72 dp rail. Home is one non-scrolling screen down to 520×300 dp (hero 64–72 dp art / 56 dp controls, glance
+  drops lines by priority via `PriorityColumn`, speed sign moves to the status row, dock 4–5 + "Tümü").
+- 🟡 Rail: when not every section fits, the last slot is "Tümü" (all apps); no section is unreachable from the rail.
+- 🟡 `InnovaCarRoot(showStatusClock, topEndReserved: DpSize)`: no duplicate clock under AA; status row ends before the
+  "Menü" box, immersive screens start below it. App wiring (IntegrationModule) left to the orchestrator.
+- 🟡 Fuel kind pills: "Dağıtıcı" / "İstasyon" / "Bölge" (never ellipsized; pill wraps under the price).
+- 🟡 Recomposition: frame/Home/hero no longer recompose on position ticks (500 ms), live speeds or the minute clock;
+  progress line reads position in its draw pass; external artwork decoded once per key, downsampled ≤ 384 px.
+- 🟡 Phone Tanılama › "Araç ekranı" from `car_surface_metrics` (hidden when absent).
+- ✅ Screenshots at 520×300 … 1920×720 incl. 800×314 / 800×390 (+ "Menü" box); overflow + no-scroll tests.
+- ⬜ Not verified on the car.
+
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work
    (Android Auto: :media/:car/:core:safety · Backend: core:network/settings/location + data:fuel/weather/traffic/places/trip/radio ·

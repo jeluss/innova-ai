@@ -14,6 +14,7 @@ import com.innova.drive.core.common.ConnectivityMonitor
 import com.innova.drive.core.common.NetworkStatus
 import com.innova.drive.core.model.GeoPoint
 import com.innova.drive.ui.car.CarUiLocationSource
+import com.innova.drive.ui.phone.diagnostics.CarSurfaceMetrics
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -78,6 +79,9 @@ interface PhoneEnvironment {
 
     /** App-level notification switch (false when POST_NOTIFICATIONS is denied on Android 13+ or notifications are off). */
     fun notificationsEnabled(): Boolean = isGranted(PhonePermission.NOTIFICATIONS)
+
+    /** Last Android Auto car-surface geometry written by the car screen; null until a car surface has been shown. */
+    fun carSurfaceMetrics(): CarSurfaceMetrics? = null
 }
 
 /** Installer packages of official stores. Anything else means Android Auto treats INNOVA as an "unknown source". */
@@ -130,6 +134,10 @@ class AndroidPhoneEnvironment @Inject constructor(
             context.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(languageTag)
         }.isSuccess
     }
+
+    override fun carSurfaceMetrics(): CarSurfaceMetrics? = runCatching {
+        CarSurfaceMetrics.from(context.getSharedPreferences(CarSurfaceMetrics.FILE, Context.MODE_PRIVATE).all)
+    }.getOrNull()
 
     override fun installerPackage(): String? = runCatching {
         val pm = context.packageManager

@@ -124,7 +124,9 @@ class FakeEnvironment(
     var installer: String? = null,
     var locationServiceOn: Boolean? = true,
     var notificationsOn: Boolean? = null,
+    var carSurface: com.innova.drive.ui.phone.diagnostics.CarSurfaceMetrics? = null,
 ) : PhoneEnvironment {
+    override fun carSurfaceMetrics() = carSurface
     override val appVersion: String = "1.0.0-test"
     override val androidRelease: String = "15"
     override val deviceModel: String = "Test Cihazı"

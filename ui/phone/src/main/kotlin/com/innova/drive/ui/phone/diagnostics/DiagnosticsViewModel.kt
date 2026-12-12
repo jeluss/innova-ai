@@ -36,6 +36,8 @@ data class DiagnosticsUiState(
     val configuredKeys: Set<SecretKey> = emptySet(),
     val safety: SafetyState? = null,
     val spotify: SpotifyConnectionState? = null,
+    /** Last car-surface geometry; null hides the "Araç ekranı" group. */
+    val carSurface: CarSurfaceMetrics? = null,
 )
 
 @HiltViewModel
@@ -64,6 +66,7 @@ class DiagnosticsViewModel @Inject constructor(
         device = environment.deviceModel,
         apps = listOf(KnownPackages.ANDROID_AUTO, KnownPackages.GOOGLE_MAPS, KnownPackages.SPOTIFY).associateWith { environment.installedApp(it) },
         permissions = PhonePermission.entries.map { PermissionState(it, environment.applies(it), environment.isGranted(it)) },
+        carSurface = environment.carSurfaceMetrics(),
     )
 
     /** Re-reads installed apps and permissions (called on resume). */

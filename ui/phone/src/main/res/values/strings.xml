@@ -288,6 +288,14 @@
     <string name="phone_diag_section_permissions">İzinler</string>
     <string name="phone_diag_section_network">Ağ</string>
     <string name="phone_diag_section_keys">Anahtarlar</string>
+    <string name="phone_diag_section_car_surface">Araç ekranı</string>
+    <string name="phone_diag_car_surface">Yüzey</string>
+    <string name="phone_diag_car_surface_value" translatable="false">%1$d×%2$d px • %3$d → %4$d dpi</string>
+    <string name="phone_diag_car_content">İçerik alanı</string>
+    <string name="phone_diag_car_content_value" translatable="false">%1$d×%2$d dp</string>
+    <string name="phone_diag_car_stable">Sabit alan</string>
+    <string name="phone_diag_car_visible">Görünür alan</string>
+    <string name="phone_diag_car_updated">Güncellendi</string>
     <string name="phone_diag_section_safety">Güvenlik durumu (canlı)</string>
     <string name="phone_diag_app_version">INNOVA sürümü</string>
     <string name="phone_diag_android">Android</string>

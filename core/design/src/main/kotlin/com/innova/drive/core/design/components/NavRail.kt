@@ -46,7 +46,7 @@ fun navRailCapacity(available: Dp, itemSize: Dp, verticalPadding: Dp = 16.dp): I
     ((available - verticalPadding) / itemSize).toInt().coerceAtLeast(1)
 
 /**
- * Left navigation rail (92 dp car). Outline icons in `minTouch` (76 dp car) hit boxes; gaps shrink on short
+ * Left navigation rail (96 dp car, 72 dp compact). Outline icons in `minTouch` (76 dp car) hit boxes; gaps shrink on short
  * screens and the rail scrolls rather than clipping when even that is not enough. The rail is a focus group that
  * restores the last focused item when rotary / D-pad focus comes back to it; [selectedFocusRequester] is attached
  * to the selected item so the host can move initial focus there.
@@ -59,6 +59,8 @@ fun <K> NavRail(
     onSelect: (K) -> Unit,
     modifier: Modifier = Modifier,
     selectedFocusRequester: FocusRequester? = null,
+    /** Item (hit box) size; the host passes 56 dp when the sections only fit as a compact rail. */
+    itemSize: Dp = InnovaTheme.sizes.minTouch,
 ) {
     BoxWithConstraints(
         modifier
@@ -66,7 +68,7 @@ fun <K> NavRail(
             .fillMaxHeight()
             .background(InnovaTheme.colors.background),
     ) {
-        val hit = InnovaTheme.sizes.minTouch
+        val hit = itemSize
         val needed = hit * entries.size
         val free = maxHeight - needed - 16.dp
         val gap = (free / (entries.size + 1).coerceAtLeast(1)).coerceIn(0.dp, 12.dp)
@@ -88,6 +90,7 @@ fun <K> NavRail(
                     label = entry.label,
                     selected = isSelected,
                     onClick = { onSelect(entry.key) },
+                    size = itemSize,
                     modifier = if (isSelected && selectedFocusRequester != null) Modifier.focusRequester(selectedFocusRequester) else Modifier,
                 )
             }
@@ -106,6 +109,7 @@ fun NavRailItem(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    size: Dp = InnovaTheme.sizes.minTouch,
 ) {
     val colors = InnovaTheme.colors
     val shape = RoundedCornerShape(InnovaTheme.shapes.large)
@@ -122,7 +126,6 @@ fun NavRailItem(
     )
     val tint by animatedStateColor(if (selected) colors.primary else colors.textSecondary, "railTint")
     val indicator by animatedStateColor(if (selected) colors.primary else colors.primary.copy(alpha = 0f), "railIndicator")
-    val size = InnovaTheme.sizes.minTouch
     Box(
         modifier
             .size(size)

@@ -1,6 +1,9 @@
 package com.innova.drive.ui.phone.diagnostics
 
 import android.content.Context
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -130,13 +133,29 @@ private fun rows(context: Context, s: DiagnosticsUiState): List<Pair<Int, List<D
         DiagRow(str(R.string.phone_diag_gps_speed), kmh(sa?.lastGpsSpeedKmh)),
         DiagRow(str(R.string.phone_diag_park_confirmed), sa?.let { if (it.userConfirmedParked) yes else no } ?: unknown),
     )
-    return listOf(
+    val car = s.carSurface?.let { carSurfaceRows(context, it) }
+    return listOfNotNull(
         R.string.phone_diag_section_app to app,
+        car?.let { R.string.phone_diag_section_car_surface to it },
         R.string.phone_diag_section_apps to apps,
         R.string.phone_diag_section_permissions to perms,
         R.string.phone_diag_section_network to network,
         R.string.phone_diag_section_keys to keys,
         R.string.phone_diag_section_safety to safety,
+    )
+}
+
+private val UpdatedFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d.MM.yyyy HH:mm")
+
+/** "Araç ekranı": surface size and densities, the content area in dp, host areas, last update. Plain values. */
+private fun carSurfaceRows(context: Context, m: CarSurfaceMetrics): List<DiagRow> {
+    fun str(id: Int, vararg args: Any) = context.getString(id, *args)
+    return listOfNotNull(
+        DiagRow(str(R.string.phone_diag_car_surface), str(R.string.phone_diag_car_surface_value, m.widthPx, m.heightPx, m.hostDpi, m.usedDpi)),
+        m.contentDp?.let { (w, h) -> DiagRow(str(R.string.phone_diag_car_content), str(R.string.phone_diag_car_content_value, w, h)) },
+        m.stable?.let { DiagRow(str(R.string.phone_diag_car_stable), it) },
+        m.visible?.let { DiagRow(str(R.string.phone_diag_car_visible), it) },
+        m.updatedAtMillis?.let { DiagRow(str(R.string.phone_diag_car_updated), UpdatedFormat.withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(it))) },
     )
 }
 
