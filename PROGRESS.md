@@ -119,8 +119,8 @@ Local: 507 unit tests, 0 failures; debug APK build.
 - ⬜ App appears in AA launcher (media) on CN7
 - ⬜ Media card next to Google Maps in split screen
 - ⬜ Steering-wheel next/prev
-- ⬜ POI car app visible — only when installed from Google Play (internal test track / internal app sharing);
-  official docs: Unknown sources does not cover Car App Library apps (COMPATIBILITY.md)
+- ✅ 2026-12-12 (user, CN7 + S21): POI car app visible on the real head unit after installing APK #36 with
+  UnknownAuto (Shizuku). Home grid shows all 9 tiles; Spotify in the AA media bar. Screens inside not yet reported.
 - ⬜ Experimental surface screen; does Maps keep guiding?
 - ⬜ Car speed signal availability (decides car-screen video)
 - ⬜ Keyless media: notification access + "Kısıtlanmış ayarlara izin ver" on the S21 (sideloaded), Paylaş → INNOVA Drive from the YouTube app, free TV channels from Turkey
