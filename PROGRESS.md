@@ -220,8 +220,7 @@ Only `:ui:phone` changed (no core:design / ui:car edits).
   builder, traffic, compat. One filled button per screen; onboarding "Şimdilik atla" is outlined while the step's own
   action is open. Monograms are outlined, not filled. No screen mentions "park onayı".
 - ✅ 35 phone screenshots regenerated (`PhoneScreenshotTest`) → `docs/screenshots/phone/`; 180 `:ui:phone` tests green.
-- ⬜ Colours still come from the current core:design palette; the car agent's neutral palette / new accent lands on
-  merge (phone code uses tokens only). Re-render phone screenshots after that merge.
+- ✅ Re-rendered after merging the car palette (graphite + amber); full suite 1146 tests green.
 
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work
