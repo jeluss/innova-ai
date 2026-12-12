@@ -121,7 +121,10 @@ Local: 507 unit tests, 0 failures; debug APK build.
 - ⬜ Steering-wheel next/prev
 - ✅ 2026-12-12 (user, CN7 + S21): POI car app visible on the real head unit after installing APK #36 with
   UnknownAuto (Shizuku). Home grid shows all 9 tiles; Spotify in the AA media bar. Screens inside not yet reported.
-- ⬜ Experimental surface screen; does Maps keep guiding?
+- ✅ 2026-12-12 (user, CN7): experimental surface screen renders on the head unit (APK #36); reported: did not fit
+  (scrolling, menus cut off), slight stutter. Fixes below in APK #38, not yet re-tested. Maps-guidance question open.
+- ℹ️ Coolwalk: a NAVIGATION-category app takes the main area; side cards hold media apps only, so the custom screen
+  cannot sit next to Maps. INNOVA's own radio/local playback shows in the media card.
 - ⬜ Car speed signal availability (decides car-screen video)
 - ⬜ Keyless media: notification access + "Kısıtlanmış ayarlara izin ver" on the S21 (sideloaded), Paylaş → INNOVA Drive from the YouTube app, free TV channels from Turkey
 
@@ -134,7 +137,8 @@ Local: 507 unit tests, 0 failures; debug APK build.
 - ✅ Fuel prices in parallel with per-source deadlines (52.8 s → 6.0 s cold; EPDK slow, keeps filling the cache).
 - ✅ Nominatim reverse results on disk (30 days); weather forecast + place name in parallel.
 - ✅ `NearbyPrefetcher.prefetch(point)` (core:network) + `LocationProvider.quickLocation()` (core:location).
-- ⬜ App/UI wiring: prefetch call sites, `quickLocation` in the car/phone location adapter, `observe…()` in screens.
+- ✅ App wiring: prefetch on app start, MainActivity.onStart and every car connect; `quickLocation()` first in
+  `CarUiLocationAdapter`.
 
 ## Tier-3 surface fit + stutter, after first CN7 test (2026-12-12, Android Auto agent worktree)
 - 🟡 Own VirtualDisplay density: `clamp(min(hostDpi, usableH·160/400, usableW·160/640), max(120, ⌈hostDpi·2/3⌉), hostDpi)`,
@@ -153,7 +157,7 @@ Local: 507 unit tests, 0 failures; debug APK build.
   drops lines by priority via `PriorityColumn`, speed sign moves to the status row, dock 4–5 + "Tümü").
 - 🟡 Rail: when not every section fits, the last slot is "Tümü" (all apps); no section is unreachable from the rail.
 - 🟡 `InnovaCarRoot(showStatusClock, topEndReserved: DpSize)`: no duplicate clock under AA; status row ends before the
-  "Menü" box, immersive screens start below it. App wiring (IntegrationModule) left to the orchestrator.
+  "Menü" box, immersive screens start below it. Wired in IntegrationModule (`handlesTopEndReserved = true`). CI #38 ✅.
 - 🟡 Fuel kind pills: "Dağıtıcı" / "İstasyon" / "Bölge" (never ellipsized; pill wraps under the price).
 - 🟡 Recomposition: frame/Home/hero no longer recompose on position ticks (500 ms), live speeds or the minute clock;
   progress line reads position in its draw pass; external artwork decoded once per key, downsampled ≤ 384 px.
