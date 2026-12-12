@@ -12,7 +12,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.innova.drive.car.surface.AreaPx
 import com.innova.drive.car.surface.SurfaceInsets
+import com.innova.drive.car.surface.SurfaceMetrics
+import com.innova.drive.car.surface.SurfaceMetricsStore
 import com.innova.drive.car.surface.TouchInjector
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -183,5 +186,44 @@ class CarInfrastructureTest {
             listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP, MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP),
             rec.actions(),
         )
+    }
+
+    @Test
+    fun flingDuringDragAddsTailAtHostVelocityThenLifts() {
+        val events = mutableListOf<Triple<Int, Float, Long>>()
+        val inj = TouchInjector(Handler(Looper.getMainLooper()), { events += Triple(it.actionMasked, it.y, it.eventTime); true }) { clock }
+            .apply { setActiveArea(Rect(0, 0, 800, 480)) }
+        inj.scroll(0f, 10f)
+        inj.fling(0f, -2000f) // finger flung upwards at 2000 px/s
+        val actions = events.map { it.first }
+        assertEquals(
+            listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE) +
+                List(TouchInjector.FLING_TAIL_STEPS) { MotionEvent.ACTION_MOVE } + MotionEvent.ACTION_UP,
+            actions,
+        )
+        // Tail: 20 px per 10 ms step = 2000 px/s, in the finger's direction.
+        val tail = events.subList(2, 2 + TouchInjector.FLING_TAIL_STEPS)
+        tail.zipWithNext().forEach { (a, b) ->
+            assertEquals(-20f, b.second - a.second, 0.01f)
+            assertEquals(TouchInjector.FLING_STEP_MS, b.third - a.third)
+        }
+        // The next gesture never starts before the synthetic tail ended.
+        inj.click(10f, 10f)
+        assertTrue(events.last().third >= events[events.size - 3].third)
+        assertTrue(events.zipWithNext().all { (a, b) -> b.third >= a.third })
+    }
+
+    @Test
+    fun surfaceMetricsRememberDensityOnlyForTheSameSurface() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val store = SurfaceMetricsStore(ctx) { 42L }
+        assertNull(store.lastDpiFor(800, 480, 240))
+        store.save(SurfaceMetrics(800, 480, 240, 160, AreaPx(0, 76, 800, 390), null, AreaPx(0, 76, 800, 390)))
+        assertEquals(160, store.lastDpiFor(800, 480, 240))
+        assertNull(store.lastDpiFor(800, 480, 213))
+        assertNull(store.lastDpiFor(1280, 720, 240))
+        val p = ctx.getSharedPreferences("car_surface_metrics", Context.MODE_PRIVATE)
+        assertEquals("", p.getString("visible", null))
+        assertEquals(42L, p.getLong("updated_at", 0L))
     }
 }

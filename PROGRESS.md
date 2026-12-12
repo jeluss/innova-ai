@@ -136,6 +136,17 @@ Local: 507 unit tests, 0 failures; debug APK build.
 - ✅ `NearbyPrefetcher.prefetch(point)` (core:network) + `LocationProvider.quickLocation()` (core:location).
 - ⬜ App/UI wiring: prefetch call sites, `quickLocation` in the car/phone location adapter, `observe…()` in screens.
 
+## Tier-3 surface fit + stutter, after first CN7 test (2026-12-12, Android Auto agent worktree)
+- 🟡 Own VirtualDisplay density: `clamp(min(hostDpi, usableH·160/400, usableW·160/640), max(120, ⌈hostDpi·2/3⌉), hostDpi)`,
+  decided 300 ms after the area callbacks settle, remembered per surface (no re-creation on reconnect).
+  CN7-like numbers (800×480, 240 dpi, 76 px "Menü" band, 90 px dock): usable 533×209 dp → 800×314 dp;
+  800×390 dp once `:ui:car` keeps the action-strip box free (`CarSurfaceChrome.topEndReserved`, opt-in flag).
+- 🟡 `CarSurfaceContent.Content(..., chrome: CarSurfaceChrome)`: `hostShowsClock` (AA's dock clock) + `topEndReserved`.
+- 🟡 Perf: same-size new Surface swapped into the display (no UI rebuild), insets/chrome state written only on change,
+  fling keeps the host's velocity, 250 ms drag idle, host Surfaces released; HW acceleration explicit (was already on).
+- 🟡 Diagnostics prefs `car_surface_metrics` (width, height, host_dpi, used_dpi, stable, visible, content, updated_at).
+- ⬜ Not verified on the car. Next drive: read Tanılama metrics (real stable/visible areas, host dpi).
+
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work
    (Android Auto: :media/:car/:core:safety · Backend: core:network/settings/location + data:fuel/weather/traffic/places/trip/radio ·

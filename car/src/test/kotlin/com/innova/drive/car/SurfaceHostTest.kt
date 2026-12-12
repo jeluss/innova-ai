@@ -27,6 +27,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -34,6 +35,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.innova.drive.car.surface.CarSurfaceHost
 import com.innova.drive.car.surface.FocusKey
+import com.innova.drive.car.surface.SurfaceMetricsStore
 import com.innova.drive.car.surface.SurfaceScreen
 import com.innova.drive.core.model.GeoPoint
 import com.innova.drive.core.model.NavigationTarget
@@ -55,6 +57,8 @@ class SurfaceHostTest {
     private var lastInsets: PaddingValues? = null
     private var lastDark: Boolean? = null
     private var lastNavigator: CarSurfaceNavigator? = null
+    private var lastChrome: CarSurfaceChrome? = null
+    private var lastDensity: Float? = null
     private var clicks = 0
     private var compositions = 0
     private var composeBacks = 0
@@ -68,8 +72,11 @@ class SurfaceHostTest {
             carDarkMode: Boolean,
             navigator: CarSurfaceNavigator,
             onRequestExit: () -> Unit,
+            chrome: CarSurfaceChrome,
         ) {
             compositions++
+            lastChrome = chrome
+            lastDensity = LocalDensity.current.density
             lastInsets = visibleInsets
             lastDark = carDarkMode
             lastNavigator = navigator
@@ -93,6 +100,7 @@ class SurfaceHostTest {
             carDarkMode: Boolean,
             navigator: CarSurfaceNavigator,
             onRequestExit: () -> Unit,
+            chrome: CarSurfaceChrome,
         ) {
             BackHandler(enabled = true) { composeBacks++ }
             Box(Modifier.fillMaxSize())
@@ -107,6 +115,9 @@ class SurfaceHostTest {
 
     /** Runs pending main-thread work and a few Choreographer frames so Compose can recompose. */
     private fun idle() = shadowOf(Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
+
+    /** Lets the host's geometry settle (density decision + diagnostics write). */
+    private fun settle() = shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
 
     private fun container(w: Int = 800, h: Int = 480, dpi: Int = 160) =
         SurfaceContainer(Surface(SurfaceTexture(0)), w, h, dpi)
@@ -144,7 +155,11 @@ class SurfaceHostTest {
         host.onStableAreaChanged(Rect(0, 96, 800, 480))
         host.onVisibleAreaChanged(Rect(0, 96, 800, 480))
         host.onVisibleAreaChanged(Rect(0, 0, 800, 480))
-        assertEquals(64.dp, host.visibleInsets.calculateTopPadding()) // 96 px at 240 dpi
+        val dpi = host.displayDpi
+        assertEquals(96f * 160 / dpi, host.visibleInsets.calculateTopPadding().value, 0.01f)
+        settle()
+        assertEquals(160, host.displayDpi) // 800×384 px usable → readability floor for a 240 dpi host
+        assertEquals(96.dp, host.visibleInsets.calculateTopPadding())
         host.release()
     }
 
@@ -336,6 +351,153 @@ class SurfaceHostTest {
         screen.host.setDarkMode(!carContext.isDarkMode)
         screen.onCarConfigurationChanged()
         assertEquals(carContext.isDarkMode, screen.host.carDarkMode)
+    }
+
+    // ------------------------------------------------------------ CN7 geometry, density, diagnostics, perf
+
+    private fun prefs() = carContext.getSharedPreferences(SurfaceMetricsStore.FILE, android.content.Context.MODE_PRIVATE)
+
+    /** CN7-like: 800×480 px at 240 dpi, "Menü" band 76 px on top, Coolwalk dock 90 px at the bottom. */
+    private fun cn7(host: CarSurfaceHost) {
+        host.onSurfaceAvailable(container(800, 480, 240))
+        host.onVisibleAreaChanged(Rect(0, 76, 800, 390))
+        host.onStableAreaChanged(Rect(0, 76, 800, 390))
+    }
+
+    @Test
+    fun cn7SurfaceGetsReadableDensityAndMoreRoom() {
+        val host = CarSurfaceHost(carContext, content, onRequestExit = {})
+        cn7(host)
+        settle()
+        assertTrue(host.isShowing)
+        // 314 px of usable height: 400 dp would need 125 dpi, the floor for a 240 dpi host is 160.
+        assertEquals(160, host.displayDpi)
+        assertEquals(76.dp, host.visibleInsets.calculateTopPadding())
+        assertEquals(90.dp, host.visibleInsets.calculateBottomPadding())
+        // The Presentation was re-created at the new density: the content composes with density 1.0.
+        assertEquals(1f, lastDensity!!, 0.001f)
+        assertEquals(CarSurfaceChrome(hostShowsClock = true), host.surfaceChrome)
+        host.release()
+    }
+
+    @Test
+    fun topEndReserveGivesTheBandBackWhenContentHandlesIt() {
+        val reserving = object : CarSurfaceContent {
+            override val handlesTopEndReserved: Boolean get() = true
+
+            @Composable
+            override fun Content(
+                visibleInsets: PaddingValues,
+                carDarkMode: Boolean,
+                navigator: CarSurfaceNavigator,
+                onRequestExit: () -> Unit,
+                chrome: CarSurfaceChrome,
+            ) {
+                lastChrome = chrome
+                Box(Modifier.fillMaxSize())
+            }
+        }
+        val host = CarSurfaceHost(carContext, reserving, onRequestExit = {})
+        cn7(host)
+        settle()
+        // 390 px usable height → 156 dpi would give 400 dp, floor 160 wins → 390 dp.
+        assertEquals(160, host.displayDpi)
+        assertEquals(0.dp, host.visibleInsets.calculateTopPadding())
+        assertEquals(androidx.compose.ui.unit.DpSize(228.dp, 76.dp), host.surfaceChrome.topEndReserved)
+        assertTrue(host.surfaceChrome.hostShowsClock)
+        host.release()
+    }
+
+    @Test
+    fun diagnosticsArePersistedAndReconnectStartsAtTheRememberedDensity() {
+        val host = CarSurfaceHost(carContext, content, onRequestExit = {})
+        cn7(host)
+        settle()
+        val p = prefs()
+        assertEquals(800, p.getInt("width", 0))
+        assertEquals(480, p.getInt("height", 0))
+        assertEquals(240, p.getInt("host_dpi", 0))
+        assertEquals(160, p.getInt("used_dpi", 0))
+        assertEquals("0,76,800,390", p.getString("stable", null))
+        assertEquals("0,76,800,390", p.getString("visible", null))
+        assertTrue(p.getLong("updated_at", 0L) > 0L)
+        host.onSurfaceDestroyed(container(800, 480, 240))
+
+        // Next connection to the same car: starts at 160 dpi right away, no second Presentation once areas arrive.
+        val again = CarSurfaceHost(carContext, content, onRequestExit = {})
+        again.onSurfaceAvailable(container(800, 480, 240))
+        assertEquals(160, again.displayDpi)
+        val window = again.presentationWindow
+        again.onStableAreaChanged(Rect(0, 76, 800, 390))
+        settle()
+        assertTrue(window === again.presentationWindow)
+        again.release()
+    }
+
+    @Test
+    fun unknownAreasAreStoredEmpty() {
+        val host = CarSurfaceHost(carContext, content, onRequestExit = {})
+        host.onSurfaceAvailable(container(1280, 720, 240))
+        settle()
+        assertEquals("", prefs().getString("stable", null))
+        assertEquals("", prefs().getString("visible", null))
+        // Large surface without chrome: 720 px is already ≥ 400 dp at 240 dpi → host density kept.
+        assertEquals(240, host.displayDpi)
+        host.release()
+    }
+
+    @Test
+    fun presentationWindowIsHardwareAccelerated() {
+        val host = CarSurfaceHost(carContext, content, onRequestExit = {})
+        host.onSurfaceAvailable(container())
+        val flags = host.presentationWindow!!.attributes.flags
+        assertTrue(flags and android.view.WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED != 0)
+        host.release()
+    }
+
+    @Test
+    fun newSurfaceWithSameGeometryKeepsThePresentation() {
+        val host = CarSurfaceHost(carContext, content, onRequestExit = {})
+        host.onSurfaceAvailable(container())
+        settle()
+        val window = host.presentationWindow
+        host.onSurfaceAvailable(container()) // new Surface object, same size and dpi
+        settle()
+        assertTrue(host.isShowing)
+        assertTrue(window === host.presentationWindow)
+        host.release()
+    }
+
+    @Test
+    fun areasSurviveSurfaceReturnOfSameSizeButNotResize() {
+        val host = CarSurfaceHost(carContext, content, onRequestExit = {})
+        cn7(host)
+        settle()
+        // "Menü" template screens on top: surface destroyed, later handed back without new area callbacks.
+        host.onSurfaceDestroyed(container(800, 480, 240))
+        host.onSurfaceAvailable(container(800, 480, 240))
+        assertEquals(76.dp, host.visibleInsets.calculateTopPadding())
+        // Another size: old areas no longer apply.
+        host.onSurfaceAvailable(container(1280, 720, 240))
+        assertEquals(0.dp, host.visibleInsets.calculateTopPadding())
+        host.release()
+    }
+
+    @Test
+    fun autoHidingActionStripDoesNotChangeInsets() {
+        val host = CarSurfaceHost(carContext, content, onRequestExit = {})
+        cn7(host)
+        settle()
+        val before = host.visibleInsets
+        val window = host.presentationWindow
+        repeat(5) {
+            host.onVisibleAreaChanged(Rect(0, 0, 800, 390))
+            host.onVisibleAreaChanged(Rect(0, 76, 800, 390))
+        }
+        settle()
+        assertEquals(before, host.visibleInsets)
+        assertTrue(window === host.presentationWindow)
+        host.release()
     }
 
     private val noopDone = object : androidx.car.app.OnDoneCallback {}

@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.innova.drive.car.CarLocationSource
+import com.innova.drive.car.CarSurfaceChrome
 import com.innova.drive.car.CarSurfaceContent
 import com.innova.drive.car.CarSurfaceNavigator
 import com.innova.drive.core.model.DataResult
@@ -37,15 +38,23 @@ object IntegrationModule {
     /**
      * Tier-3 surface host renders the full INNOVA car UI with the head unit's day/night, the host's stable insets
      * and navigation through `CarContext.startCarApp` (the only route a car app may use to open Maps).
+     *
+     * Host chrome ([CarSurfaceChrome]): AA always draws its own clock on the car screen (`hostShowsClock`), so the
+     * car UI's status clock is hidden there (`InnovaCarRoot(showStatusClock = false)` once :ui:car offers it).
+     * `handlesTopEndReserved` stays false until InnovaCarRoot keeps `chrome.topEndReserved` free; then flip it to true
+     * and pass the size through, and the band next to AA's "Menü" pill becomes usable height.
      */
     @Provides
     fun carSurfaceContent(): CarSurfaceContent = object : CarSurfaceContent {
+        override val handlesTopEndReserved: Boolean get() = false
+
         @Composable
         override fun Content(
             visibleInsets: PaddingValues,
             carDarkMode: Boolean,
             navigator: CarSurfaceNavigator,
             onRequestExit: () -> Unit,
+            chrome: CarSurfaceChrome,
         ) {
             val carNavigator = remember(navigator) { CarNavigator { target -> navigator.navigate(target) } }
             CompositionLocalProvider(LocalCarNavigator provides carNavigator) {
