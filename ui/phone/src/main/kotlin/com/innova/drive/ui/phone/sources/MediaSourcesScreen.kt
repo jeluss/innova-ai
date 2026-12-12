@@ -1,5 +1,8 @@
 package com.innova.drive.ui.phone.sources
 
+import com.innova.drive.ui.phone.components.QuietButton
+import com.innova.drive.ui.phone.components.GhostButton
+import com.innova.drive.ui.phone.components.TextActions
 import com.innova.drive.ui.phone.components.RowTextInset
 import com.innova.drive.ui.phone.components.PhoneTheme
 import android.content.Intent
@@ -172,13 +175,12 @@ fun MediaSourcesScreen(state: MediaSourcesUiState, actions: MediaSourcesActions,
                     }
                 }
                 ActionsRow {
-                    SecondaryButton(stringResource(R.string.phone_src_add_url), { addUrl = true }, icon = PhoneIcons.Link, modifier = Modifier.weight(1f).testTag("add_url"))
-                    SecondaryButton(
+                    GhostButton(stringResource(R.string.phone_src_add_url), { addUrl = true }, icon = PhoneIcons.Link, modifier = Modifier.testTag("add_url"))
+                    GhostButton(
                         stringResource(R.string.phone_src_add_file),
                         actions.pickFile,
                         icon = PhoneIcons.File,
                         loading = MediaSourcesViewModel.KEY_IMPORT in state.busy,
-                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -204,20 +206,18 @@ fun MediaSourcesScreen(state: MediaSourcesUiState, actions: MediaSourcesActions,
                     }
                 }
                 ActionsRow {
-                    SecondaryButton(
+                    GhostButton(
                         stringResource(R.string.phone_src_add_folder),
                         actions.pickFolder,
                         icon = PhoneIcons.AddFolder,
                         loading = MediaSourcesViewModel.KEY_FOLDER_ADD in state.busy,
-                        modifier = Modifier.weight(1f),
                     )
-                    SecondaryButton(
+                    QuietButton(
                         stringResource(R.string.phone_src_rescan),
                         actions.rescan,
                         icon = InnovaIcons.Refresh,
                         enabled = !state.folders.isNullOrEmpty(),
                         loading = MediaSourcesViewModel.KEY_RESCAN in state.busy,
-                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -235,7 +235,7 @@ fun MediaSourcesScreen(state: MediaSourcesUiState, actions: MediaSourcesActions,
                         ListRow(
                             title = st.name,
                             subtitle = listOfNotNull(st.countryCode, st.codec, st.bitrateKbps?.let { stringResource(R.string.phone_kbps, it) }).joinToString(" • ").ifBlank { null },
-                            leading = { RowThumb(st.faviconUrl, InnovaIcons.Radio) },
+                            leading = { if (st.faviconUrl != null) RowThumb(st.faviconUrl, InnovaIcons.Radio) else RowIcon(InnovaIcons.Radio) },
                             trailingContent = {
                                 InnovaIconButton(InnovaIcons.Favorite, stringResource(R.string.phone_src_fav_remove_cd, st.name), { actions.removeFavorite(st) }, tint = InnovaTheme.colors.primary)
                             },
@@ -335,12 +335,8 @@ private fun EmptyRow(text: String) {
 }
 
 @Composable
-private fun ActionsRow(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = InnovaTheme.spacing.m),
-        horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s),
-        content = content,
-    )
+private fun ActionsRow(content: @Composable () -> Unit) {
+    TextActions(Modifier.padding(top = InnovaTheme.spacing.xs), content = content)
 }
 
 @Composable

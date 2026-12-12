@@ -1,5 +1,6 @@
 package com.innova.drive.ui.phone.media
 
+import com.innova.drive.ui.phone.components.TextActions
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -118,7 +119,9 @@ fun MediaHubScreen(
                         loadArtwork = loadExternalArtwork,
                         onOpenAppInfo = onOpenAppInfo,
                     )
-                    GhostButton(stringResource(R.string.phone_spotify_advanced), { onNavigate(MediaLinks.KEYS) }, modifier = Modifier.testTag("spotify_advanced"))
+                    TextActions {
+                        GhostButton(stringResource(R.string.phone_spotify_advanced), { onNavigate(MediaLinks.KEYS) }, modifier = Modifier.testTag("spotify_advanced"))
+                    }
                 }
             } else {
                 // Optional advanced path: the user stored a Spotify client id (App Remote).

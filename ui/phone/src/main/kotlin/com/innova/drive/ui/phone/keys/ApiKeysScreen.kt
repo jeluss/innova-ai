@@ -1,5 +1,7 @@
 package com.innova.drive.ui.phone.keys
 
+import com.innova.drive.ui.phone.components.QuietButton
+import com.innova.drive.ui.phone.components.TextActions
 import com.innova.drive.ui.phone.components.PhoneTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -194,10 +196,10 @@ private fun KeyCard(
                     modifier = Modifier.testTag("masked_${key.name}"),
                 )
             }
-            Spacer(Modifier.height(InnovaTheme.spacing.m))
-            Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
-                SecondaryButton(stringResource(R.string.phone_key_change), { editing = true }, icon = InnovaIcons.Key, modifier = Modifier.weight(1f))
-                SecondaryButton(stringResource(R.string.phone_delete), onClear, icon = PhoneIcons.Delete, loading = saving, modifier = Modifier.weight(1f).testTag("clear_${key.name}"))
+            Spacer(Modifier.height(InnovaTheme.spacing.xs))
+            TextActions {
+                GhostButton(stringResource(R.string.phone_key_change), { editing = true }, icon = InnovaIcons.Key)
+                QuietButton(stringResource(R.string.phone_delete), onClear, icon = PhoneIcons.Delete, loading = saving, modifier = Modifier.testTag("clear_${key.name}"))
             }
             if (spotify != null) {
                 SpotifyConnectRow(spotify, onConnectSpotify)
@@ -216,15 +218,8 @@ private fun KeyCard(
                 testTag = "input_${key.name}",
             )
             Spacer(Modifier.height(InnovaTheme.spacing.m))
-            Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
-                if (status.configured) {
-                    SecondaryButton(stringResource(R.string.phone_cancel), {
-                        editing = false
-                        input = ""
-                        error = null
-                    }, modifier = Modifier.weight(1f))
-                }
-                PrimaryButton(
+            Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m), verticalAlignment = Alignment.CenterVertically) {
+                SecondaryButton(
                     stringResource(R.string.phone_save),
                     {
                         val v = onSave(input)
@@ -237,16 +232,25 @@ private fun KeyCard(
                     },
                     icon = PhoneIcons.Save,
                     loading = saving,
-                    modifier = Modifier.weight(1f).testTag("save_${key.name}"),
+                    modifier = Modifier.testTag("save_${key.name}"),
                 )
+                if (status.configured) {
+                    QuietButton(stringResource(R.string.phone_cancel), {
+                        editing = false
+                        input = ""
+                        error = null
+                    })
+                }
             }
         }
         Spacer(Modifier.height(InnovaTheme.spacing.s))
-        GhostButton(
-            stringResource(if (showSteps) R.string.phone_key_hide_steps else R.string.phone_key_show_steps),
-            { showSteps = !showSteps },
-            icon = InnovaIcons.Info,
-        )
+        TextActions {
+            GhostButton(
+                stringResource(if (showSteps) R.string.phone_key_hide_steps else R.string.phone_key_show_steps),
+                { showSteps = !showSteps },
+                icon = InnovaIcons.Info,
+            )
+        }
         if (showSteps) {
             Spacer(Modifier.height(InnovaTheme.spacing.s))
             NumberedSteps(androidx.compose.ui.res.stringArrayResource(keySteps(key)).toList())

@@ -1,5 +1,8 @@
 package com.innova.drive.ui.phone.pharmacy
 
+import com.innova.drive.ui.phone.components.PhoneHairline
+import androidx.compose.foundation.layout.offset
+import com.innova.drive.ui.phone.components.GhostButton
 import com.innova.drive.ui.phone.components.PhoneTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -144,14 +147,17 @@ fun PharmacyScreen(
                 } else {
                     list.pharmacies.forEachIndexed { i, p ->
                         item(key = "ph_${p.id}") {
-                            PharmacyCard(
-                                p,
-                                Modifier.enterMotion(i + 1),
-                                failed = failedAt == p.id,
-                                onDismissFailure = { failedAt = null },
-                                onCall = { phone -> failedAt = if (actions.call(phone)) null else p.id },
-                                onNavigate = { failedAt = if (actions.navigate(p)) null else p.id },
-                            )
+                            Column {
+                                if (i > 0) PhoneHairline(Modifier.padding(bottom = InnovaTheme.spacing.l))
+                                PharmacyCard(
+                                    p,
+                                    Modifier.enterMotion(i + 1),
+                                    failed = failedAt == p.id,
+                                    onDismissFailure = { failedAt = null },
+                                    onCall = { phone -> failedAt = if (actions.call(phone)) null else p.id },
+                                    onNavigate = { failedAt = if (actions.navigate(p)) null else p.id },
+                                )
+                            }
                         }
                     }
                 }
@@ -192,7 +198,7 @@ private fun PharmacyCard(
     Panel(modifier.fillMaxWidth().testTag("pharmacy_${p.id}")) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                Text(p.name, style = PhoneTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = colors.textPrimary)
+                Text(p.name, style = PhoneTheme.typography.body.copy(fontWeight = FontWeight.Medium), color = colors.textPrimary)
                 val place = listOfNotNull(p.district, p.distanceMeters?.let { distanceText(it) }).joinToString(" • ")
                 if (place.isNotEmpty()) Text(place, style = PhoneTheme.typography.bodySmall, color = colors.textSecondary)
             }
@@ -203,7 +209,7 @@ private fun PharmacyCard(
         }
         p.address?.let {
             Spacer(Modifier.height(InnovaTheme.spacing.s))
-            Text(it, style = PhoneTheme.typography.bodySmall, color = colors.textPrimary)
+            Text(it, style = PhoneTheme.typography.bodySmall, color = colors.textSecondary)
         }
         p.note?.let {
             Text(it, style = PhoneTheme.typography.bodySmall, color = colors.textSecondary, modifier = Modifier.padding(top = InnovaTheme.spacing.xs))
@@ -217,22 +223,23 @@ private fun PharmacyCard(
                 modifier = Modifier.padding(top = InnovaTheme.spacing.xs),
             )
         }
-        Spacer(Modifier.height(InnovaTheme.spacing.m))
-        Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
+        Spacer(Modifier.height(InnovaTheme.spacing.xs))
+        // Two text actions aligned with the name (the buttons' own 8 dp inset is pulled back).
+        Row(Modifier.offset(x = -InnovaTheme.spacing.s), horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m)) {
             val phone = p.phone
-            PrimaryButton(
+            GhostButton(
                 stringResource(R.string.phone_v3_pharmacy_call),
                 { if (phone != null) onCall(phone) },
                 icon = PhoneIcons.Call,
                 enabled = phone != null,
-                modifier = Modifier.weight(1f).testTag("call_${p.id}"),
+                modifier = Modifier.testTag("call_${p.id}"),
             )
-            SecondaryButton(
+            GhostButton(
                 stringResource(R.string.phone_v3_pharmacy_navigate),
                 onNavigate,
                 icon = InnovaIcons.Navigate,
                 enabled = p.location != null || p.address != null,
-                modifier = Modifier.weight(1f).testTag("nav_${p.id}"),
+                modifier = Modifier.testTag("nav_${p.id}"),
             )
         }
         if (failed) {

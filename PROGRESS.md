@@ -186,6 +186,27 @@ Local: 507 unit tests, 0 failures; debug APK build.
 - ⬜ Not verified on the car (whether the CN7 host keeps sending 0 km/h samples while standing still matters:
   without fresh samples or a fresh GPS fix the stale-zero rule keeps it out of PARKED).
 
+## Phone UI v4 (2026-12-12)
+User: "arayüzü biraz daha modern ve teknolojik … fazla box kullanmamaya çalış", then "must not look AI-generated".
+Only `:ui:phone` changed (no core:design / ui:car edits).
+- ✅ Phone design layer (`ui/phone/.../components/`): neutral hairlines / pressed tone derived from `textPrimary`
+  alpha; one radius (8 dp token); 4 type steps (28 / 20 / 17 / 13–15 sp), big Light tabular figures with tight tracking
+  (`HeroFigure`, unit smaller and dimmer, steps down to fit at font 1.3); sentence-case section labels (no uppercase
+  captions). Text tabs with a 2 dp accent underline (settings, filters, TV) instead of filled segments/pills; toggle
+  chips are outlines; `SecondaryButton` = 1 dp outline, new `QuietButton` (neutral text) and `TextActions` (text
+  actions aligned to the text edge, wrap at large fonts); underline text fields; square-ish toggle; numbered steps
+  without discs; `SoftIcon` is now a bare glyph; `InfoPill` / `ValueBadge` are plain coloured text; no gradients/glows.
+- ✅ Home is a dashboard: wordmark + network dot, vehicle status line as the lead ("Araç bağlı" 28 sp, dot + motion,
+  quiet "Araç ekranı" / "Uyumluluk"), "Arabam nerede?" as a hairline-bounded block with a text action, now playing as
+  the screen's single surface (neutral `textPrimary` play disc, 2 dp progress rule), fuel price | temperature as hero
+  numbers, then a two-column icon + label destination list (no tiles, no greeting/date).
+- ✅ Button pairs removed: pharmacy (Ara / Yol tarifi), trip (park yeri, geçmişi sil), API keys, media sources, toll
+  builder, traffic, compat. One filled button per screen; onboarding "Şimdilik atla" is outlined while the step's own
+  action is open. Monograms are outlined, not filled. No screen mentions "park onayı".
+- ✅ 35 phone screenshots regenerated (`PhoneScreenshotTest`) → `docs/screenshots/phone/`; 180 `:ui:phone` tests green.
+- ⬜ Colours still come from the current core:design palette; the car agent's neutral palette / new accent lands on
+  merge (phone code uses tokens only). Re-render phone screenshots after that merge.
+
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work
    (Android Auto: :media/:car/:core:safety · Backend: core:network/settings/location + data:fuel/weather/traffic/places/trip/radio ·

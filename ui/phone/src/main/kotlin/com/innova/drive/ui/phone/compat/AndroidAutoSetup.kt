@@ -1,5 +1,6 @@
 package com.innova.drive.ui.phone.compat
 
+import com.innova.drive.ui.phone.components.SecondaryButton
 import com.innova.drive.ui.phone.components.PhoneTheme
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,7 +40,7 @@ fun UnknownSourcesCard(aaInstalled: Boolean, onOpenSettings: () -> AaSettingsOut
     Panel(modifier.fillMaxWidth().testTag("unknown_sources_card")) {
         Text(
             stringResource(R.string.phone_v3_aa_steps_title),
-            style = PhoneTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            style = PhoneTheme.typography.title,
             color = InnovaTheme.colors.textPrimary,
         )
         Spacer(Modifier.height(InnovaTheme.spacing.m))
@@ -47,7 +48,7 @@ fun UnknownSourcesCard(aaInstalled: Boolean, onOpenSettings: () -> AaSettingsOut
         Spacer(Modifier.height(InnovaTheme.spacing.l))
         NumberedSteps(stringArrayResource(R.array.phone_v3_steps_unknown_sources).toList())
         Spacer(Modifier.height(InnovaTheme.spacing.l))
-        PrimaryButton(
+        SecondaryButton(
             stringResource(if (aaInstalled) R.string.phone_v3_aa_open_settings else R.string.phone_v3_aa_install),
             { outcome = onOpenSettings() },
             icon = InnovaIcons.OpenExternal,

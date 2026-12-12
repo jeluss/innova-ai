@@ -1,5 +1,7 @@
 package com.innova.drive.ui.phone.onboarding
 
+import com.innova.drive.ui.phone.components.TextActions
+import com.innova.drive.ui.phone.components.QuietButton
 import com.innova.drive.ui.phone.components.PhoneTheme
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -186,7 +188,7 @@ private fun StepHeader(step: OnboardingStep, total: Int) {
         Spacer(Modifier.height(InnovaTheme.spacing.xl))
         Text(
             stringResource(stepTitle(step)),
-            style = PhoneTheme.typography.headline.copy(fontWeight = FontWeight.SemiBold),
+            style = PhoneTheme.typography.headline,
             color = colors.textPrimary,
             modifier = Modifier.semantics { heading() }.testTag("onboarding_title"),
         )
@@ -199,19 +201,20 @@ private fun StepHeader(step: OnboardingStep, total: Int) {
 @Composable
 private fun Footer(state: OnboardingUiState, onBack: () -> Unit, onNext: () -> Unit, onFinish: () -> Unit) {
     val colors = InnovaTheme.colors
-    Column(Modifier.fillMaxWidth().background(colors.surface)) {
-        com.innova.drive.core.design.components.Hairline()
+    Column(Modifier.fillMaxWidth().background(colors.background)) {
+        com.innova.drive.ui.phone.components.PhoneHairline()
         Box(Modifier.fillMaxWidth().navigationBarsPadding(), contentAlignment = Alignment.Center) {
             Row(
                 Modifier.widthIn(max = PhoneContentMaxWidth).fillMaxWidth().padding(horizontal = PhoneTheme.gutter, vertical = InnovaTheme.spacing.l),
                 horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
             ) {
                 if (!state.isFirst) {
-                    SecondaryButton(stringResource(R.string.phone_back), onBack, icon = InnovaIcons.Back, modifier = Modifier.weight(1f).testTag("onboarding_back"))
+                    QuietButton(stringResource(R.string.phone_back), onBack, icon = InnovaIcons.Back, modifier = Modifier.weight(1f).testTag("onboarding_back"))
                 }
                 when {
                     state.isLast -> PrimaryButton(stringResource(R.string.phone_ob_finish), onFinish, icon = InnovaIcons.Success, modifier = Modifier.weight(1.4f).testTag("onboarding_finish"))
-                    skippable(state) -> PrimaryButton(stringResource(R.string.phone_ob_skip), onNext, modifier = Modifier.weight(1.4f).testTag("onboarding_next"))
+                    // While the step's own action is still open, that action is the one filled button; skipping is secondary.
+                    skippable(state) -> SecondaryButton(stringResource(R.string.phone_ob_skip), onNext, modifier = Modifier.weight(1.4f).testTag("onboarding_next"))
                     else -> PrimaryButton(stringResource(R.string.phone_next), onNext, modifier = Modifier.weight(1.4f).testTag("onboarding_next"))
                 }
             }
@@ -380,17 +383,19 @@ private fun LazyListScope.mediaStep(state: OnboardingUiState, vm: OnboardingView
 private fun SpotifyAdvancedEntry(state: OnboardingUiState, vm: OnboardingViewModel, configured: Boolean) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     if (!configured && !expanded) {
-        GhostButton(
-            stringResource(R.string.phone_ob_spotify_advanced),
-            { expanded = true },
-            icon = InnovaIcons.Key,
-            modifier = Modifier.testTag("ob_spotify_advanced"),
-        )
+        TextActions {
+            GhostButton(
+                stringResource(R.string.phone_ob_spotify_advanced),
+                { expanded = true },
+                icon = InnovaIcons.Key,
+                modifier = Modifier.testTag("ob_spotify_advanced"),
+            )
+        }
         return
     }
     Column {
         if (!configured) {
-            GhostButton(stringResource(R.string.phone_ob_spotify_advanced_hide), { expanded = false }, modifier = Modifier.testTag("ob_spotify_advanced_hide"))
+            TextActions { GhostButton(stringResource(R.string.phone_ob_spotify_advanced_hide), { expanded = false }, modifier = Modifier.testTag("ob_spotify_advanced_hide")) }
             Spacer(Modifier.height(InnovaTheme.spacing.s))
         }
         SpotifyEntryPanel(state, vm, configured)
@@ -406,13 +411,13 @@ private fun SpotifyAdvancedEntry(state: OnboardingUiState, vm: OnboardingViewMod
 @Composable
 private fun SpotifyEntryPanel(state: OnboardingUiState, vm: OnboardingViewModel, configured: Boolean) {
     Panel(Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.phone_key_spotify), style = PhoneTheme.typography.titleSmall, color = InnovaTheme.colors.textPrimary)
+        Text(stringResource(R.string.phone_key_spotify), style = PhoneTheme.typography.body, color = InnovaTheme.colors.textPrimary)
         Spacer(Modifier.height(InnovaTheme.spacing.m))
         SecretEntry(SecretKey.SPOTIFY_CLIENT_ID, configured, state.savedKey == SecretKey.SPOTIFY_CLIENT_ID) { vm.saveSecret(SecretKey.SPOTIFY_CLIENT_ID, it) }
         if (configured) {
             Spacer(Modifier.height(InnovaTheme.spacing.m))
             val test = state.spotifyTest
-            PrimaryButton(
+            SecondaryButton(
                 stringResource(R.string.phone_ob_spotify_test),
                 vm::connectSpotify,
                 icon = InnovaIcons.Spotify,
@@ -457,7 +462,7 @@ private fun SecretEntry(key: SecretKey, configured: Boolean, saved: Boolean, onS
             testTag = "ob_input_${key.name}",
         )
         Spacer(Modifier.height(InnovaTheme.spacing.s))
-        PrimaryButton(
+        SecondaryButton(
             stringResource(R.string.phone_save),
             {
                 val v = onSave(input)

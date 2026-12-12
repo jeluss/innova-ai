@@ -1,5 +1,15 @@
 package com.innova.drive.ui.phone.home
 
+import com.innova.drive.ui.phone.components.QuietButton
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import com.innova.drive.ui.phone.common.formatPriceNumber
+import com.innova.drive.ui.phone.components.GhostButton
+import com.innova.drive.ui.phone.components.HeroFigure
+import com.innova.drive.ui.phone.components.PhoneHairline
+import com.innova.drive.ui.phone.components.RowIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +41,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,20 +64,15 @@ import com.innova.drive.ui.phone.R
 import com.innova.drive.ui.phone.common.LocalPhoneClock
 import com.innova.drive.ui.phone.common.LocalPhoneZone
 import com.innova.drive.ui.phone.common.PhoneIntents
-import com.innova.drive.ui.phone.common.dayPartOf
 import com.innova.drive.ui.phone.common.distanceText
 import com.innova.drive.ui.phone.common.formatTime
-import com.innova.drive.ui.phone.common.formatWeekdayDate
 import com.innova.drive.ui.phone.common.fuelTypeLabel
-import com.innova.drive.ui.phone.common.greetingText
 import com.innova.drive.ui.phone.common.motionLabel
 import com.innova.drive.ui.phone.common.priceKindLabel
 import com.innova.drive.ui.phone.common.priceText
 import com.innova.drive.ui.phone.common.relativeTimeText
 import com.innova.drive.ui.phone.common.weatherIcon
 import com.innova.drive.ui.phone.common.weatherLabel
-import com.innova.drive.ui.phone.components.HeroPanel
-import com.innova.drive.ui.phone.components.InfoPill
 import com.innova.drive.ui.phone.components.InlineLoading
 import com.innova.drive.ui.phone.components.MessageBanner
 import com.innova.drive.ui.phone.components.PhoneContentMaxWidth
@@ -76,12 +80,9 @@ import com.innova.drive.ui.phone.components.PhoneErrorCard
 import com.innova.drive.ui.phone.components.PhoneIcons
 import com.innova.drive.ui.phone.components.PhoneScreen
 import com.innova.drive.ui.phone.components.PhoneTheme
-import com.innova.drive.ui.phone.components.PrimaryButton
 import com.innova.drive.ui.phone.components.QuickTileGrid
 import com.innova.drive.ui.phone.components.QuickTileSpec
-import com.innova.drive.ui.phone.components.SecondaryButton
 import com.innova.drive.ui.phone.components.SectionTitle
-import com.innova.drive.ui.phone.components.SoftIcon
 import com.innova.drive.ui.phone.components.StaleDataCaption
 import com.innova.drive.ui.phone.components.StatusPill
 import com.innova.drive.ui.phone.components.VerticalHairline
@@ -160,8 +161,9 @@ object HomeLinks {
 }
 
 /**
- * Home: greeting header, car connection, "Arabam nerede?" (the screen's one filled surface, only when a spot is
- * saved), now playing, road info (fuel | weather, traffic) and a balanced 4 × 2 shortcut grid.
+ * Home, a dashboard: vehicle status line (the screen's lead), "Arabam nerede?" when a spot is saved, now playing
+ * (the one surface), the numbers that matter (cheapest fuel, temperature), traffic, then a plain two-column list of
+ * destinations. No greeting, no tiles, no cards.
  */
 @Composable
 fun HomeScreen(
@@ -197,6 +199,7 @@ fun HomeScreen(
         item(key = "np") {
             Column(Modifier.enterMotion(1)) {
                 SectionTitle(stringResource(R.string.phone_np_title))
+                Spacer(Modifier.height(InnovaTheme.spacing.xs))
                 // Our player while it plays, else what Spotify (or another app) is playing, else idle.
                 when (val source = homeMediaSource(nowPlaying, external.playback)) {
                     is HomeMediaSource.External -> ExternalNowPlayingCard(
@@ -220,7 +223,7 @@ fun HomeScreen(
         item(key = "road_header") {
             SectionTitle(
                 stringResource(R.string.phone_home_on_the_road),
-                trailing = { InnovaIconButton(InnovaIcons.Refresh, stringResource(R.string.phone_refresh), onRefresh, Modifier.testTag("home_refresh"), tint = InnovaTheme.colors.textSecondary) },
+                trailing = { InnovaIconButton(InnovaIcons.Refresh, stringResource(R.string.phone_refresh), onRefresh, Modifier.testTag("home_refresh"), tint = InnovaTheme.colors.textSecondary, iconSize = InnovaTheme.sizes.iconSmall) },
             )
         }
         item(key = "road") {
@@ -263,96 +266,84 @@ fun HomeScreen(
     }
 }
 
+/** Wordmark and network state. No greeting or date filler. */
 @Composable
 private fun HomeHeader(state: HomeUiState) {
-    val zone = LocalPhoneZone.current
-    val now = LocalPhoneClock.current.instant()
     Box(Modifier.fillMaxWidth().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
-        Column(
+        Row(
             Modifier
                 .widthIn(max = PhoneContentMaxWidth)
                 .fillMaxWidth()
-                .padding(start = PhoneTheme.gutter, end = PhoneTheme.gutter, top = InnovaTheme.spacing.l, bottom = InnovaTheme.spacing.s),
+                .heightIn(min = 56.dp)
+                .padding(horizontal = PhoneTheme.gutter),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-                InnovaWordmark(Modifier.weight(1f))
-                val online = state.network?.online
-                if (online != null) {
-                    StatusPill(
-                        stringResource(if (online) com.innova.drive.core.design.R.string.innova_network_online else com.innova.drive.core.design.R.string.innova_network_offline),
-                        if (online) AlertTone.SUCCESS else AlertTone.WARNING,
-                    )
-                }
+            InnovaWordmark(Modifier.weight(1f).semantics { heading() })
+            val online = state.network?.online
+            if (online != null) {
+                StatusPill(
+                    stringResource(if (online) com.innova.drive.core.design.R.string.innova_network_online else com.innova.drive.core.design.R.string.innova_network_offline),
+                    if (online) AlertTone.SUCCESS else AlertTone.WARNING,
+                )
             }
-            Spacer(Modifier.height(InnovaTheme.spacing.l))
-            Text(
-                greetingText(dayPartOf(now, zone)),
-                style = PhoneTheme.typography.headline,
-                color = InnovaTheme.colors.textPrimary,
-                modifier = Modifier.semantics { heading() }.testTag("home_greeting"),
-            )
-            Text(formatWeekdayDate(now, zone), style = PhoneTheme.typography.body, color = InnovaTheme.colors.textSecondary)
         }
     }
 }
 
-/** Car connection as a flat status block: soft icon, state, motion line and two tonal actions. */
+/**
+ * Vehicle status, the screen's lead: a tone dot, "Araç bağlı" in 28 sp, the motion line, and two text actions
+ * (car screen preview, compatibility). No icon well, no button pair.
+ */
 @Composable
 private fun CarStatus(state: HomeUiState, onOpenCarPreview: () -> Unit, onOpenCompat: () -> Unit, modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
     val safety = state.safety
     val connected = safety?.carConnected == true
-    Column(modifier.fillMaxWidth().padding(top = InnovaTheme.spacing.s).testTag("home_car_card")) {
+    Column(modifier.fillMaxWidth().padding(top = InnovaTheme.spacing.m).testTag("home_car_card")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SoftIcon(InnovaIcons.Car, tint = if (connected) colors.success else colors.textSecondary, size = 48.dp)
-            Spacer(Modifier.width(InnovaTheme.spacing.l))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(if (connected) R.string.phone_car_connected else R.string.phone_car_not_connected),
-                    style = PhoneTheme.typography.titleSmall,
-                    color = colors.textPrimary,
-                )
-                Text(
-                    when {
-                        safety == null -> stringResource(R.string.phone_status_reading)
-                        connected -> motionLabel(safety.motion)
-                        else -> stringResource(R.string.phone_car_not_connected_detail)
-                    },
-                    style = PhoneTheme.typography.bodySmall,
-                    color = colors.textSecondary,
-                )
-            }
+            Box(Modifier.size(8.dp).clip(CircleShape).background(if (connected) colors.success else colors.textTertiary))
+            Spacer(Modifier.width(InnovaTheme.spacing.s))
+            Text(
+                when {
+                    safety == null -> stringResource(R.string.phone_status_reading)
+                    connected -> motionLabel(safety.motion)
+                    else -> stringResource(R.string.phone_car_not_connected_detail)
+                },
+                style = PhoneTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
         }
-        Spacer(Modifier.height(InnovaTheme.spacing.l))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
-            SecondaryButton(
+        Spacer(Modifier.height(InnovaTheme.spacing.xs))
+        Text(
+            stringResource(if (connected) R.string.phone_car_connected else R.string.phone_car_not_connected),
+            style = PhoneTheme.typography.headline,
+            color = colors.textPrimary,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(InnovaTheme.spacing.xs))
+        // Text actions aligned with the title (each button's own 8 dp inset is pulled back).
+        Row(Modifier.offset(x = -InnovaTheme.spacing.s), horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
+            QuietButton(
                 stringResource(R.string.phone_home_car_screen),
                 onOpenCarPreview,
                 icon = PhoneIcons.AdvancedScreen,
-                modifier = Modifier.weight(1f).testTag("car_preview_button"),
+                modifier = Modifier.testTag("car_preview_button"),
             )
-            SecondaryButton(
+            QuietButton(
                 stringResource(R.string.phone_home_compat_short),
                 onOpenCompat,
                 icon = PhoneIcons.Compatibility,
-                modifier = Modifier.weight(1f).testTag("home_compat_link"),
+                modifier = Modifier.testTag("home_compat_link"),
             )
         }
     }
 }
 
-/** Big tabular figure for prices and temperatures. */
-private val BigFigure @Composable get() = PhoneTheme.typography.headline.copy(fontSize = 34.sp, lineHeight = 40.sp, fontFeatureSettings = "tnum")
-
 @Composable
-private fun SummaryColumn(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun SummaryColumn(title: String, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = InnovaTheme.colors.textSecondary, modifier = Modifier.size(InnovaTheme.sizes.iconSmall))
-            Spacer(Modifier.width(InnovaTheme.spacing.s))
-            Text(title, style = PhoneTheme.typography.bodySmall, color = InnovaTheme.colors.textSecondary)
-        }
-        Spacer(Modifier.height(InnovaTheme.spacing.s))
+        Text(title, style = PhoneTheme.typography.caption, color = InnovaTheme.colors.textSecondary)
+        Spacer(Modifier.height(InnovaTheme.spacing.xxs))
         content()
     }
 }
@@ -365,7 +356,9 @@ private fun CardError(error: AppError, onRetry: () -> Unit, onGrantLocation: () 
 @Composable
 private fun FuelSummary(state: UiState<FuelSummary>, onRetry: () -> Unit, onGrantLocation: () -> Unit, modifier: Modifier) {
     val colors = InnovaTheme.colors
-    SummaryColumn(InnovaIcons.Fuel, stringResource(R.string.phone_home_fuel), modifier.testTag("home_fuel_card")) {
+    val title = (state as? UiState.Ready)?.data?.let { stringResource(R.string.phone_home_fuel_cheapest, fuelTypeLabel(it.fuelType)) }
+        ?: stringResource(R.string.phone_home_fuel)
+    SummaryColumn(title, modifier.testTag("home_fuel_card")) {
         when (state) {
             UiState.Loading -> InlineLoading()
             is UiState.Failed -> CardError(state.error, onRetry, onGrantLocation)
@@ -380,13 +373,16 @@ private fun FuelSummary(state: UiState<FuelSummary>, onRetry: () -> Unit, onGran
                         color = colors.textSecondary,
                     )
                 } else {
-                    Text(priceText(price.pricePerLiter), style = BigFigure, color = colors.textPrimary, maxLines = 1)
-                    Text(stringResource(R.string.phone_home_fuel_cheapest, fuelTypeLabel(s.fuelType)), style = PhoneTheme.typography.bodySmall, color = colors.textSecondary)
+                    val number = formatPriceNumber(price.pricePerLiter)
+                    val full = priceText(price.pricePerLiter)
+                    HeroFigure(number, Modifier.fillMaxWidth(), unit = full.removePrefix(number).trim().ifEmpty { null })
                     Spacer(Modifier.height(InnovaTheme.spacing.s))
-                    Text(station.name, style = PhoneTheme.typography.body, color = colors.textPrimary)
-                    Text(distanceText(station.distanceMeters), style = PhoneTheme.typography.bodySmall, color = colors.textSecondary)
-                    Spacer(Modifier.height(InnovaTheme.spacing.s))
-                    InfoPill(priceKindLabel(price.kind))
+                    Text(station.name, style = PhoneTheme.typography.bodySmall, color = colors.textPrimary)
+                    Text(
+                        "${distanceText(station.distanceMeters)} · ${priceKindLabel(price.kind)}",
+                        style = PhoneTheme.typography.caption,
+                        color = colors.textTertiary,
+                    )
                 }
                 val prov = state.provenance
                 if (state.staleError != null && prov != null) {
@@ -400,25 +396,25 @@ private fun FuelSummary(state: UiState<FuelSummary>, onRetry: () -> Unit, onGran
 @Composable
 private fun WeatherSummary(state: UiState<WeatherReport>, onRetry: () -> Unit, onGrantLocation: () -> Unit, modifier: Modifier) {
     val colors = InnovaTheme.colors
-    SummaryColumn(InnovaIcons.Weather, stringResource(R.string.phone_home_weather), modifier.testTag("home_weather_card")) {
+    SummaryColumn(stringResource(R.string.phone_home_weather), modifier.testTag("home_weather_card")) {
         when (state) {
             UiState.Loading -> InlineLoading()
             is UiState.Failed -> CardError(state.error, onRetry, onGrantLocation)
             is UiState.Ready -> {
                 val w = state.data
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.phone_temp_c, w.current.temperatureC.roundToInt()), style = BigFigure, color = colors.textPrimary, maxLines = 1)
-                    Spacer(Modifier.width(InnovaTheme.spacing.s))
-                    Icon(weatherIcon(w.current.condition, w.current.isDay), null, tint = colors.primary, modifier = Modifier.size(InnovaTheme.sizes.iconLarge))
+                    HeroFigure(stringResource(R.string.phone_temp_c, w.current.temperatureC.roundToInt()), Modifier.weight(1f, fill = false))
+                    Spacer(Modifier.width(InnovaTheme.spacing.m))
+                    Icon(weatherIcon(w.current.condition, w.current.isDay), null, tint = colors.textSecondary, modifier = Modifier.size(InnovaTheme.sizes.icon))
                 }
-                Text(weatherLabel(w.current.condition), style = PhoneTheme.typography.bodySmall, color = colors.textSecondary)
+                Spacer(Modifier.height(InnovaTheme.spacing.s))
+                Text(weatherLabel(w.current.condition), style = PhoneTheme.typography.bodySmall, color = colors.textPrimary)
                 w.placeName?.let {
-                    Spacer(Modifier.height(InnovaTheme.spacing.s))
-                    Text(it, style = PhoneTheme.typography.body, color = colors.textPrimary)
+                    Text(it, style = PhoneTheme.typography.caption, color = colors.textTertiary)
                 }
                 if (w.risk.icing >= RoadRiskLevel.MODERATE) {
-                    Spacer(Modifier.height(InnovaTheme.spacing.s))
-                    InfoPill(stringResource(R.string.phone_home_icing_risk), color = colors.warning)
+                    Spacer(Modifier.height(InnovaTheme.spacing.xs))
+                    StatusPill(stringResource(R.string.phone_home_icing_risk), AlertTone.WARNING)
                 }
                 val prov = state.provenance
                 if (state.staleError != null && prov != null) {
@@ -429,51 +425,51 @@ private fun WeatherSummary(state: UiState<WeatherReport>, onRetry: () -> Unit, o
     }
 }
 
-/** "Arabam nerede?": the home screen's one filled surface, shown only when a parking spot was saved. */
+/** "Arabam nerede?": a flat block (bare parking glyph, saved time, note) with a text action, only when a spot is saved. */
 @Composable
 private fun ParkedCarCard(parked: ParkedLocation, onWalk: (ParkedLocation) -> Boolean, modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
     val zone = LocalPhoneZone.current
     val now = LocalPhoneClock.current.instant()
     var failed by rememberSaveable { mutableStateOf(false) }
-    HeroPanel(modifier.padding(top = InnovaTheme.spacing.s).testTag("home_parked_card")) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SoftIcon(PhoneIcons.Parking, size = 48.dp)
+    Column(modifier.fillMaxWidth().padding(top = InnovaTheme.spacing.s).testTag("home_parked_card")) {
+        PhoneHairline()
+        Row(Modifier.padding(top = InnovaTheme.spacing.l), verticalAlignment = Alignment.Top) {
+            RowIcon(PhoneIcons.Parking, tint = colors.textSecondary)
             Spacer(Modifier.width(InnovaTheme.spacing.l))
             Column(Modifier.weight(1f)) {
                 Text(
                     stringResource(R.string.phone_v3_parked_title),
-                    style = PhoneTheme.typography.title,
+                    style = PhoneTheme.typography.body.copy(fontWeight = FontWeight.Medium),
                     color = colors.textPrimary,
                     modifier = Modifier.semantics { heading() },
                 )
+                parked.note?.takeIf { it.isNotBlank() }?.let { note ->
+                    Text(note, style = PhoneTheme.typography.bodySmall, color = colors.textPrimary, modifier = Modifier.testTag("home_parked_note"))
+                }
                 Text(
                     stringResource(R.string.phone_v3_parked_saved, relativeTimeText(parked.savedAt, now, zone), formatTime(parked.savedAt, zone)),
-                    style = PhoneTheme.typography.bodySmall,
-                    color = colors.textSecondary,
+                    style = PhoneTheme.typography.caption,
+                    color = colors.textTertiary,
                     modifier = Modifier.testTag("home_parked_time"),
                 )
+                GhostButton(
+                    stringResource(R.string.phone_v3_parked_walk),
+                    { failed = !onWalk(parked) },
+                    icon = PhoneIcons.Walk,
+                    modifier = Modifier.offset(x = -InnovaTheme.spacing.s).testTag("home_parked_walk"),
+                )
+                if (failed) {
+                    Text(
+                        stringResource(R.string.phone_v3_parked_walk_failed),
+                        style = PhoneTheme.typography.bodySmall,
+                        color = colors.danger,
+                        modifier = Modifier.testTag("home_parked_walk_failed"),
+                    )
+                }
             }
         }
-        parked.note?.takeIf { it.isNotBlank() }?.let { note ->
-            Spacer(Modifier.height(InnovaTheme.spacing.m))
-            Text(note, style = PhoneTheme.typography.body.copy(fontWeight = FontWeight.SemiBold), color = colors.textPrimary, modifier = Modifier.testTag("home_parked_note"))
-        }
-        Spacer(Modifier.height(InnovaTheme.spacing.l))
-        PrimaryButton(
-            stringResource(R.string.phone_v3_parked_walk),
-            { failed = !onWalk(parked) },
-            icon = PhoneIcons.Walk,
-            modifier = Modifier.fillMaxWidth().testTag("home_parked_walk"),
-        )
-        if (failed) {
-            Spacer(Modifier.height(InnovaTheme.spacing.s))
-            Text(
-                stringResource(R.string.phone_v3_parked_walk_failed),
-                style = PhoneTheme.typography.bodySmall,
-                color = colors.danger,
-                modifier = Modifier.testTag("home_parked_walk_failed"),
-            )
-        }
+        Spacer(Modifier.height(InnovaTheme.spacing.s))
+        PhoneHairline()
     }
 }
