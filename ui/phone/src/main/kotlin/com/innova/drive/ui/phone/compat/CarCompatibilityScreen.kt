@@ -1,5 +1,8 @@
 package com.innova.drive.ui.phone.compat
 
+import com.innova.drive.ui.phone.components.QuietButton
+import com.innova.drive.ui.phone.components.GhostButton
+import com.innova.drive.ui.phone.components.TextActions
 import com.innova.drive.ui.phone.components.PhoneTheme
 import android.os.Build
 import androidx.compose.foundation.layout.Spacer
@@ -108,12 +111,14 @@ fun CarCompatibilityScreen(state: CompatUiState, onBack: (() -> Unit)?, actions:
         }
         item(key = "car_speed_permission") {
             // CAR_SPEED is granted per app; a refused grant can only be changed in the app's permission settings.
-            SecondaryButton(
-                stringResource(R.string.phone_v3_car_speed_permission),
-                actions.openAppSettings,
-                icon = InnovaIcons.Speed,
-                modifier = Modifier.fillMaxWidth().testTag("open_car_speed_permission"),
-            )
+            TextActions {
+                QuietButton(
+                    stringResource(R.string.phone_v3_car_speed_permission),
+                    actions.openAppSettings,
+                    icon = InnovaIcons.Speed,
+                    modifier = Modifier.testTag("open_car_speed_permission"),
+                )
+            }
         }
         if (!state.fromPlayStore) {
             item(key = "steps_title") { SectionTitle(stringResource(R.string.phone_v3_aa_media_only_section)) }
@@ -135,12 +140,14 @@ fun CarCompatibilityScreen(state: CompatUiState, onBack: (() -> Unit)?, actions:
                     icon = PhoneIcons.Shield,
                 ) {
                     Spacer(Modifier.height(InnovaTheme.spacing.xs))
-                    SecondaryButton(
-                        stringResource(R.string.phone_v3_open_app_info),
-                        actions.openAppSettings,
-                        icon = InnovaIcons.Settings,
-                        modifier = Modifier.fillMaxWidth().testTag("open_app_info"),
-                    )
+                    TextActions {
+                        GhostButton(
+                            stringResource(R.string.phone_v3_open_app_info),
+                            actions.openAppSettings,
+                            icon = InnovaIcons.Settings,
+                            modifier = Modifier.testTag("open_app_info"),
+                        )
+                    }
                 }
             }
         }

@@ -167,7 +167,7 @@ fun PhoneStreamPlayer(
             }
         }
     }
-    val shape = if (fullscreen) RectangleShape else RoundedCornerShape(InnovaTheme.shapes.medium)
+    val shape = if (fullscreen) RectangleShape else RoundedCornerShape(PhoneTheme.radius)
     Box(modifier.clip(shape).background(VideoCanvas), contentAlignment = Alignment.Center) {
         if (failed) {
             StreamErrorPanel(lastError, onRetry = {
@@ -313,7 +313,7 @@ fun PhoneYouTubePlayer(
         onStart()
         p.loadVideo(videoId, startSeconds)
     }
-    AndroidView(factory = { view }, modifier = modifier.clip(RoundedCornerShape(InnovaTheme.shapes.medium)))
+    AndroidView(factory = { view }, modifier = modifier.clip(RoundedCornerShape(PhoneTheme.radius)))
 }
 
 /**
@@ -325,7 +325,7 @@ fun VideoLockedPanel(modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
     Box(
         modifier
-            .clip(RoundedCornerShape(InnovaTheme.shapes.medium))
+            .clip(RoundedCornerShape(PhoneTheme.radius))
             .background(colors.surface)
             .padding(InnovaTheme.spacing.l)
             .testTag("video_locked"),

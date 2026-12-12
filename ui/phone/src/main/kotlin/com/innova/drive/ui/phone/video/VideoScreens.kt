@@ -1,5 +1,7 @@
 package com.innova.drive.ui.phone.video
 
+import com.innova.drive.ui.phone.components.PhoneMonogram
+import com.innova.drive.ui.phone.components.ChoiceChips
 import com.innova.drive.ui.phone.components.PhoneTheme
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.LocalContext
@@ -58,7 +60,6 @@ import com.innova.drive.core.design.components.InnovaIconButton
 import com.innova.drive.ui.phone.components.ListRow
 import com.innova.drive.core.design.components.LiveBadge
 import com.innova.drive.core.design.components.LoadingSkeleton
-import com.innova.drive.core.design.components.Monogram
 import com.innova.drive.ui.phone.components.PrimaryButton
 import com.innova.drive.ui.phone.components.RowIcon
 import com.innova.drive.core.design.components.RowThumb
@@ -214,10 +215,11 @@ fun TvScreen(
             )
         }
         item(key = "filter") {
-            Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
-                InnovaChip(stringResource(R.string.phone_tv_all), selected = !state.favoritesOnly, onClick = { actions.setFavoritesOnly(false) })
-                InnovaChip(stringResource(R.string.phone_tv_favorites), selected = state.favoritesOnly, onClick = { actions.setFavoritesOnly(true) }, icon = InnovaIcons.Star)
-            }
+            ChoiceChips(
+                listOf(false to stringResource(R.string.phone_tv_all), true to stringResource(R.string.phone_tv_favorites)),
+                state.favoritesOnly,
+                actions.setFavoritesOnly,
+            )
         }
         val channels = state.channels
         when {
@@ -255,7 +257,7 @@ fun TvScreen(
                     title = ch.name,
                     subtitle = ch.groupTitle,
                     leading = {
-                        if (ch.logoUrl != null && !state.lowData) RowThumb(ch.logoUrl, InnovaIcons.LiveTv) else Monogram(ch.name)
+                        if (ch.logoUrl != null && !state.lowData) RowThumb(ch.logoUrl, InnovaIcons.LiveTv) else PhoneMonogram(ch.name)
                     },
                     trailingContent = if (ch.isFavorite) {
                         { RowIcon(InnovaIcons.Star) }
@@ -468,7 +470,7 @@ fun YouTubeRoute(playback: CarPlayback, onBack: () -> Unit, onOpenKeys: () -> Un
                     if (i > 0) GroupDivider()
                     ListRow(
                         title = c.title,
-                        leading = { Monogram(c.title) },
+                        leading = { PhoneMonogram(c.title) },
                         trailingContent = {
                             InnovaIconButton(PhoneIcons.Delete, stringResource(R.string.phone_yt_remove_channel_cd, c.title), { viewModel.removeChannel(c) })
                         },
@@ -515,7 +517,7 @@ fun YouTubeRoute(playback: CarPlayback, onBack: () -> Unit, onOpenKeys: () -> Un
                         if (i > 0) GroupDivider()
                         ListRow(
                             title = c.title,
-                            leading = { Monogram(c.title) },
+                            leading = { PhoneMonogram(c.title) },
                             trailingContent = { RowIcon(PhoneIcons.Add) },
                             enabled = state.channelAction != ActionState.Running,
                             onClick = { viewModel.addChannel(c.channelId) },

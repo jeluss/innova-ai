@@ -28,8 +28,8 @@ import com.innova.drive.ui.phone.components.InlineLoading
 import com.innova.drive.ui.phone.components.Panel
 import com.innova.drive.ui.phone.components.PrimaryButton
 import com.innova.drive.ui.phone.components.SecondaryButton
-import com.innova.drive.core.design.components.ThinProgressBar
-import com.innova.drive.core.design.components.TransportControls
+import com.innova.drive.ui.phone.components.PhoneProgress
+import com.innova.drive.ui.phone.components.PhoneTransport
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.ExternalPlayback
@@ -60,9 +60,9 @@ fun ExternalMusicCard(
     val granted = access == MediaSessionAccess.GRANTED
     Panel(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SoftIcon(InnovaIcons.Media, tint = (if (granted) AlertTone.SUCCESS else AlertTone.INFO).color())
+            SoftIcon(InnovaIcons.Media, tint = colors.textSecondary, size = 40.dp)
             Spacer(Modifier.width(InnovaTheme.spacing.m))
-            Text(stringResource(R.string.phone_ext_title), style = PhoneTheme.typography.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.phone_ext_title), style = PhoneTheme.typography.body, color = colors.textPrimary, modifier = Modifier.weight(1f))
             if (access != null) {
                 StatusPill(
                     stringResource(if (granted) R.string.phone_ext_granted else R.string.phone_ext_not_granted),
@@ -111,7 +111,8 @@ fun ExternalMusicCard(
                         model = art,
                         contentDescription = stringResource(com.innova.drive.core.design.R.string.innova_artwork),
                         fallbackIcon = InnovaIcons.Media,
-                        modifier = Modifier.size(72.dp),
+                        modifier = Modifier.size(64.dp),
+                        cornerRadius = PhoneTheme.radius,
                     )
                     Spacer(Modifier.width(InnovaTheme.spacing.m))
                     Column(Modifier.weight(1f)) {
@@ -133,19 +134,17 @@ fun ExternalMusicCard(
                 val duration = playback.durationMs
                 val position = playback.positionMs
                 if (duration != null && position != null) {
-                    Spacer(Modifier.height(InnovaTheme.spacing.m))
-                    ThinProgressBar((position.toFloat() / duration.toFloat()).coerceIn(0f, 1f))
+                    Spacer(Modifier.height(InnovaTheme.spacing.l))
+                    PhoneProgress((position.toFloat() / duration.toFloat()).coerceIn(0f, 1f))
                 }
-                Spacer(Modifier.height(InnovaTheme.spacing.s))
-                TransportControls(
+                Spacer(Modifier.height(InnovaTheme.spacing.m))
+                PhoneTransport(
                     isPlaying = playback.isPlaying,
                     onPlayPause = onPlayPause,
                     onPrevious = onPrevious,
                     onNext = onNext,
                     canPrevious = playback.canSkipPrevious,
                     canNext = playback.canSkipNext,
-                    compact = true,
-                    spacing = InnovaTheme.spacing.xl,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

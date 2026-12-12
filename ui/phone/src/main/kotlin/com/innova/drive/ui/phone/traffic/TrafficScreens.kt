@@ -2,6 +2,7 @@
 
 package com.innova.drive.ui.phone.traffic
 
+import com.innova.drive.ui.phone.components.TextActions
 import androidx.compose.foundation.layout.FlowRow
 import com.innova.drive.ui.phone.components.RowTextInset
 import com.innova.drive.ui.phone.components.PhoneTheme
@@ -164,15 +165,12 @@ fun TrafficCard(state: TrafficUiState, actions: TrafficActions, onOpenSettings: 
         Row(verticalAlignment = Alignment.CenterVertically) {
             RowIcon(InnovaIcons.Traffic)
             Spacer(Modifier.width(InnovaTheme.spacing.l))
-            Text(stringResource(R.string.phone_traffic_title), style = type.body.copy(fontWeight = FontWeight.SemiBold), color = colors.textPrimary, modifier = Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(InnovaTheme.spacing.m))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
-            SecondaryButton(
+            Text(stringResource(R.string.phone_traffic_title), style = type.body, color = colors.textPrimary, modifier = Modifier.weight(1f))
+            GhostButton(
                 stringResource(R.string.phone_traffic_map_short),
                 actions.showMap,
                 icon = PhoneIcons.Map,
-                modifier = Modifier.weight(1f).testTag("traffic_show_map"),
+                modifier = Modifier.testTag("traffic_show_map"),
             )
         }
         state.detail?.let { TrafficDetail(it) }
@@ -288,12 +286,14 @@ fun TrafficSettingsScreen(
             item(key = "live_map") { PhoneTrafficMap(state.center, state.located, onRetryLocation) }
         }
         item(key = "map") {
-            SecondaryButton(
-                stringResource(R.string.phone_traffic_show_map),
-                actions.showMap,
-                icon = PhoneIcons.Map,
-                modifier = Modifier.fillMaxWidth().testTag("traffic_show_map"),
-            )
+            TextActions {
+                GhostButton(
+                    stringResource(R.string.phone_traffic_show_map),
+                    actions.showMap,
+                    icon = PhoneIcons.Map,
+                    modifier = Modifier.testTag("traffic_show_map"),
+                )
+            }
         }
         item(key = "advanced") {
             SettingsGroup(stringResource(R.string.phone_settings_advanced_group)) {
@@ -316,7 +316,7 @@ fun TrafficSettingsScreen(
 @Composable
 fun PhoneTrafficMap(center: GeoPoint?, located: Boolean, onRetryLocation: () -> Unit, modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
-    val shape = RoundedCornerShape(InnovaTheme.shapes.large)
+    val shape = RoundedCornerShape(PhoneTheme.radius)
     var shown by remember { mutableStateOf<GeoPoint?>(null) }
     LaunchedEffect(center) {
         val c = center ?: return@LaunchedEffect
@@ -349,8 +349,8 @@ fun PhoneTrafficMap(center: GeoPoint?, located: Boolean, onRetryLocation: () -> 
                 if (load == WazeMapLoad.LOADING) {
                     InlineLoading(
                         Modifier
-                            .clip(RoundedCornerShape(InnovaTheme.shapes.medium))
-                            .background(colors.surfaceElevated)
+                            .clip(RoundedCornerShape(PhoneTheme.radius))
+                            .background(colors.surface)
                             .padding(horizontal = InnovaTheme.spacing.m),
                     )
                 }
@@ -401,13 +401,14 @@ private fun PlaceBlock(
         }
         Column(Modifier.padding(start = RowTextInset, top = InnovaTheme.spacing.s)) {
             if (place != null) {
-                SecondaryButton(
-                    stringResource(if (kind == FavoriteKind.WORK) R.string.phone_traffic_to_work else R.string.phone_traffic_to_home),
-                    { actions.routeTo(kind) },
-                    icon = InnovaIcons.Navigate,
-                    modifier = Modifier.fillMaxWidth().testTag("route_${kind.name}"),
-                )
-                Spacer(Modifier.height(InnovaTheme.spacing.xs))
+                TextActions {
+                    GhostButton(
+                        stringResource(if (kind == FavoriteKind.WORK) R.string.phone_traffic_to_work else R.string.phone_traffic_to_home),
+                        { actions.routeTo(kind) },
+                        icon = InnovaIcons.Navigate,
+                        modifier = Modifier.testTag("route_${kind.name}"),
+                    )
+                }
             }
             FlowRow {
                 GhostButton(

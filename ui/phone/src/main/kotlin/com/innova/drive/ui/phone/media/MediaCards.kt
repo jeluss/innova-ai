@@ -34,8 +34,6 @@ import com.innova.drive.core.design.components.LiveBadge
 import com.innova.drive.ui.phone.components.Panel
 import com.innova.drive.ui.phone.components.PrimaryButton
 import com.innova.drive.ui.phone.components.SecondaryButton
-import com.innova.drive.core.design.components.ThinProgressBar
-import com.innova.drive.core.design.components.TransportControls
 import com.innova.drive.core.design.components.appErrorMessage
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
@@ -48,6 +46,9 @@ import com.innova.drive.ui.phone.R
 import com.innova.drive.ui.phone.common.ActionState
 import com.innova.drive.ui.phone.common.spotifyStateLabel
 import com.innova.drive.ui.phone.components.StatusPill
+import com.innova.drive.ui.phone.components.MediaSurface
+import com.innova.drive.ui.phone.components.PhoneProgress
+import com.innova.drive.ui.phone.components.PhoneTransport
 
 /**
  * One Media3 controller to `InnovaMediaService` (by component name, like `:ui:car`) for the whole phone UI.
@@ -75,10 +76,10 @@ fun NowPlayingCard(
     onGrantExternalAccess: (() -> Unit)? = null,
 ) {
     val colors = InnovaTheme.colors
-    Panel(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth()) {
         when {
             state.unavailable -> Row(verticalAlignment = Alignment.CenterVertically) {
-                SoftIcon(InnovaIcons.Warning, tint = (AlertTone.WARNING).color())
+                SoftIcon(InnovaIcons.Warning, tint = (AlertTone.WARNING).color(), size = 40.dp)
                 Spacer(Modifier.width(InnovaTheme.spacing.m))
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.phone_np_unavailable), style = PhoneTheme.typography.titleSmall, color = colors.textPrimary)
@@ -88,7 +89,7 @@ fun NowPlayingCard(
             !state.connected -> InlineLoading(text = stringResource(R.string.phone_np_connecting))
             !state.hasMedia -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SoftIcon(InnovaIcons.Media, tint = (AlertTone.INFO).color())
+                    SoftIcon(InnovaIcons.Media, tint = colors.textSecondary, size = 40.dp)
                     Spacer(Modifier.width(InnovaTheme.spacing.m))
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.phone_np_idle), style = PhoneTheme.typography.titleSmall, color = colors.textPrimary)
@@ -106,13 +107,14 @@ fun NowPlayingCard(
                     )
                 }
             }
-            else -> {
+            else -> MediaSurface {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Artwork(
                         model = state.artworkUri,
                         contentDescription = stringResource(com.innova.drive.core.design.R.string.innova_artwork),
                         fallbackIcon = if (state.isLive) InnovaIcons.Radio else InnovaIcons.Media,
-                        modifier = Modifier.size(72.dp),
+                        modifier = Modifier.size(64.dp),
+                        cornerRadius = PhoneTheme.radius,
                     )
                     Spacer(Modifier.width(InnovaTheme.spacing.m))
                     Column(Modifier.weight(1f)) {
@@ -133,8 +135,8 @@ fun NowPlayingCard(
                     }
                 }
                 if (!state.isLive && state.durationMs > 0) {
-                    Spacer(Modifier.height(InnovaTheme.spacing.m))
-                    ThinProgressBar(state.positionMs.toFloat() / state.durationMs.toFloat())
+                    Spacer(Modifier.height(InnovaTheme.spacing.l))
+                    PhoneProgress(state.positionMs.toFloat() / state.durationMs.toFloat())
                 }
                 if (state.errorCode != null) {
                     Text(
@@ -144,8 +146,8 @@ fun NowPlayingCard(
                         modifier = Modifier.padding(top = InnovaTheme.spacing.s),
                     )
                 }
-                Spacer(Modifier.height(InnovaTheme.spacing.s))
-                TransportControls(
+                Spacer(Modifier.height(InnovaTheme.spacing.m))
+                PhoneTransport(
                     isPlaying = state.isPlaying,
                     onPlayPause = onPlayPause,
                     onPrevious = onPrevious,
@@ -153,8 +155,6 @@ fun NowPlayingCard(
                     canPrevious = state.canSkipPrevious,
                     canNext = state.canSkipNext,
                     loading = state.isBuffering,
-                    compact = true,
-                    spacing = InnovaTheme.spacing.xl,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -179,13 +179,14 @@ fun ExternalNowPlayingCard(
     val art by produceState<ByteArray?>(null, playback.artworkKey) {
         value = if (playback.artworkKey == null) null else loadArtwork()
     }
-    Panel(modifier.fillMaxWidth().testTag("np_external")) {
+    MediaSurface(modifier.testTag("np_external")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Artwork(
                 model = art,
                 contentDescription = stringResource(com.innova.drive.core.design.R.string.innova_artwork),
                 fallbackIcon = InnovaIcons.Media,
-                modifier = Modifier.size(72.dp),
+                modifier = Modifier.size(64.dp),
+                cornerRadius = PhoneTheme.radius,
             )
             Spacer(Modifier.width(InnovaTheme.spacing.m))
             Column(Modifier.weight(1f)) {
@@ -207,19 +208,17 @@ fun ExternalNowPlayingCard(
         val duration = playback.durationMs
         val position = playback.positionMs
         if (duration != null && duration > 0 && position != null) {
-            Spacer(Modifier.height(InnovaTheme.spacing.m))
-            ThinProgressBar((position.toFloat() / duration.toFloat()).coerceIn(0f, 1f))
+            Spacer(Modifier.height(InnovaTheme.spacing.l))
+            PhoneProgress((position.toFloat() / duration.toFloat()).coerceIn(0f, 1f))
         }
-        Spacer(Modifier.height(InnovaTheme.spacing.s))
-        TransportControls(
+        Spacer(Modifier.height(InnovaTheme.spacing.m))
+        PhoneTransport(
             isPlaying = playback.isPlaying,
             onPlayPause = onPlayPause,
             onPrevious = onPrevious,
             onNext = onNext,
             canPrevious = playback.canSkipPrevious,
             canNext = playback.canSkipNext,
-            compact = true,
-            spacing = InnovaTheme.spacing.xl,
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -246,9 +245,9 @@ fun SpotifyCard(
     }
     Panel(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SoftIcon(InnovaIcons.Spotify, tint = (tone).color())
+            SoftIcon(InnovaIcons.Spotify, tint = colors.textSecondary, size = 40.dp)
             Spacer(Modifier.width(InnovaTheme.spacing.m))
-            Text(stringResource(R.string.phone_spotify), style = PhoneTheme.typography.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.phone_spotify), style = PhoneTheme.typography.body, color = colors.textPrimary, modifier = Modifier.weight(1f))
             StatusPill(spotifyStateLabel(conn), tone)
         }
         Spacer(Modifier.height(InnovaTheme.spacing.m))
@@ -268,15 +267,13 @@ fun SpotifyCard(
                     Text(track.name, style = PhoneTheme.typography.body, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(track.artist, style = PhoneTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(InnovaTheme.spacing.s))
-                    TransportControls(
+                    PhoneTransport(
                         isPlaying = !player.isPaused,
                         onPlayPause = onPlayPause,
                         onPrevious = onPrevious,
                         onNext = onNext,
                         canPrevious = player.canSkipPrev,
                         canNext = player.canSkipNext,
-                        compact = true,
-                        spacing = InnovaTheme.spacing.xl,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }

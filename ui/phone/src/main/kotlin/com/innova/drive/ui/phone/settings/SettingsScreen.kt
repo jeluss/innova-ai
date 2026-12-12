@@ -1,6 +1,5 @@
 package com.innova.drive.ui.phone.settings
 
-import com.innova.drive.ui.phone.components.HeroPanel
 import com.innova.drive.ui.phone.components.RowTextInset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -103,19 +103,15 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
         val s = settings
         item(key = "compat_hero") {
             // The most common support question ("INNOVA only shows as a media app") gets the screen's one filled surface.
-            HeroPanel(
-                Modifier.enterMotion(0).testTag("row_compat"),
+            PhoneRow(
+                stringResource(R.string.phone_v3_compat_title),
+                subtitle = stringResource(R.string.phone_v3_compat_row_sub),
+                icon = PhoneIcons.Compatibility,
+                iconTint = InnovaTheme.colors.primary,
+                showChevron = true,
                 onClick = { onNavigate(SettingsLinks.COMPAT) },
-                contentPadding = PaddingValues(horizontal = PhoneTheme.gutter, vertical = InnovaTheme.spacing.xs),
-            ) {
-                PhoneRow(
-                    stringResource(R.string.phone_v3_compat_title),
-                    subtitle = stringResource(R.string.phone_v3_compat_row_sub),
-                    icon = PhoneIcons.Compatibility,
-                    iconTint = InnovaTheme.colors.primary,
-                    showChevron = true,
-                )
-            }
+                modifier = Modifier.enterMotion(0).testTag("row_compat"),
+            )
         }
         item(key = "links") {
             SettingsGroup(stringResource(R.string.phone_settings_connections)) {
@@ -416,7 +412,8 @@ fun StepperRow(
             canIncrement = canPlus,
             decrementLabel = stringResource(R.string.phone_decrease, title),
             incrementLabel = stringResource(R.string.phone_increase, title),
-            modifier = Modifier.padding(start = RowTextInset, top = InnovaTheme.spacing.m),
+            // The 48 dp − button's own inset is pulled back so the glyph lines up with the title.
+            modifier = Modifier.padding(start = RowTextInset, top = InnovaTheme.spacing.xs).offset(x = -InnovaTheme.spacing.m),
         )
     }
 }

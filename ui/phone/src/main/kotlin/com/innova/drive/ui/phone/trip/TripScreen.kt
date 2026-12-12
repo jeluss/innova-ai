@@ -1,5 +1,10 @@
 package com.innova.drive.ui.phone.trip
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.offset
+import com.innova.drive.ui.phone.components.PhoneHairline
+import com.innova.drive.ui.phone.components.GhostButton
+import com.innova.drive.ui.phone.components.QuietButton
 import com.innova.drive.core.design.components.color
 import com.innova.drive.ui.phone.components.SoftIcon
 import com.innova.drive.ui.phone.components.PhoneTheme
@@ -122,12 +127,13 @@ fun TripScreen(
                     }
                 }
                 item(key = "delete") {
-                    SecondaryButton(
+                  Column {
+                    QuietButton(
                         stringResource(R.string.phone_trip_delete),
                         { confirmDelete = true },
                         icon = PhoneIcons.Delete,
                         loading = state.deleting,
-                        modifier = Modifier.fillMaxWidth().testTag("delete_history"),
+                        modifier = Modifier.offset(x = -InnovaTheme.spacing.s).testTag("delete_history"),
                     )
                     if (state.deleteFailed) {
                         Text(
@@ -137,6 +143,7 @@ fun TripScreen(
                             modifier = Modifier.padding(top = InnovaTheme.spacing.s),
                         )
                     }
+                  }
                 }
             }
         }
@@ -158,33 +165,35 @@ fun TripScreen(
 @Composable
 private fun ParkedCard(parked: ParkedLocation?, zone: java.time.ZoneId, onOpen: (ParkedLocation) -> Unit) {
     val colors = InnovaTheme.colors
-    com.innova.drive.ui.phone.components.HeroPanel(Modifier.testTag("parked_card")) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SoftIcon(InnovaIcons.Parking, tint = (AlertTone.INFO).color(), size = 48.dp)
+    // Flat block: bare glyph, saved time, note, coordinates and one text action; hairline below.
+    Column(Modifier.fillMaxWidth().testTag("parked_card")) {
+        Row(Modifier.padding(top = InnovaTheme.spacing.s), verticalAlignment = Alignment.Top) {
+            RowIcon(InnovaIcons.Parking)
             Spacer(Modifier.width(InnovaTheme.spacing.l))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.phone_trip_parked_title), style = PhoneTheme.typography.title, color = colors.textPrimary)
-                Text(
-                    if (parked != null) formatDateTime(parked.savedAt, zone) else stringResource(R.string.phone_trip_parked_none),
-                    style = PhoneTheme.typography.bodySmall,
-                    color = colors.textSecondary,
-                )
+                Text(stringResource(R.string.phone_trip_parked_title), style = PhoneTheme.typography.body.copy(fontWeight = FontWeight.Medium), color = colors.textPrimary)
+                if (parked != null) {
+                    parked.note?.let { Text(it, style = PhoneTheme.typography.bodySmall, color = colors.textPrimary) }
+                    Text(
+                        formatDateTime(parked.savedAt, zone) + " · " +
+                            String.format(Locale.US, "%.5f, %.5f", parked.location.latitude, parked.location.longitude),
+                        style = PhoneTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
+                        color = colors.textTertiary,
+                    )
+                    GhostButton(
+                        stringResource(R.string.phone_trip_open_maps),
+                        { onOpen(parked) },
+                        icon = PhoneIcons.Map,
+                        modifier = Modifier.offset(x = -InnovaTheme.spacing.s).testTag("open_maps"),
+                    )
+                } else {
+                    Text(stringResource(R.string.phone_trip_parked_none), style = PhoneTheme.typography.bodySmall, color = colors.textSecondary)
+                    Text(stringResource(R.string.phone_trip_parked_hint), style = PhoneTheme.typography.caption, color = colors.textTertiary)
+                    Spacer(Modifier.height(InnovaTheme.spacing.m))
+                }
             }
         }
-        if (parked != null) {
-            Spacer(Modifier.height(InnovaTheme.spacing.s))
-            parked.note?.let { Text(it, style = PhoneTheme.typography.body, color = colors.textPrimary) }
-            Text(
-                String.format(Locale.US, "%.5f, %.5f", parked.location.latitude, parked.location.longitude),
-                style = PhoneTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
-                color = colors.textTertiary,
-            )
-            Spacer(Modifier.height(InnovaTheme.spacing.m))
-            PrimaryButton(stringResource(R.string.phone_trip_open_maps), { onOpen(parked) }, icon = PhoneIcons.Map, modifier = Modifier.fillMaxWidth().testTag("open_maps"))
-        } else {
-            Spacer(Modifier.height(InnovaTheme.spacing.s))
-            Text(stringResource(R.string.phone_trip_parked_hint), style = PhoneTheme.typography.bodySmall, color = colors.textSecondary)
-        }
+        PhoneHairline()
     }
 }
 

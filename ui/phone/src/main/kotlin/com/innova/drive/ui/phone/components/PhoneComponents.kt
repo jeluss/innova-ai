@@ -43,6 +43,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -69,7 +72,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.innova.drive.core.design.components.AlertTone
 import com.innova.drive.core.design.components.DisabledAlpha
-import com.innova.drive.core.design.components.Hairline
 import com.innova.drive.core.design.components.InnovaIconButton
 import com.innova.drive.core.design.components.color
 import com.innova.drive.core.design.components.focusRing
@@ -159,53 +161,48 @@ fun PhoneScreen(
 data class BottomItem<K>(val key: K, val label: String, val icon: ImageVector)
 
 /**
- * Bottom navigation bar: `surface` with a hairline on top; selected item gets a `primaryMuted` pill behind
- * the icon and `primary` label. Each item is a ≥ 56 dp touch target with pressed/focused states.
+ * Bottom navigation: canvas colour with a hairline on top. Selected = `textPrimary` icon + label and a 2 dp accent
+ * line at the item's top edge; others `textTertiary`/`textSecondary`. No pill. ≥ 56 dp targets with pressed tone and
+ * focus ring.
  */
 @Composable
 fun <K> PhoneBottomBar(items: List<BottomItem<K>>, selected: K?, onSelect: (K) -> Unit, modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
-    Column(modifier.fillMaxWidth().background(colors.surface)) {
-        Hairline()
+    Column(modifier.fillMaxWidth().background(colors.background)) {
+        PhoneHairline()
         Row(
-            Modifier.fillMaxWidth().navigationBarsPadding().height(72.dp).padding(horizontal = InnovaTheme.spacing.s),
+            Modifier.fillMaxWidth().navigationBarsPadding().height(64.dp).padding(horizontal = InnovaTheme.spacing.s),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             items.forEach { item ->
                 val isSelected = item.key == selected
                 val source = remember { MutableInteractionSource() }
                 val visuals = rememberInteractionVisuals(source)
-                val pillShape = RoundedCornerShape(InnovaTheme.shapes.large)
+                val shape = RoundedCornerShape(PhoneTheme.radius)
+                val accent = colors.primary
                 Column(
                     Modifier
                         .weight(1f)
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(InnovaTheme.shapes.medium))
-                        .focusRing(visuals.focused, RoundedCornerShape(InnovaTheme.shapes.medium))
+                        .clip(shape)
+                        .background(if (visuals.pressed) PhoneTheme.pressed else Color.Transparent)
+                        .focusRing(visuals.focused, shape)
                         .clickable(interactionSource = source, indication = null, role = Role.Tab) { onSelect(item.key) }
-                        .semantics { this.selected = isSelected },
+                        .semantics { this.selected = isSelected }
+                        .drawBehind {
+                            if (isSelected) {
+                                val w = 24.dp.toPx()
+                                drawRect(accent, Offset((size.width - w) / 2f, 0f), Size(w, 2.dp.toPx()))
+                            }
+                        },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Box(
-                        Modifier
-                            .size(width = 60.dp, height = 32.dp)
-                            .clip(pillShape)
-                            .background(
-                                when {
-                                    isSelected -> colors.primaryMuted
-                                    visuals.pressed -> colors.surfacePressed
-                                    else -> Color.Transparent
-                                },
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(item.icon, null, tint = if (isSelected) colors.primary else colors.textSecondary, modifier = Modifier.size(InnovaTheme.sizes.icon))
-                    }
+                    Icon(item.icon, null, tint = if (isSelected) colors.textPrimary else colors.textTertiary, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.height(InnovaTheme.spacing.xs))
                     Text(
                         item.label,
-                        style = PhoneTheme.typography.caption.copy(fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal),
+                        style = PhoneTheme.typography.caption.copy(fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal),
                         color = if (isSelected) colors.textPrimary else colors.textSecondary,
                         maxLines = 1,
                     )
@@ -230,10 +227,10 @@ fun SettingsGroup(
         if (title != null) {
             Text(
                 title,
-                style = PhoneTheme.typography.titleSmall,
-                color = InnovaTheme.colors.textPrimary,
+                style = PhoneTheme.typography.label,
+                color = InnovaTheme.colors.textSecondary,
                 modifier = Modifier
-                    .padding(top = InnovaTheme.spacing.l, bottom = InnovaTheme.spacing.xs)
+                    .padding(top = InnovaTheme.spacing.xl, bottom = InnovaTheme.spacing.xxs)
                     .semantics { heading() },
             )
         }
@@ -242,7 +239,7 @@ fun SettingsGroup(
             Text(
                 footer,
                 style = PhoneTheme.typography.caption,
-                color = InnovaTheme.colors.textSecondary,
+                color = InnovaTheme.colors.textTertiary,
                 modifier = Modifier.padding(top = InnovaTheme.spacing.s),
             )
         }
@@ -251,14 +248,14 @@ fun SettingsGroup(
 
 /** Hairline between rows, inset to the text column of rows with a leading icon. */
 @Composable
-fun GroupDivider() = Hairline(inset = RowTextInset)
+fun GroupDivider() = PhoneHairline(inset = RowTextInset)
 
 /** Start of a row's text when it has a 28 dp leading icon + 16 dp gap. */
 val RowTextInset: Dp = 44.dp
 
 /**
- * INNOVA text field: `surfaceElevated` fill, 1 dp `outline` border (2 dp `primary` when focused,
- * `danger` on error), radius 12, ≥ 56 dp. [masked] hides input (API keys). Label above, error/helper below.
+ * INNOVA text field, underline style: label above, value on the canvas over a 1 dp hairline that becomes a 2 dp
+ * accent line when focused (`danger` on error). ≥ 56 dp. [masked] hides input (API keys). Error/helper below.
  */
 @Composable
 fun InnovaTextField(
@@ -279,16 +276,16 @@ fun InnovaTextField(
 ) {
     val colors = InnovaTheme.colors
     val type = PhoneTheme.typography
-    val shape = RoundedCornerShape(InnovaTheme.shapes.medium)
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
-    val borderColor = when {
+    val lineColor = when {
         error != null -> colors.danger
         focused -> colors.primary
-        else -> colors.surfaceElevated
+        else -> PhoneTheme.outline
     }
+    val lineWidth = if (focused || error != null) 2.dp else 1.dp
     Column(modifier.fillMaxWidth().alpha(if (enabled) 1f else DisabledAlpha)) {
-        Text(label, style = type.bodySmall, color = colors.textSecondary, modifier = Modifier.padding(bottom = InnovaTheme.spacing.xs + 2.dp))
+        Text(label, style = type.caption, color = colors.textSecondary)
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
@@ -311,11 +308,12 @@ fun InnovaTextField(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = PhoneTheme.control + 4.dp)
-                        .clip(shape)
-                        .background(colors.surfaceElevated, shape)
-                        .then(if (focused || error != null) Modifier.border(2.dp, borderColor, shape) else Modifier)
-                        .padding(horizontal = InnovaTheme.spacing.m, vertical = InnovaTheme.spacing.s),
+                        .defaultMinSize(minHeight = PhoneTheme.control)
+                        .drawBehind {
+                            val h = lineWidth.toPx()
+                            drawRect(lineColor, Offset(0f, size.height - h), Size(size.width, h))
+                        }
+                        .padding(vertical = InnovaTheme.spacing.s),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (leadingIcon != null) {
@@ -337,7 +335,7 @@ fun InnovaTextField(
                 below,
                 style = type.caption,
                 color = if (error != null) colors.danger else colors.textTertiary,
-                modifier = Modifier.padding(top = InnovaTheme.spacing.xs, start = InnovaTheme.spacing.xs),
+                modifier = Modifier.padding(top = InnovaTheme.spacing.xs),
             )
         }
     }
@@ -347,7 +345,7 @@ fun InnovaTextField(
 @Composable
 fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, loading: Boolean = false) {
     val colors = InnovaTheme.colors
-    val shape = RoundedCornerShape(InnovaTheme.shapes.medium)
+    val shape = RoundedCornerShape(PhoneTheme.radius)
     val source = remember { MutableInteractionSource() }
     val visuals = rememberInteractionVisuals(source)
     Row(
@@ -386,7 +384,7 @@ fun InnovaDialog(
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val colors = InnovaTheme.colors
-    val shape = RoundedCornerShape(InnovaTheme.shapes.large)
+    val shape = RoundedCornerShape(PhoneTheme.radius)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             modifier
@@ -399,7 +397,7 @@ fun InnovaDialog(
             verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
         ) {
             if (icon != null) {
-                com.innova.drive.core.design.components.TintedIconCircle(icon, tone, size = 44.dp)
+                Icon(icon, null, tint = tone.color(), modifier = Modifier.size(InnovaTheme.sizes.icon))
             }
             Text(title, style = PhoneTheme.typography.title, color = colors.textPrimary, modifier = Modifier.semantics { heading() })
             if (body != null) Text(body, style = PhoneTheme.typography.body, color = colors.textSecondary)
@@ -444,10 +442,7 @@ fun Stepper(
 ) {
     val colors = InnovaTheme.colors
     Row(
-        modifier
-            .clip(RoundedCornerShape(InnovaTheme.shapes.medium))
-            .background(colors.surfaceElevated)
-            .padding(horizontal = InnovaTheme.spacing.xxs),
+        modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         InnovaIconButton(PhoneIcons.Remove, decrementLabel, onDecrement, enabled = canDecrement, iconSize = InnovaTheme.sizes.iconSmall)
@@ -479,13 +474,12 @@ fun StepProgress(current: Int, total: Int, modifier: Modifier = Modifier) {
             Box(
                 Modifier
                     .weight(1f)
-                    .height(4.dp)
-                    .clip(CircleShape)
+                    .height(2.dp)
                     .background(
                         when {
-                            i < current -> colors.primary.copy(alpha = 0.55f)
+                            i < current -> colors.textPrimary
                             i == current -> colors.primary
-                            else -> colors.outlineStrong
+                            else -> PhoneTheme.hairline
                         },
                     ),
             )
@@ -493,63 +487,65 @@ fun StepProgress(current: Int, total: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** Status label ("Hazır", "Verilmedi"): a 8 dp tone dot and 16 sp text in the tone colour. No pill box. */
+/**
+ * Status label ("Hazır", "Verilmedi"): 6 dp tone dot + 15 sp text. Text stays neutral for good states and takes the
+ * tone colour only for warnings and dangers. No pill box.
+ */
 @Composable
 fun StatusPill(text: String, tone: AlertTone, modifier: Modifier = Modifier) {
     val c = tone.color()
+    val textColor = when (tone) {
+        AlertTone.WARNING, AlertTone.DANGER -> c
+        else -> InnovaTheme.colors.textSecondary
+    }
     Row(modifier.heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(c))
+        Box(Modifier.size(6.dp).clip(CircleShape).background(c))
         Spacer(Modifier.width(InnovaTheme.spacing.s))
-        Text(text, style = PhoneTheme.typography.bodySmall, color = c, maxLines = 1)
+        Text(text, style = PhoneTheme.typography.bodySmall, color = textColor, maxLines = 1)
     }
 }
 
-/** Numbered instruction list (AA developer settings, API setup). */
+/** Numbered instruction list (AA developer settings, API setup): tabular accent numerals, no discs. */
 @Composable
 fun NumberedSteps(steps: List<String>, modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m)) {
         steps.forEachIndexed { i, s ->
             Row(verticalAlignment = Alignment.Top) {
-                Box(
-                    Modifier.size(28.dp).clip(CircleShape).background(colors.primaryMuted),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("${i + 1}", style = PhoneTheme.typography.caption.copy(fontWeight = FontWeight.SemiBold), color = colors.primary)
-                }
-                Spacer(Modifier.width(InnovaTheme.spacing.m))
+                Text(
+                    "%02d".format(i + 1),
+                    style = PhoneTheme.typography.body.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Medium),
+                    color = colors.textTertiary,
+                    modifier = Modifier.width(32.dp),
+                )
+                Spacer(Modifier.width(InnovaTheme.spacing.s))
                 Text(s, style = PhoneTheme.typography.body, color = colors.textPrimary, modifier = Modifier.weight(1f))
             }
         }
     }
 }
 
-/** Inline dismissible message (result of an action). */
+/** Inline dismissible message (result of an action): tone glyph, text, close. Flat, hairline below. */
 @Composable
 fun MessageBanner(text: String, tone: AlertTone, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val c = tone.color()
-    val shape = RoundedCornerShape(InnovaTheme.shapes.medium)
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(c.copy(alpha = 0.12f), shape)
-            .padding(start = InnovaTheme.spacing.l),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            when (tone) {
-                AlertTone.SUCCESS -> InnovaIcons.Success
-                AlertTone.WARNING, AlertTone.DANGER -> InnovaIcons.Warning
-                AlertTone.INFO -> InnovaIcons.Info
-            },
-            null,
-            tint = c,
-            modifier = Modifier.size(InnovaTheme.sizes.iconSmall),
-        )
-        Spacer(Modifier.width(InnovaTheme.spacing.s))
-        Text(text, style = PhoneTheme.typography.body, color = InnovaTheme.colors.textPrimary, modifier = Modifier.weight(1f).padding(vertical = InnovaTheme.spacing.m))
-        InnovaIconButton(InnovaIcons.Close, stringResource(R.string.phone_dismiss), onDismiss, iconSize = InnovaTheme.sizes.iconSmall)
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                when (tone) {
+                    AlertTone.SUCCESS -> InnovaIcons.Success
+                    AlertTone.WARNING, AlertTone.DANGER -> InnovaIcons.Warning
+                    AlertTone.INFO -> InnovaIcons.Info
+                },
+                null,
+                tint = c,
+                modifier = Modifier.size(InnovaTheme.sizes.iconSmall),
+            )
+            Spacer(Modifier.width(InnovaTheme.spacing.m))
+            Text(text, style = PhoneTheme.typography.bodySmall, color = InnovaTheme.colors.textPrimary, modifier = Modifier.weight(1f).padding(vertical = InnovaTheme.spacing.m))
+            InnovaIconButton(InnovaIcons.Close, stringResource(R.string.phone_dismiss), onDismiss, iconSize = InnovaTheme.sizes.iconSmall, tint = InnovaTheme.colors.textSecondary)
+        }
+        PhoneHairline()
     }
 }
 
@@ -560,11 +556,11 @@ fun InfoLine(label: String, value: String, modifier: Modifier = Modifier, valueC
         modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = InnovaTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = PhoneTheme.typography.body, color = InnovaTheme.colors.textSecondary, modifier = Modifier.weight(1f))
+        Text(label, style = PhoneTheme.typography.bodySmall, color = InnovaTheme.colors.textSecondary, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(InnovaTheme.spacing.m))
         Text(
             value,
-            style = PhoneTheme.typography.body,
+            style = PhoneTheme.typography.body.copy(fontFeatureSettings = "tnum"),
             color = valueColor ?: InnovaTheme.colors.textPrimary,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),

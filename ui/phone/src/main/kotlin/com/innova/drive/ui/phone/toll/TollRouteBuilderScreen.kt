@@ -1,5 +1,7 @@
 package com.innova.drive.ui.phone.toll
 
+import com.innova.drive.ui.phone.components.QuietButton
+import com.innova.drive.ui.phone.components.TextActions
 import com.innova.drive.ui.phone.components.PhoneTheme
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +30,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.innova.drive.core.design.components.AlertTone
 import com.innova.drive.ui.phone.components.GhostButton
-import com.innova.drive.core.design.components.Hairline
+import com.innova.drive.ui.phone.components.PhoneHairline
 import com.innova.drive.ui.phone.components.InlineLoading
 import com.innova.drive.core.design.components.InnovaIconButton
 import com.innova.drive.core.design.components.LoadingSkeleton
@@ -127,9 +129,9 @@ private fun BuilderContent(state: TollRouteUiState, vm: TollRouteViewModel, onBa
             }
         }
         item(key = "add") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
-                SecondaryButton(stringResource(R.string.phone_toll_add_crossing), vm::openCrossingPicker, Modifier.weight(1f).testTag("toll_add_crossing"), icon = PhoneIcons.Add)
-                SecondaryButton(stringResource(R.string.phone_toll_add_motorway), vm::openMotorwayPicker, Modifier.weight(1f).testTag("toll_add_motorway"), icon = PhoneIcons.Add)
+            TextActions {
+                GhostButton(stringResource(R.string.phone_toll_add_crossing), vm::openCrossingPicker, Modifier.testTag("toll_add_crossing"), icon = PhoneIcons.Add)
+                GhostButton(stringResource(R.string.phone_toll_add_motorway), vm::openMotorwayPicker, Modifier.testTag("toll_add_motorway"), icon = PhoneIcons.Add)
             }
         }
         state.estimate?.let { estimate ->
@@ -149,13 +151,15 @@ private fun BuilderContent(state: TollRouteUiState, vm: TollRouteViewModel, onBa
                     MessageBanner(stringResource(R.string.phone_toll_save_failed), AlertTone.WARNING, vm::dismissActionError, Modifier.testTag("toll_save_failed"))
                 }
                 if (state.routeId != null) {
-                    GhostButton(
-                        stringResource(R.string.phone_toll_delete_route),
-                        { confirmDelete = true },
-                        Modifier.fillMaxWidth().testTag("toll_delete_route"),
-                        icon = PhoneIcons.Delete,
-                        enabled = state.delete != ActionState.Running,
-                    )
+                    TextActions {
+                        QuietButton(
+                            stringResource(R.string.phone_toll_delete_route),
+                            { confirmDelete = true },
+                            Modifier.testTag("toll_delete_route"),
+                            icon = PhoneIcons.Delete,
+                            enabled = state.delete != ActionState.Running,
+                        )
+                    }
                     if (state.delete is ActionState.Failed) {
                         MessageBanner(stringResource(R.string.phone_toll_delete_failed), AlertTone.WARNING, vm::dismissActionError, Modifier.testTag("toll_delete_failed"))
                     }
@@ -233,7 +237,7 @@ private fun TotalCard(estimate: UiState<TollEstimate>, onRetry: () -> Unit) {
                         Text(moneyText(line.priceTry), style = PhoneTheme.typography.numeric, color = colors.textSecondary, maxLines = 1, modifier = Modifier.testTag("toll_line_$i"))
                     }
                 }
-                Hairline(Modifier.padding(vertical = InnovaTheme.spacing.s))
+                PhoneHairline(Modifier.padding(vertical = InnovaTheme.spacing.s))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         stringResource(R.string.phone_toll_total),

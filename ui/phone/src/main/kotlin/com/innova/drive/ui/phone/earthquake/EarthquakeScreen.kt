@@ -152,7 +152,7 @@ fun EarthquakeScreen(state: EarthquakeUiState, onBack: (() -> Unit)?, vm: Earthq
                     item(key = "events") {
                         SettingsGroup(null, Modifier.enterMotion(1)) {
                             events.forEachIndexed { i, e ->
-                                if (i > 0) com.innova.drive.core.design.components.Hairline(inset = 72.dp)
+                                if (i > 0) com.innova.drive.ui.phone.components.PhoneHairline(inset = 64.dp)
                                 QuakeRow(e)
                             }
                         }
@@ -233,8 +233,8 @@ private fun QuakeRow(e: Earthquake) {
         Modifier.fillMaxWidth().padding(vertical = InnovaTheme.spacing.m).testTag("quake_${e.id}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ValueBadge(oneDecimal(e.magnitude), magnitudeTone(e.magnitude))
-        Spacer(Modifier.width(InnovaTheme.spacing.l))
+        ValueBadge(oneDecimal(e.magnitude), magnitudeTone(e.magnitude), size = 52.dp)
+        Spacer(Modifier.width(InnovaTheme.spacing.m))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(e.place, style = PhoneTheme.typography.body, color = colors.textPrimary)
             val parts = listOfNotNull(
