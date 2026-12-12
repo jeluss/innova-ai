@@ -92,7 +92,7 @@ private fun BigStat(icon: androidx.compose.ui.graphics.vector.ImageVector, label
     val type = InnovaTheme.typography
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = colors.primary, modifier = Modifier.size(InnovaTheme.sizes.iconSmall))
+            Icon(icon, null, tint = colors.textSecondary, modifier = Modifier.size(InnovaTheme.sizes.iconSmall))
             Spacer(Modifier.width(InnovaTheme.spacing.s))
             Text(label, style = type.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

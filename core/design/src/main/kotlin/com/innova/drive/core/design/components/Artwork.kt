@@ -51,7 +51,7 @@ fun Artwork(
     contentDescription: String?,
     fallbackIcon: ImageVector,
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = InnovaTheme.shapes.medium,
+    cornerRadius: Dp = InnovaTheme.shapes.small,
     contentScale: ContentScale = ContentScale.Crop,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
@@ -122,8 +122,8 @@ private suspend fun extractAccent(context: Context, model: Any): Color? {
 const val AmbientWashMaxAlpha = 0.12f
 
 /**
- * Top-left radial wash of [accent] at ≤ 12 % alpha. The only gradient allowed in the design language,
- * reserved for the Now Playing screen.
+ * Top-left radial wash of [accent] at ≤ 12 % alpha. v4 does not use it (no ambient gradients or glows); kept for
+ * source compatibility only.
  */
 fun Modifier.ambientWash(accent: Color?, alpha: Float = AmbientWashMaxAlpha): Modifier =
     if (accent == null) {

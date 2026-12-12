@@ -1,5 +1,7 @@
 package com.innova.drive.ui.car.ui
 
+import androidx.compose.foundation.background
+
 import com.innova.drive.core.design.components.PrimaryButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -205,13 +207,25 @@ private fun VideoCard(video: YouTubeVideo, onClick: () -> Unit) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     val lowData = LocalLowDataMode.current
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(InnovaTheme.shapes.medium)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(InnovaTheme.shapes.small)
     Column(Modifier.innovaClickable(shape = shape, onClick = onClick).padding(InnovaTheme.spacing.xs)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
-            Artwork(if (lowData) null else video.thumbnailUrl, null, InnovaIcons.YouTube, Modifier.fillMaxSize(), cornerRadius = InnovaTheme.shapes.medium)
+            Artwork(if (lowData) null else video.thumbnailUrl, null, InnovaIcons.YouTube, Modifier.fillMaxSize(), cornerRadius = InnovaTheme.shapes.small)
+            // Labels over a thumbnail need a backing to stay legible on any image (the only boxes on this screen).
+            val overlay = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(4.dp)
+                .background(colors.background.copy(alpha = 0.82f), shape)
+                .padding(horizontal = InnovaTheme.spacing.s, vertical = InnovaTheme.spacing.xxs)
             when {
-                video.isLive -> LiveBadge(Modifier.align(Alignment.BottomEnd).padding(4.dp))
-                video.durationSeconds != null -> InfoPill(formatDuration(video.durationSeconds!! * 1000), Modifier.align(Alignment.BottomEnd).padding(4.dp), color = colors.textPrimary)
+                video.isLive -> LiveBadge(overlay)
+                video.durationSeconds != null -> Text(
+                    formatDuration(video.durationSeconds!! * 1000),
+                    style = type.caption.copy(fontFeatureSettings = "tnum"),
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    modifier = overlay,
+                )
             }
         }
         Spacer(Modifier.height(InnovaTheme.spacing.s))

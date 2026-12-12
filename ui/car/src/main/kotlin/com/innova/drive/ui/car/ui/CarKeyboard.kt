@@ -1,5 +1,9 @@
 package com.innova.drive.ui.car.ui
 
+import com.innova.drive.core.design.components.LineEdge
+import com.innova.drive.core.design.components.hairlineEdge
+import com.innova.drive.core.design.components.selectionBar
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,12 +53,15 @@ internal fun CarSearchField(
     onClear: (() -> Unit)? = null,
 ) {
     val colors = InnovaTheme.colors
-    val shape = RoundedCornerShape(InnovaTheme.shapes.medium)
+    val shape = RoundedCornerShape(InnovaTheme.shapes.small)
     Row(
         modifier
             .fillMaxWidth()
             .height(InnovaTheme.sizes.minTouch)
-            .innovaClickable(enabled = enabled, shape = shape, baseColor = if (active) colors.surfaceElevated else colors.surface, onClick = onClick)
+            // v4: an underlined field, not a box; the line turns accent while typing.
+            .hairlineEdge(LineEdge.BOTTOM, color = colors.outlineStrong)
+            .selectionBar(active, LineEdge.BOTTOM, width = 2.dp, length = 1f)
+            .innovaClickable(enabled = enabled, shape = shape, onClick = onClick)
             .padding(start = InnovaTheme.spacing.l, end = InnovaTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -132,7 +139,7 @@ private fun Key(label: String, modifier: Modifier, primary: Boolean = false, onC
         modifier
             .fillMaxWidth()
             .height(InnovaTheme.sizes.minTouch)
-            .innovaClickable(shape = shape, baseColor = if (primary) colors.primary else colors.surfaceElevated, onClick = onClick),
+            .innovaClickable(shape = shape, baseColor = if (primary) colors.primary else colors.surface, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -152,7 +159,7 @@ private fun IconKey(icon: ImageVector, label: String, modifier: Modifier, onClic
         modifier
             .fillMaxWidth()
             .height(InnovaTheme.sizes.minTouch)
-            .innovaClickable(shape = shape, baseColor = InnovaTheme.colors.surfaceElevated, onClick = onClick)
+            .innovaClickable(shape = shape, baseColor = InnovaTheme.colors.surface, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {

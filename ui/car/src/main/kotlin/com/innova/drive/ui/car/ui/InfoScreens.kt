@@ -1,5 +1,10 @@
 package com.innova.drive.ui.car.ui
 
+import androidx.compose.foundation.layout.Box
+import com.innova.drive.core.design.components.LineEdge
+import com.innova.drive.core.design.components.hairlineEdge
+import com.innova.drive.core.design.components.selectionBar
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
@@ -64,17 +69,15 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
-/** Calm full-width banner (tinted icon + one or two lines), used for must-see notices. */
+/** Must-see notice, v4: status icon + one or two lines on the canvas, a 2 dp bar in the tone colour on the leading edge. */
 @Composable
 internal fun NoticeBanner(icon: ImageVector, text: String, tone: AlertTone, modifier: Modifier = Modifier) {
     val c = tone.color()
-    val shape = RoundedCornerShape(InnovaTheme.shapes.medium)
     Row(
         modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(c.copy(alpha = 0.12f), shape)
-            .padding(horizontal = InnovaTheme.spacing.m, vertical = InnovaTheme.spacing.s),
+            .selectionBar(true, LineEdge.START, width = 2.dp, length = 1f, color = c)
+            .padding(start = InnovaTheme.spacing.m, end = InnovaTheme.spacing.m, top = InnovaTheme.spacing.xs, bottom = InnovaTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = c, modifier = Modifier.size(InnovaTheme.sizes.iconSmall))
@@ -151,7 +154,7 @@ private fun PharmacyRow(p: Pharmacy, onNavigate: () -> Unit) {
                 stringResource(R.string.car_pharmacy_route),
                 onClick = onNavigate,
                 enabled = p.location != null,
-                tint = colors.primary,
+                tint = colors.textPrimary,
             )
         },
     )
@@ -229,7 +232,7 @@ private fun quakeTimeText(time: Instant): String {
 private fun QuakeRow(e: Earthquake) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
-    val shape = RoundedCornerShape(InnovaTheme.shapes.medium)
+    val shape = RoundedCornerShape(InnovaTheme.shapes.small)
     val source = remember { MutableInteractionSource() }
     val visuals = rememberInteractionVisuals(source)
     val tone = magnitudeTone(e.magnitude)
@@ -238,23 +241,27 @@ private fun QuakeRow(e: Earthquake) {
         Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = InnovaTheme.sizes.listRow)
-            .clip(shape)
+            .hairlineEdge(LineEdge.BOTTOM)
             .background(if (visuals.focused) colors.focusFill else colors.background.copy(alpha = 0f), shape)
             .focusRing(visuals.focused, shape)
             .focusable(interactionSource = source)
             .padding(horizontal = InnovaTheme.spacing.l, vertical = InnovaTheme.spacing.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
+        // The magnitude is the row's number: large, light, tabular, in the tone colour only when it matters (no box).
+        Box(
             Modifier
-                .size(64.dp)
-                .clip(RoundedCornerShape(InnovaTheme.shapes.medium))
-                .background(tone.color().copy(alpha = 0.16f))
+                .width(if (InnovaTheme.sizes.compact) 56.dp else 72.dp)
                 .semantics { contentDescription = magLabel },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+            contentAlignment = Alignment.CenterStart,
         ) {
-            Text(oneDecimal(e.magnitude), style = type.numeric, color = tone.color(), maxLines = 1)
+            Text(
+                oneDecimal(e.magnitude),
+                style = type.numericLarge.copy(fontSize = type.headline.fontSize, lineHeight = type.headline.lineHeight),
+                color = if (tone == AlertTone.INFO) colors.textPrimary else tone.color(),
+                maxLines = 1,
+                softWrap = false,
+            )
         }
         Spacer(Modifier.width(InnovaTheme.spacing.l))
         Column(Modifier.weight(1f)) {

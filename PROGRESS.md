@@ -186,6 +186,22 @@ Local: 507 unit tests, 0 failures; debug APK build.
 - ⬜ Not verified on the car (whether the CN7 host keeps sending 0 km/h samples while standing still matters:
   without fresh samples or a fresh GPS fix the stale-zero rule keeps it out of PARKED).
 
+## Car UI v4 "open, engineered" design after user report "fazla box" / "AI yapmış gibi" (2026-12-12, UI/UX agent)
+- 🟡 Tokens: neutral graphite palette (no blue cast), one accent = signal amber (#FF9E2C / light #9A5200), red only
+  for warnings, neutral white focus ring; large numerals Light + tabular + tight tracking. Contrast test green.
+- 🟡 core:design without boxes: text tabs over a hairline with an amber underline, text filter toggles, rail = amber
+  icon + edge bar (no fill), list rows on the canvas with hairlines and a leading selection bar, icons without
+  wells/circles, hairline monogram/tag, outlined secondary button, neutral play disc, 2 dp amber progress line,
+  `Panel()` flat by default (elevated = surface + hairline), radii 8 dp. New: `ShortcutItem`, `shortcutItemWidth`,
+  `VerticalHairline`, `Modifier.selectionBar`, `Modifier.hairlineEdge`, `LineEdge`, `ListRow(divider)`.
+- 🟡 Car screens: Home hero on the canvas | hairline | glance (Light °/price numerals, small grey ₺), inline dock under a
+  hairline; Tümü and Yakındaki yerler as menus in columns; Now Playing without ambient wash; fuel kind shown once
+  (inline detail no longer repeats "Dağıtıcı"; wide detail shows kind/time once), "Rota" beside the prices so it stays on
+  screen at 800×390 / CN7; weather hourly band between hairlines; quake magnitude as a numeral; underlined search field.
+- ✅ `testDebugUnitTest` + `:app:assembleDebug` green; screenshots regenerated (`docs/screenshots/car/`, new trip /
+  places / settings / pharmacy / earthquakes / day at 800×390).
+- ⬜ Not verified on the car (night glare of the white play disc and amber CTA, hairline visibility on the CN7 panel).
+
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work
    (Android Auto: :media/:car/:core:safety · Backend: core:network/settings/location + data:fuel/weather/traffic/places/trip/radio ·

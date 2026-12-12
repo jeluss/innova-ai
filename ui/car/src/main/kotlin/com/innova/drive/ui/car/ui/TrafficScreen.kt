@@ -66,7 +66,7 @@ internal fun TrafficScreen(state: TrafficMapState) {
 
 @Composable
 private fun TrafficMapPane(center: UiState<GeoPoint>, reloadToken: Int, onRetryLocation: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(InnovaTheme.shapes.large)
+    val shape = RoundedCornerShape(InnovaTheme.shapes.small)
     Box(modifier.clip(shape).background(InnovaTheme.colors.surface).testTag("traffic_map"), contentAlignment = Alignment.Center) {
         when (center) {
             UiState.Loading -> InlineLoading()
@@ -93,7 +93,7 @@ private fun TrafficMapPane(center: UiState<GeoPoint>, reloadToken: Int, onRetryL
                 when (load) {
                     WazeMapLoad.LOADING -> InlineLoading(
                         Modifier
-                            .clip(RoundedCornerShape(InnovaTheme.shapes.medium))
+                            .clip(RoundedCornerShape(InnovaTheme.shapes.small))
                             .background(InnovaTheme.colors.surfaceElevated)
                             .padding(InnovaTheme.spacing.m),
                     )

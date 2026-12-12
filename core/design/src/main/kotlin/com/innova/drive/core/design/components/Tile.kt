@@ -27,10 +27,11 @@ import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.theme.InnovaTheme
 
 /**
- * Launcher tile, flat (no card, no stroke): an outline icon in a filled rounded well with a short one-word label
- * underneath (`label`, `textPrimary`). Pressed / focused fill the whole tile. [compact] puts icon and title side by
- * side in one `minTouch` tall row instead (category grids). Labels must be short: callers choose how many tiles fit
- * (see [launcherTileWidth]) instead of shrinking or truncating them. [accent] tints the icon (default `primary`).
+ * Launcher entry, v4: an outline icon standing alone (no well, no card) over a short one-word label. Pressed = brief
+ * neutral tone, focused = focus ring; nothing is drawn at rest. [compact] puts icon and title side by side in one
+ * `minTouch` tall row (category lists). Labels must be short: callers choose how many tiles fit (see
+ * [launcherTileWidth]) instead of shrinking or truncating them. [accent] tints the icon (default `textPrimary`; use
+ * `primary` only for an active entry).
  */
 @Composable
 fun Tile(
@@ -41,11 +42,11 @@ fun Tile(
     subtitle: String? = null,
     enabled: Boolean = true,
     compact: Boolean = false,
-    /** Icon tint; `primary` by default. */
+    /** Icon tint; `textPrimary` by default. */
     accent: Color? = null,
 ) {
-    val tint = accent ?: InnovaTheme.colors.primary
-    val shape = RoundedCornerShape(InnovaTheme.shapes.large)
+    val tint = accent ?: InnovaTheme.colors.textPrimary
+    val shape = RoundedCornerShape(InnovaTheme.shapes.small)
     val type = InnovaTheme.typography
     val colors = InnovaTheme.colors
     val car = isCarSurface()
@@ -54,11 +55,11 @@ fun Tile(
             modifier
                 .defaultMinSize(minHeight = InnovaTheme.sizes.minTouch)
                 .innovaClickable(enabled = enabled, shape = shape, onClick = onClick)
-                .padding(InnovaTheme.spacing.s),
+                .padding(horizontal = InnovaTheme.spacing.m, vertical = InnovaTheme.spacing.s),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TileIcon(icon, tint, if (car && !InnovaTheme.sizes.compact) LauncherIconCar else 40.dp)
-            Spacer(Modifier.width(InnovaTheme.spacing.m))
+            TileIcon(icon, tint, if (car && !InnovaTheme.sizes.compact) 28.dp else 24.dp)
+            Spacer(Modifier.width(InnovaTheme.spacing.l))
             Column(Modifier.weight(1f)) {
                 Text(title, style = type.titleSmall, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (subtitle != null) {
@@ -68,7 +69,6 @@ fun Tile(
         }
     } else {
         val sizes = InnovaTheme.sizes
-        // Compact car tier (short canvases): 36 dp well, tighter padding, 68 dp tile (still ≥ 56 dp hit box).
         val pad = if (sizes.compact) InnovaTheme.spacing.xs else InnovaTheme.spacing.s
         Column(
             modifier
@@ -78,8 +78,8 @@ fun Tile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            TileIcon(icon, tint, sizes.launcherIcon)
-            Spacer(Modifier.height(if (sizes.compact) InnovaTheme.spacing.xxs else InnovaTheme.spacing.s))
+            TileIcon(icon, tint, (sizes.launcherIcon * 0.6f).coerceAtLeast(24.dp))
+            Spacer(Modifier.height(if (sizes.compact) InnovaTheme.spacing.xs else InnovaTheme.spacing.s))
             Text(title, style = type.label, color = colors.textPrimary, maxLines = 1, softWrap = false, textAlign = TextAlign.Center)
             if (subtitle != null) {
                 Text(subtitle, style = type.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
@@ -88,7 +88,56 @@ fun Tile(
     }
 }
 
-/** Car launcher icon well (regular tier; the compact tier uses `InnovaSizes.launcherIcon`). */
+/**
+ * Inline shortcut (v4 dock / menu entry): outline icon + one-word label side by side, no container. `minTouch` tall
+ * hit area that also covers the padding; pressed = neutral tone, focused = ring, [selected] = accent icon + label.
+ * Width is the content's own unless the caller sets one. Labels are never ellipsized ([shortcutItemWidth] tells
+ * callers how much room one needs).
+ */
+@Composable
+fun ShortcutItem(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    selected: Boolean = false,
+) {
+    val colors = InnovaTheme.colors
+    val sizes = InnovaTheme.sizes
+    Row(
+        modifier
+            .defaultMinSize(minHeight = sizes.minTouch, minWidth = sizes.minTouch)
+            .innovaClickable(enabled = enabled, shape = RoundedCornerShape(InnovaTheme.shapes.small), onClick = onClick)
+            .padding(horizontal = shortcutItemPadding()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = if (selected) colors.primary else colors.textPrimary, modifier = Modifier.size(sizes.icon))
+        Spacer(Modifier.width(shortcutItemGap()))
+        Text(
+            label,
+            style = InnovaTheme.typography.label,
+            color = if (selected) colors.primary else colors.textPrimary,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+/** Horizontal padding inside a [ShortcutItem]. */
+@Composable
+fun shortcutItemPadding(): Dp = if (InnovaTheme.sizes.compact) InnovaTheme.spacing.s else InnovaTheme.spacing.m
+
+/** Gap between a [ShortcutItem]'s icon and label. */
+@Composable
+fun shortcutItemGap(): Dp = if (InnovaTheme.sizes.compact) InnovaTheme.spacing.s else InnovaTheme.spacing.m
+
+/** Width a [ShortcutItem] with a label of [labelWidth] needs (icon + gap + label + padding, never below the touch size). */
+@Composable
+fun shortcutItemWidth(labelWidth: Dp): Dp =
+    maxOf(InnovaTheme.sizes.minTouch, InnovaTheme.sizes.icon + shortcutItemGap() + labelWidth + shortcutItemPadding() * 2 + 2.dp)
+
+/** Car launcher icon slot (regular tier; the compact tier uses `InnovaSizes.launcherIcon`). The icon itself is drawn smaller, without a well. */
 val LauncherIconCar: Dp = 56.dp
 
 /** Minimum height of a car launcher tile (well + gap + one label line + padding); see `InnovaSizes.launcherTile`. */
@@ -102,13 +151,5 @@ val launcherTileHeight: Dp @Composable get() = InnovaTheme.sizes.launcherTile
 
 @Composable
 private fun TileIcon(icon: ImageVector, tint: Color, size: Dp) {
-    Box(
-        Modifier
-            .size(size)
-            .clip(RoundedCornerShape(InnovaTheme.shapes.large))
-            .background(InnovaTheme.colors.surfaceElevated),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(maxOf(size * 0.5f, 20.dp)))
-    }
+    Icon(icon, null, tint = tint, modifier = Modifier.size(size))
 }

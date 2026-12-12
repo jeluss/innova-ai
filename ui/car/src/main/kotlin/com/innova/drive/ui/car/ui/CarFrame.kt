@@ -593,12 +593,12 @@ private fun Toast(message: String, modifier: Modifier = Modifier) {
     Row(
         modifier
             .widthIn(max = 560.dp)
-            .clip(RoundedCornerShape(InnovaTheme.shapes.large))
+            .clip(RoundedCornerShape(InnovaTheme.shapes.small))
             .background(colors.surfacePressed)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(InnovaIcons.Info, null, tint = colors.primary, modifier = Modifier.size(20.dp))
+        Icon(InnovaIcons.Info, null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Text(message, style = InnovaTheme.typography.bodySmall, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }

@@ -39,7 +39,7 @@ internal fun MiniPlayer(playback: CarPlayback, onOpen: () -> Unit, modifier: Mod
         modifier = modifier.fillMaxWidth().height(84.dp),
         onClick = onOpen,
         elevated = true,
-        radius = InnovaTheme.shapes.large,
+        radius = InnovaTheme.shapes.small,
         contentPadding = PaddingValues(start = 12.dp, end = 4.dp, top = 0.dp, bottom = 0.dp),
     ) {
         Row(Modifier.fillMaxWidth().height(84.dp), verticalAlignment = Alignment.CenterVertically) {

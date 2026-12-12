@@ -66,7 +66,9 @@ fun <K> NavRail(
         modifier
             .width(InnovaTheme.sizes.navRailWidth)
             .fillMaxHeight()
-            .background(InnovaTheme.colors.background),
+            .background(InnovaTheme.colors.background)
+            // v4: the rail is separated from the content by one hairline, not by a different fill.
+            .hairlineEdge(LineEdge.END),
     ) {
         val hit = itemSize
         val needed = hit * entries.size
@@ -99,8 +101,9 @@ fun <K> NavRail(
 }
 
 /**
- * One rail item. Selected = rounded square `primaryMuted` with a 4 dp `primary` indicator on the leading edge,
- * icon `primary`. Colours ease in 120 ms (snap with reduced motion).
+ * One rail item, v4: an outline icon on the canvas. Selected = accent icon + a 3 dp accent bar flush with the rail's
+ * leading edge (no fill, no glow); pressed = brief neutral tone; focused = focus ring + neutral tint. Colours ease
+ * in 120 ms (snap with reduced motion).
  */
 @Composable
 fun NavRailItem(
@@ -112,24 +115,24 @@ fun NavRailItem(
     size: Dp = InnovaTheme.sizes.minTouch,
 ) {
     val colors = InnovaTheme.colors
-    val shape = RoundedCornerShape(InnovaTheme.shapes.large)
+    val shape = RoundedCornerShape(InnovaTheme.shapes.small)
     val source = remember { MutableInteractionSource() }
     val visuals = rememberInteractionVisuals(source)
     val fill by animatedStateColor(
         when {
             visuals.pressed -> colors.surfacePressed
-            selected -> colors.primaryMuted
             visuals.focused -> colors.focusFill
-            else -> colors.primaryMuted.copy(alpha = 0f)
+            else -> colors.surfacePressed.copy(alpha = 0f)
         },
         "railFill",
     )
     val tint by animatedStateColor(if (selected) colors.primary else colors.textSecondary, "railTint")
-    val indicator by animatedStateColor(if (selected) colors.primary else colors.primary.copy(alpha = 0f), "railIndicator")
+    // The bar sits on the rail's edge, outside the (centred) item.
+    val outset = ((InnovaTheme.sizes.navRailWidth - size) / 2).coerceAtLeast(0.dp)
     Box(
         modifier
             .size(size)
-            .clip(shape)
+            .selectionBar(selected, LineEdge.START, width = 3.dp, length = 0.5f, outset = outset)
             .background(fill, shape)
             .focusRing(visuals.focused, shape)
             .clickable(interactionSource = source, indication = null, role = Role.Tab, onClick = onClick)
@@ -139,14 +142,6 @@ fun NavRailItem(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .align(Alignment.CenterStart)
-                .width(4.dp)
-                .height(size * 0.42f)
-                .clip(RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp))
-                .background(indicator),
-        )
-        Icon(icon, null, tint = tint, modifier = Modifier.size(if (size >= 70.dp) 30.dp else 26.dp))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(if (size >= 70.dp) 28.dp else 24.dp))
     }
 }

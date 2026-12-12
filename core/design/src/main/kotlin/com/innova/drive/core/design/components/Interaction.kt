@@ -20,6 +20,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
@@ -66,7 +70,7 @@ fun Modifier.focusRing(focused: Boolean, shape: Shape, width: Dp = InnovaTheme.s
     }
 
 /**
- * Standard INNOVA clickable: no ripple, `surfacePressed` fill while pressed, `focusFill` tint + focus ring while
+ * Standard INNOVA clickable: no ripple, a brief neutral `surfacePressed` tone while pressed, `focusFill` tint + focus ring while
  * focused, 38 % alpha when disabled; state colours ease in 120 ms. [baseColor] is the resting background.
  * Clickables are focusable, so every control built on this is reachable with rotary / D-pad and activates with
  * Enter / D-pad centre.
@@ -74,7 +78,7 @@ fun Modifier.focusRing(focused: Boolean, shape: Shape, width: Dp = InnovaTheme.s
 @Composable
 fun Modifier.innovaClickable(
     enabled: Boolean = true,
-    shape: Shape = RoundedCornerShape(InnovaTheme.shapes.medium),
+    shape: Shape = RoundedCornerShape(InnovaTheme.shapes.small),
     baseColor: Color = Color.Transparent,
     pressedColor: Color = InnovaTheme.colors.surfacePressed,
     role: Role = Role.Button,
@@ -107,3 +111,54 @@ fun Modifier.innovaClickable(
 /** [this] (translucent tint) composited over [base]; a transparent base keeps the tint as is. */
 internal fun Color.compositeOverOrSelf(base: Color): Color =
     if (base.alpha == 0f) this else androidx.compose.ui.graphics.lerp(base, this.copy(alpha = 1f), this.alpha)
+
+/** Which edge a [selectionBar] / [hairlineEdge] is drawn on. */
+enum class LineEdge { START, END, TOP, BOTTOM }
+
+/**
+ * v4 selection mark: a short [width] bar in the accent on one [edge] of the element (rail item, list row, tab), drawn
+ * in the draw pass (no layout, no recomposition while it fades). [length] is the fraction of the edge it covers,
+ * centred; [outset] moves it outwards (e.g. to sit flush with the rail's edge). Fades in [InnovaMotion.short].
+ */
+@Composable
+fun Modifier.selectionBar(
+    selected: Boolean,
+    edge: LineEdge = LineEdge.START,
+    width: Dp = 3.dp,
+    length: Float = 0.5f,
+    outset: Dp = 0.dp,
+    color: Color = InnovaTheme.colors.primary,
+): Modifier {
+    val c by animatedStateColor(if (selected) color else color.copy(alpha = 0f), "selectionBar")
+    return this.drawBehind {
+        if (c.alpha <= 0f) return@drawBehind
+        val w = width.toPx()
+        val o = outset.toPx()
+        when (edge) {
+            LineEdge.START, LineEdge.END -> {
+                val h = size.height * length.coerceIn(0f, 1f)
+                val x = if (edge == LineEdge.START) -o else size.width - w + o
+                drawRect(c, topLeft = Offset(x, (size.height - h) / 2f), size = Size(w, h))
+            }
+            LineEdge.TOP, LineEdge.BOTTOM -> {
+                val l = size.width * length.coerceIn(0f, 1f)
+                val y = if (edge == LineEdge.TOP) -o else size.height - w + o
+                drawRect(c, topLeft = Offset((size.width - l) / 2f, y), size = Size(l, w))
+            }
+        }
+    }
+}
+
+/** A 1 dp hairline in `outline` along one [edge] of the element, drawn behind its content (no extra layout). */
+@Composable
+fun Modifier.hairlineEdge(edge: LineEdge = LineEdge.BOTTOM, color: Color = InnovaTheme.colors.outline, inset: Dp = 0.dp): Modifier =
+    this.drawBehind {
+        val t = 1.dp.toPx()
+        val i = inset.toPx()
+        when (edge) {
+            LineEdge.TOP -> drawRect(color, topLeft = Offset(i, 0f), size = Size((size.width - i).coerceAtLeast(0f), t))
+            LineEdge.BOTTOM -> drawRect(color, topLeft = Offset(i, size.height - t), size = Size((size.width - i).coerceAtLeast(0f), t))
+            LineEdge.START -> drawRect(color, topLeft = Offset(0f, i), size = Size(t, (size.height - i).coerceAtLeast(0f)))
+            LineEdge.END -> drawRect(color, topLeft = Offset(size.width - t, i), size = Size(t, (size.height - i).coerceAtLeast(0f)))
+        }
+    }

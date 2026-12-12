@@ -1,5 +1,7 @@
 package com.innova.drive.ui.car.ui
 
+import androidx.compose.ui.text.font.FontWeight
+
 import androidx.compose.foundation.background
 import com.innova.drive.ui.car.playback.rememberSessionProgressReader
 import com.innova.drive.ui.car.playback.rememberProgressReader
@@ -56,6 +58,7 @@ import com.innova.drive.core.design.components.PrimaryButton
 import com.innova.drive.core.design.components.SpeedLimitSign
 import com.innova.drive.core.design.components.StaleDataCaption
 import com.innova.drive.core.design.components.ThinProgressBar
+import com.innova.drive.core.design.components.VerticalHairline
 import com.innova.drive.core.design.components.TransportControls
 import com.innova.drive.core.design.components.appErrorMessage
 import com.innova.drive.core.design.components.color
@@ -83,8 +86,9 @@ import com.innova.drive.ui.car.state.SpeedSign
 import kotlin.math.roundToInt
 
 /**
- * Home: calm and content-first, one screen that never scrolls. A media hero (the only filled surface), a glance
- * column (speed limit when known, temperature + condition, best fuel price) and one dock of icon-over-label shortcuts.
+ * Home (v4): one screen that never scrolls, nothing boxed. The media hero dominates the left; a 1 dp hairline
+ * separates it from the glance column (speed limit when known, temperature, best fuel price as light tabular
+ * numerals); one dock of inline icon + label shortcuts sits under a hairline.
  * Nothing is boxed or ellipsized: the dock shows as many shortcuts as fit and the rest live behind "Tümü"; the glance
  * column drops its least important lines when short ([PriorityColumn]); on the compact tier the speed limit moves to
  * the status row. Temperature is not repeated in the status bar on this screen.
@@ -131,6 +135,7 @@ internal fun HomeScreen(holders: CarStateHolders, playback: CarPlayback, nav: Ca
                     nav = nav,
                     modifier = Modifier.weight(heroWeight).fillMaxHeight(),
                 )
+                VerticalHairline(Modifier.padding(vertical = InnovaTheme.spacing.s))
                 GlanceColumn(
                     weather = weather,
                     fuel = bestFuel,
@@ -257,34 +262,39 @@ private fun HomeMedia(
 @Composable
 private fun IdleHero(unavailable: Boolean, accessHint: Boolean, onOpenRadio: () -> Unit, modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
-    val shape = RoundedCornerShape(InnovaTheme.shapes.large)
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.CenterStart) {
         // The hint only where it fits under the button, measured (short dashboards keep the plain idle state).
         val compact = InnovaTheme.sizes.compact
-        val pad = if (compact) InnovaTheme.spacing.l else InnovaTheme.spacing.xl
+        val pad = if (compact) InnovaTheme.spacing.s else InnovaTheme.spacing.m
         val gap = if (compact) InnovaTheme.spacing.s else InnovaTheme.spacing.l
-        val well = if (compact) 48.dp else 64.dp
+        val well = if (compact) 32.dp else 40.dp
         val hint = stringResource(R.string.car_home_ext_access_hint)
         val hintStyle = InnovaTheme.typography.bodySmall
         val measurer = rememberTextMeasurer()
         val density = LocalDensity.current
         val iconSmall = InnovaTheme.sizes.iconSmall
         val textWidth = maxWidth - pad * 2 - iconSmall - InnovaTheme.spacing.s
-        val roomForHint = accessHint && textWidth > 0.dp && with(density) {
+        val title = stringResource(R.string.car_np_nothing)
+        val titleStyle = InnovaTheme.typography.title
+        val iconGap = if (compact) InnovaTheme.spacing.m else InnovaTheme.spacing.l
+        val titleWidth = maxWidth - pad * 2 - well - iconGap
+        val roomForHint = accessHint && textWidth > 0.dp && titleWidth > 0.dp && with(density) {
             val layout = measurer.measure(hint, hintStyle, maxLines = 2, constraints = Constraints(maxWidth = textWidth.roundToPx()))
-            val needed = pad * 2 + well + gap * 2 + InnovaTheme.sizes.minTouch + layout.size.height.toDp()
+            // The title row is as tall as the icon or the (possibly wrapped) title, whichever is taller.
+            val titleRow = maxOf(well, measurer.measure(title, titleStyle, maxLines = 2, constraints = Constraints(maxWidth = titleWidth.roundToPx())).size.height.toDp())
+            val needed = pad * 2 + titleRow + gap * 2 + InnovaTheme.sizes.minTouch + layout.size.height.toDp()
             !layout.hasVisualOverflow && needed <= maxHeight
         }
         Column(
-            Modifier.fillMaxWidth().clip(shape).background(colors.surface, shape).padding(pad).testTag("home_hero"),
+            Modifier.fillMaxWidth().padding(pad).testTag("home_hero"),
             verticalArrangement = Arrangement.spacedBy(gap),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                HeroIconWell(well)
-                Spacer(Modifier.width(if (compact) InnovaTheme.spacing.m else InnovaTheme.spacing.l))
+                Icon(InnovaIcons.Media, null, tint = colors.textSecondary, modifier = Modifier.size(well))
+                Spacer(Modifier.width(iconGap))
                 Text(
-                    stringResource(R.string.car_np_nothing),
-                    style = InnovaTheme.typography.title,
+                    title,
+                    style = titleStyle,
                     color = colors.textPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -316,16 +326,17 @@ private fun MediaHero(
     /** 0..1, read in the draw pass only; null = no progress line (live / unknown duration). */
     progress: (() -> Float)? = null,
 ) {
-    val colors = InnovaTheme.colors
-    val shape = RoundedCornerShape(InnovaTheme.shapes.large)
+    val shape = RoundedCornerShape(InnovaTheme.shapes.small)
     val source = remember { MutableInteractionSource() }
     val compact = InnovaTheme.sizes.compact
     BoxWithConstraints(modifier) {
         RecompositionProbe("hero")
+        // v4: the hero is not a box. Content sits on the canvas; the whole area still opens Now Playing (neutral pressed
+        // tone, focus ring), and the progress line runs along its bottom edge.
         val pad = when {
-            compact || maxHeight < 200.dp -> InnovaTheme.spacing.m
-            maxHeight < 240.dp -> InnovaTheme.spacing.l
-            else -> InnovaTheme.spacing.xl
+            compact || maxHeight < 200.dp -> InnovaTheme.spacing.s
+            maxHeight < 240.dp -> InnovaTheme.spacing.m
+            else -> InnovaTheme.spacing.l
         }
         val innerW = maxWidth - pad * 2
         val innerH = maxHeight - pad * 2
@@ -342,9 +353,8 @@ private fun MediaHero(
                     contentDescription = stringResource(com.innova.drive.core.design.R.string.innova_artwork),
                     fallbackIcon = model.fallbackIcon,
                     modifier = Modifier.size(size),
-                    cornerRadius = InnovaTheme.shapes.medium,
+                    cornerRadius = InnovaTheme.shapes.small,
                 )
-                if (model.isLive && size >= 96.dp) LiveBadge(Modifier.align(Alignment.TopStart).padding(InnovaTheme.spacing.s))
             }
         }
         val transport: @Composable (Modifier) -> Unit = { m ->
@@ -362,8 +372,7 @@ private fun MediaHero(
             )
         }
         val surface = Modifier
-            .clip(shape)
-            .innovaClickable(shape = shape, baseColor = colors.surface, interactionSource = source, onClick = onOpen)
+            .innovaClickable(shape = shape, interactionSource = source, onClick = onOpen)
             .testTag("home_hero")
         if (sideBySide) {
             Box(surface.align(Alignment.Center).fillMaxWidth().height(sideArt + pad * 2)) {
@@ -405,7 +414,7 @@ private fun androidx.compose.foundation.layout.BoxScope.HeroProgress(progress: (
     if (progress != null) {
         ThinProgressBar(
             progress,
-            Modifier.align(Alignment.BottomCenter).padding(horizontal = InnovaTheme.spacing.l).padding(bottom = 6.dp).testTag("home_hero_progress"),
+            Modifier.align(Alignment.BottomCenter).padding(horizontal = InnovaTheme.spacing.s).testTag("home_hero_progress"),
         )
     }
 }
@@ -416,6 +425,7 @@ private fun HeroText(state: HeroModel, large: Boolean, modifier: Modifier = Modi
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     PriorityColumn(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (state.isLive) LiveBadge(Modifier.priority(4).padding(bottom = InnovaTheme.spacing.xs))
         Text(
             state.title,
             style = if (large) type.headline else type.titleSmall,
@@ -433,19 +443,6 @@ private fun HeroText(state: HeroModel, large: Boolean, modifier: Modifier = Modi
         state.error?.let { err ->
             Text(streamErrorMessage(err), style = type.bodySmall, color = colors.warning, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.priority(1))
         }
-    }
-}
-
-@Composable
-private fun HeroIconWell(size: Dp) {
-    Box(
-        Modifier
-            .size(size)
-            .clip(RoundedCornerShape(InnovaTheme.shapes.large))
-            .background(InnovaTheme.colors.surfaceElevated),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(InnovaIcons.Media, null, tint = InnovaTheme.colors.primary, modifier = Modifier.size(size / 2))
     }
 }
 
@@ -480,7 +477,7 @@ private fun GlanceColumn(
 
 @Composable
 private fun GlanceItem(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(InnovaTheme.shapes.medium)
+    val shape = RoundedCornerShape(InnovaTheme.shapes.small)
     Box(
         modifier
             .fillMaxWidth()
@@ -528,7 +525,7 @@ private fun WeatherGlance(
                     )
                 }
                 val condition: @Composable (Modifier) -> Unit = { m ->
-                    Text(conditionLabel(report.current.condition), style = type.body, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = m)
+                    Text(conditionLabel(report.current.condition), style = type.body, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = m)
                 }
                 val riskLine: @Composable (Modifier) -> Unit = { m ->
                     if (risk != null) Text(risk.first, style = type.bodySmall, color = risk.second.color(), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = m)
@@ -588,9 +585,10 @@ private fun FuelGlance(state: UiState<BestFuel>, onClick: () -> Unit, onRetry: (
                         verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xxs),
                         itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
+                        // Number large and light, the unit smaller and dimmer (one text: "43,48 ₺").
                         Text(
-                            priceText(price.pricePerLiter),
-                            style = type.numeric.copy(fontSize = type.headline.fontSize * 1.25f, lineHeight = type.headline.lineHeight * 1.2f),
+                            priceAnnotated(price.pricePerLiter),
+                            style = type.numericLarge.copy(fontSize = type.headline.fontSize * 1.25f, lineHeight = type.headline.lineHeight * 1.2f),
                             color = colors.textPrimary,
                             maxLines = 1,
                             softWrap = false,

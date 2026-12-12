@@ -70,6 +70,29 @@ internal fun formatPriceNumber(price: BigDecimal): String {
 @Composable
 internal fun priceText(price: BigDecimal): String = stringResource(R.string.car_price_try, formatPriceNumber(price))
 
+/**
+ * "43,48 ₺" as one string (one semantic text) whose unit is smaller and dimmer than the number: v4 numerals are the
+ * hero, units are annotations.
+ */
+@Composable
+internal fun priceAnnotated(price: BigDecimal, unitScale: Float = 0.5f): androidx.compose.ui.text.AnnotatedString {
+    val full = priceText(price)
+    val number = formatPriceNumber(price)
+    val unitColor = com.innova.drive.core.design.theme.InnovaTheme.colors.textSecondary
+    return androidx.compose.ui.text.buildAnnotatedString {
+        append(full)
+        val i = full.indexOf(number)
+        val unitStart = if (i >= 0) i + number.length else full.length
+        if (unitStart < full.length) {
+            addStyle(
+                androidx.compose.ui.text.SpanStyle(fontSize = androidx.compose.ui.unit.TextUnit(unitScale, androidx.compose.ui.unit.TextUnitType.Em), color = unitColor, letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified),
+                unitStart,
+                full.length,
+            )
+        }
+    }
+}
+
 @Composable
 internal fun distanceText(meters: Double): String =
     if (meters < 1000) {

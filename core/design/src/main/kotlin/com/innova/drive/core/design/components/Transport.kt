@@ -31,7 +31,7 @@ enum class RepeatState { OFF, ALL, ONE }
 
 /**
  * Transport row: [shuffle] / previous / play-pause / next / [repeat].
- * Previous/next icons in `minTouch` boxes, play/pause `primaryControl` filled disc (compact: `minTouch`). Shuffle/repeat, active = `primary`.
+ * Previous/next plain icons in `minTouch` hit boxes, play/pause `primaryControl` neutral disc (compact: `minTouch`). Shuffle/repeat, active = accent.
  * Pass `null` for [shuffle]/[repeat] to hide those buttons (e.g. live radio).
  */
 @Composable
@@ -93,8 +93,8 @@ fun TransportControls(
 }
 
 /**
- * Circular play/pause: filled `primary` disc with `onPrimary` glyph (board 02); darkens while pressed, focus ring
- * while focused (rotary / D-pad). Shows an inline spinner while [loading].
+ * Circular play/pause, v4: a neutral `textPrimary` disc with a `background` glyph (the accent stays for state, not
+ * for the biggest control); dims while pressed, focus ring while focused (rotary / D-pad). Inline spinner while [loading].
  */
 @Composable
 fun PlayPauseButton(
@@ -109,7 +109,7 @@ fun PlayPauseButton(
     val source = remember { MutableInteractionSource() }
     val visuals = rememberInteractionVisuals(source)
     val label = stringResource(if (isPlaying) R.string.innova_pause else R.string.innova_play)
-    val fill by animatedStateColor(if (visuals.pressed && enabled) colors.primary.copy(alpha = 0.8f) else colors.primary, "playFill")
+    val fill by animatedStateColor(if (visuals.pressed && enabled) colors.textPrimary.copy(alpha = 0.78f) else colors.textPrimary, "playFill")
     Box(
         modifier
             .size(size)
@@ -124,16 +124,16 @@ fun PlayPauseButton(
         if (loading) {
             CircularProgressIndicator(
                 modifier = Modifier.size(size * 0.36f),
-                color = colors.onPrimary,
+                color = colors.background,
                 strokeWidth = 2.5.dp,
-                trackColor = colors.onPrimary.copy(alpha = 0f),
+                trackColor = colors.background.copy(alpha = 0f),
             )
         } else {
             Icon(
                 if (isPlaying) InnovaIcons.Pause else InnovaIcons.Play,
                 contentDescription = null,
-                tint = colors.onPrimary,
-                modifier = Modifier.size(size * 0.5f),
+                tint = colors.background,
+                modifier = Modifier.size(size * 0.46f),
             )
         }
     }

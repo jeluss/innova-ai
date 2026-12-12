@@ -197,6 +197,21 @@ class CarScreenshotTest {
         capture(name)
     }
 
+    private fun section(name: String, section: CarSection) {
+        show(CarNavState(section))
+        capture(name)
+    }
+
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun trip_800x390() = section("trip_800x390", CarSection.TRIP)
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun places_800x390() = section("places_800x390", CarSection.PLACES)
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun settings_800x390() = section("settings_800x390", CarSection.SETTINGS)
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun pharmacy_800x390() = section("pharmacy_800x390", CarSection.PHARMACY)
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun earthquakes_800x390() = section("earthquakes_800x390", CarSection.EARTHQUAKE)
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun homeDay_800x390() {
+        rule.setContent { TestCarApp(fakeDeps(), CarNavState(CarSection.HOME), FakePlayback(samplePlaying()), carDarkMode = false) }
+        capture("home_day_800x390")
+    }
+
     @Test fun homeDay_800x480() {
         rule.setContent { TestCarApp(fakeDeps(), CarNavState(CarSection.HOME), FakePlayback(samplePlaying()), carDarkMode = false) }
         capture("home_day_800x480")

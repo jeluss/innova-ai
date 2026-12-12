@@ -10,13 +10,18 @@ import androidx.compose.ui.unit.dp
  * INNOVA design tokens. The ONLY place colors, radii, spacing and touch sizes are defined.
  * Every module must read these through [InnovaTheme]; hard-coded colors are not allowed.
  *
+ * v4 palette (DESIGN.md "v4 — open, engineered"): neutral graphite greys with no blue cast, white text in three
+ * steps, ONE accent — signal amber — used sparingly (selection bars, active icons, progress, the single call to
+ * action), and red for warnings only. Amber is the colour of instrument-cluster illumination, stays legible in
+ * sunlight on a dark panel and never collides with the blue of Google Maps running next to us in Android Auto.
+ *
  * Contrast (WCAG 2.1 AA, verified by `TokensContrastTest`): every text colour (`textPrimary`, `textSecondary`,
  * `textTertiary`, `primary`, `success`, `warning`, `danger`) reaches ≥ 4.5:1 on `background`, `surface` and
  * `surfaceElevated` in both palettes; the focus ring reaches ≥ 3:1 on every resting surface.
  *
- * Elevation is tonal (shadows are invisible on dark head units): background → surface → surfaceElevated →
- * surfacePressed. Surfaces are filled, never stroked: content is grouped by spacing and alignment, and a screen
- * uses at most one or two filled surfaces (e.g. the media hero). [outline] is for hairline dividers only.
+ * Surfaces are flat. Content sits on `background` and is grouped by spacing, alignment and 1 dp [outline]
+ * hairlines; at most one elevated surface per screen (`surface` + hairline, never a gradient). `surfacePressed`
+ * is the brief neutral tone of a pressed control.
  */
 @Immutable
 data class InnovaColors(
@@ -24,8 +29,10 @@ data class InnovaColors(
     val surface: Color,
     val surfaceElevated: Color,
     val surfacePressed: Color,
+    /** 1 dp hairlines (dividers, baselines, outlined controls). */
     val outline: Color,
     val outlineStrong: Color,
+    /** The accent (signal amber). Use as light, not as fill: indicator bars, active icons, progress lines. */
     val primary: Color,
     val primaryMuted: Color,
     val onPrimary: Color,
@@ -33,15 +40,16 @@ data class InnovaColors(
     val textSecondary: Color,
     val textTertiary: Color,
     val success: Color,
+    /** Warnings (red family); the only status colour besides [danger]. */
     val warning: Color,
     val danger: Color,
     val scrim: Color,
     val isDark: Boolean,
-    /** Rotary / D-pad / keyboard focus ring (≥ 3:1 against every resting surface). */
+    /** Rotary / D-pad / keyboard focus ring (≥ 3:1 against every resting surface). Neutral, not the accent. */
     val focus: Color = primary,
-    /** Fill tint of a focused control, so focus is visible even without looking at the outline. */
+    /** Neutral tint of a focused control, so focus is visible even without looking at the outline. */
     val focusFill: Color = primaryMuted,
-    /** 1 dp top-edge highlight of raised panels (tonal elevation). Transparent in the light palette. */
+    /** Unused since v4 (no highlight lines); kept for source compatibility. */
     val surfaceHighlight: Color = Color.Transparent,
     /** Regulatory sign colours (speed-limit roundel). Identical in day and night: a sign looks like a sign. */
     val signRed: Color = Color(0xFFD7262E),
@@ -50,52 +58,55 @@ data class InnovaColors(
 )
 
 val DarkInnovaColors = InnovaColors(
-    background = Color(0xFF080C12),
-    surface = Color(0xFF111821),
-    surfaceElevated = Color(0xFF19222E),
-    surfacePressed = Color(0xFF243041),
-    outline = Color(0x1AFFFFFF),
-    outlineStrong = Color(0x33FFFFFF),
-    primary = Color(0xFF8AB4FF),
-    primaryMuted = Color(0x2E8AB4FF),
-    onPrimary = Color(0xFF08101E),
-    textPrimary = Color(0xFFF2F5F9),
-    textSecondary = Color(0xFFA9B6C7),
-    textTertiary = Color(0xFF8794A8),
-    success = Color(0xFF5BD1A0),
-    warning = Color(0xFFF0BC6A),
-    danger = Color(0xFFF2787F),
+    background = Color(0xFF0B0B0C),
+    surface = Color(0xFF151516),
+    surfaceElevated = Color(0xFF1D1D1F),
+    surfacePressed = Color(0xFF2A2A2D),
+    outline = Color(0x1CFFFFFF),
+    outlineStrong = Color(0x38FFFFFF),
+    primary = Color(0xFFFF9E2C),
+    primaryMuted = Color(0x24FF9E2C),
+    onPrimary = Color(0xFF0B0B0C),
+    textPrimary = Color(0xFFF2F2F2),
+    textSecondary = Color(0xFFA3A3A3),
+    textTertiary = Color(0xFF888888),
+    success = Color(0xFF4CC38A),
+    warning = Color(0xFFFF6B5E),
+    danger = Color(0xFFFF4A4A),
     scrim = Color(0xB3000000),
     isDark = true,
-    focus = Color(0xFFD6E4FF),
-    focusFill = Color(0x248AB4FF),
-    surfaceHighlight = Color(0x14FFFFFF),
-)
-
-val LightInnovaColors = InnovaColors(
-    background = Color(0xFFEEF1F5),
-    surface = Color(0xFFFFFFFF),
-    surfaceElevated = Color(0xFFE6EBF2),
-    surfacePressed = Color(0xFFD8DFE9),
-    outline = Color(0x1F0B1017),
-    outlineStrong = Color(0x3D0B1017),
-    primary = Color(0xFF2A5BC8),
-    primaryMuted = Color(0x1F2A5BC8),
-    onPrimary = Color(0xFFFFFFFF),
-    textPrimary = Color(0xFF0D131B),
-    textSecondary = Color(0xFF3F4C5E),
-    textTertiary = Color(0xFF566376),
-    success = Color(0xFF13744D),
-    warning = Color(0xFF8A5300),
-    danger = Color(0xFFB3261E),
-    scrim = Color(0x66000000),
-    isDark = false,
-    focus = Color(0xFF1D4FB8),
-    focusFill = Color(0x1A2A5BC8),
+    focus = Color(0xFFFFFFFF),
+    focusFill = Color(0x14FFFFFF),
     surfaceHighlight = Color.Transparent,
 )
 
-/** Corner radii: 8 / 12 / 16 dp only. */
+val LightInnovaColors = InnovaColors(
+    background = Color(0xFFF2F2F1),
+    surface = Color(0xFFFFFFFF),
+    surfaceElevated = Color(0xFFE9E9E8),
+    surfacePressed = Color(0xFFDCDCDB),
+    outline = Color(0x1F000000),
+    outlineStrong = Color(0x3D000000),
+    primary = Color(0xFF9A5200),
+    primaryMuted = Color(0x1F9A5200),
+    onPrimary = Color(0xFFFFFFFF),
+    textPrimary = Color(0xFF111111),
+    textSecondary = Color(0xFF474747),
+    textTertiary = Color(0xFF5E5E5E),
+    success = Color(0xFF11704A),
+    warning = Color(0xFFB03A2E),
+    danger = Color(0xFFB3261E),
+    scrim = Color(0x66000000),
+    isDark = false,
+    focus = Color(0xFF111111),
+    focusFill = Color(0x12000000),
+    surfaceHighlight = Color.Transparent,
+)
+
+/**
+ * Corner radii: 8 / 12 / 16 dp only. v4 uses [small] (8 dp) for controls, rows, artwork and the one elevated
+ * surface, and square edges for lines and bars; [medium] / [large] remain for source compatibility.
+ */
 @Immutable
 data class InnovaShapes(
     val small: Dp = 8.dp,

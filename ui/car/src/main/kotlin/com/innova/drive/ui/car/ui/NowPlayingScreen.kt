@@ -40,7 +40,7 @@ import com.innova.drive.ui.car.playback.CarPlayback
 import com.innova.drive.ui.car.playback.MediaIds
 import com.innova.drive.ui.car.state.CarStateHolders
 
-/** Now Playing: square art left, metadata right, seek + transport below (stacked on narrow canvases), ambient wash ≤ 12 %. */
+/** Now Playing: square art left, metadata right, seek + transport below (stacked on narrow canvases). Open, on the canvas. */
 @Composable
 internal fun NowPlayingScreen(holders: CarStateHolders, playback: CarPlayback) {
     val state by playback.state.collectAsState()
@@ -56,7 +56,6 @@ internal fun NowPlayingScreen(holders: CarStateHolders, playback: CarPlayback) {
         return
     }
     val art = if (lowData) null else state.artworkUri
-    val accent = rememberAmbientAccent(art)
 
     // Radio favourite: only when the station object is known locally (never invented).
     val stationId = MediaIds.radioStationId(state.mediaId)
@@ -66,7 +65,8 @@ internal fun NowPlayingScreen(holders: CarStateHolders, playback: CarPlayback) {
     val favoriteIds by radio.favoriteIds.collectAsState()
     val station = stationId?.let { id -> (favorites.orEmpty() + recents.orEmpty()).firstOrNull { it.id == id } }
 
-    BoxWithConstraints(Modifier.fillMaxSize().ambientWash(accent).padding(ScreenPadding)) {
+    // v4: no ambient wash or glow; the artwork is the only colour on the screen.
+    BoxWithConstraints(Modifier.fillMaxSize().padding(ScreenPadding)) {
         val sizes = InnovaTheme.sizes
         val gap = InnovaTheme.spacing.xl
         // The transport row (shuffle, prev, play, next, repeat) never shrinks below its touch targets; the artwork
@@ -135,7 +135,7 @@ internal fun NowPlayingScreen(holders: CarStateHolders, playback: CarPlayback) {
                     contentDescription = stringResource(com.innova.drive.core.design.R.string.innova_artwork),
                     fallbackIcon = if (state.isLive) InnovaIcons.Radio else InnovaIcons.Media,
                     modifier = Modifier.size(sideArt),
-                    cornerRadius = InnovaTheme.shapes.large,
+                    cornerRadius = InnovaTheme.shapes.small,
                 )
                 Spacer(Modifier.width(gap))
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
@@ -156,7 +156,7 @@ internal fun NowPlayingScreen(holders: CarStateHolders, playback: CarPlayback) {
                         contentDescription = stringResource(com.innova.drive.core.design.R.string.innova_artwork),
                         fallbackIcon = if (state.isLive) InnovaIcons.Radio else InnovaIcons.Media,
                         modifier = Modifier.size(artSize),
-                        cornerRadius = InnovaTheme.shapes.large,
+                        cornerRadius = InnovaTheme.shapes.small,
                     )
                     Spacer(Modifier.width(gap))
                     meta(Modifier.weight(1f))

@@ -37,10 +37,11 @@ import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 
 /**
- * List row: `listRow` tall (84 dp car / 56 dp phone), flat (no card, no stroke). Leading slot ([RowThumb],
+ * List row: `listRow` tall (84 dp car / 56 dp phone), on the canvas (no card, no fill). Leading slot ([RowThumb],
  * [Monogram] or [RowIcon]), title (car `titleSmall` 24 sp, wraps to two lines instead of truncating; phone `body`
  * medium), subtitle (car `bodySmall` 18 sp, phone `caption`), trailing value (`numeric`) + caption and/or chevron.
- * Selected = `surfaceElevated` fill; playing = `primary` title + equalizer glyph.
+ * v4: selected = 3 dp accent bar on the leading edge (no fill); playing = accent title + equalizer glyph; pressed =
+ * neutral tone; focused = ring. [divider] draws a 1 dp hairline under the row (default: on the car).
  */
 @Composable
 fun ListRow(
@@ -57,29 +58,32 @@ fun ListRow(
     playing: Boolean = false,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
+    /** Hairline under the row; null = on the car surface only. */
+    divider: Boolean? = null,
 ) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     val car = isCarSurface()
-    val shape = RoundedCornerShape(if (car) InnovaTheme.shapes.medium else InnovaTheme.shapes.small)
+    val shape = RoundedCornerShape(InnovaTheme.shapes.small)
     val highlighted = selected
     val minHeight = InnovaTheme.sizes.listRow
     val base = modifier
         .fillMaxWidth()
         .defaultMinSize(minHeight = minHeight)
-        .clip(shape)
+        .then(if (divider ?: car) Modifier.hairlineEdge(LineEdge.BOTTOM) else Modifier)
+        .selectionBar(highlighted, LineEdge.START, width = 3.dp, length = 0.6f)
         .semantics { this.selected = highlighted || playing }
     val clickable = if (onClick != null) {
         base.innovaClickable(
             enabled = enabled,
             shape = shape,
-            baseColor = if (highlighted) colors.surfaceElevated else Color.Transparent,
+            baseColor = Color.Transparent,
             role = Role.Button,
             interactionSource = remember { MutableInteractionSource() },
             onClick = onClick,
         )
     } else {
-        base.background(if (highlighted) colors.surfaceElevated else Color.Transparent, shape)
+        base
     }
     Row(
         clickable.padding(horizontal = if (car) InnovaTheme.spacing.l else InnovaTheme.spacing.m, vertical = InnovaTheme.spacing.s),
@@ -139,7 +143,7 @@ fun ListRow(
     }
 }
 
-/** Rounded (8 dp) thumbnail with artwork (56 dp car, 48 dp phone), falling back to [fallbackIcon]. */
+/** Rounded (8 dp) thumbnail with artwork (56 dp car, 48 dp phone), falling back to [fallbackIcon]. Artwork keeps its corners. */
 @Composable
 fun RowThumb(model: Any?, fallbackIcon: ImageVector, modifier: Modifier = Modifier) {
     Artwork(
@@ -151,18 +155,15 @@ fun RowThumb(model: Any?, fallbackIcon: ImageVector, modifier: Modifier = Modifi
     )
 }
 
-/** Filled rounded well (48 dp car, 40 dp phone) holding an outline icon, for setting/category rows. */
+/**
+ * Leading icon for setting / category rows, v4: the outline icon stands alone (no well) in a fixed slot so titles
+ * align; `textSecondary` by default, a status colour when it carries meaning.
+ */
 @Composable
-fun RowIcon(icon: ImageVector, modifier: Modifier = Modifier, tint: Color = InnovaTheme.colors.primary) {
+fun RowIcon(icon: ImageVector, modifier: Modifier = Modifier, tint: Color = InnovaTheme.colors.textSecondary) {
     val car = isCarSurface()
-    Box(
-        modifier
-            .size(if (car) 48.dp else 40.dp)
-            .clip(RoundedCornerShape(InnovaTheme.shapes.medium))
-            .background(InnovaTheme.colors.surfaceElevated),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(if (car) 26.dp else InnovaTheme.sizes.iconSmall + 2.dp))
+    Box(modifier.size(if (car) 40.dp else 32.dp), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(if (car) 28.dp else InnovaTheme.sizes.iconSmall + 2.dp))
     }
 }
 
@@ -195,7 +196,7 @@ fun SwitchRow(
                     checkedTrackColor = colors.primary,
                     checkedBorderColor = colors.primary,
                     uncheckedThumbColor = colors.textSecondary,
-                    uncheckedTrackColor = colors.surfaceElevated,
+                    uncheckedTrackColor = colors.background.copy(alpha = 0f),
                     uncheckedBorderColor = colors.outlineStrong,
                 ),
             )

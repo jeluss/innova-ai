@@ -1,5 +1,8 @@
 package com.innova.drive.ui.car.ui
 
+import com.innova.drive.core.design.components.LineEdge
+import com.innova.drive.core.design.components.hairlineEdge
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
@@ -54,12 +57,12 @@ internal fun PlacesScreen(state: PlacesScreenState) {
                         else -> 3
                     },
                 ),
-                horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
-                verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
+                // A menu in columns: icon + label entries over hairlines, not a grid of tiles.
+                horizontalArrangement = Arrangement.spacedBy(GroupGap),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(CategoryOrder) { cat ->
-                    Tile(placeCategoryIcon(cat), placeCategoryLabel(cat), onClick = { state.open(cat) }, compact = true)
+                    Tile(placeCategoryIcon(cat), placeCategoryLabel(cat), onClick = { state.open(cat) }, compact = true, modifier = Modifier.hairlineEdge(LineEdge.BOTTOM))
                 }
             }
         } else {
@@ -92,7 +95,7 @@ private fun PlaceRow(place: Place, onNavigate: () -> Unit) {
         trailingCaptionColor = open?.let { if (it) colors.success else colors.danger },
         onClick = onNavigate,
         trailingContent = {
-            InnovaIconButton(InnovaIcons.Navigate, stringResource(R.string.car_navigate), onClick = onNavigate, tint = colors.primary)
+            InnovaIconButton(InnovaIcons.Navigate, stringResource(R.string.car_navigate), onClick = onNavigate, tint = colors.textPrimary)
         },
     )
 }

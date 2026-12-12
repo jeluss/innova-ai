@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.theme.InnovaTheme
 
 /**
- * Flat information block (no card, no stroke): a tinted outline icon, a `titleSmall` title and [content] aligned
+ * Flat information block (no card, no stroke): an outline icon (neutral unless it carries a status), a `titleSmall` title and [content] aligned
  * under the title. Blocks are grouped by spacing ([GroupGap]) instead of outlines.
  */
 @Composable
@@ -28,7 +28,7 @@ internal fun InfoBlock(
     icon: ImageVector,
     title: String,
     modifier: Modifier = Modifier,
-    tint: Color = InnovaTheme.colors.primary,
+    tint: Color = InnovaTheme.colors.textSecondary,
     titleColor: Color = InnovaTheme.colors.textPrimary,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
@@ -62,7 +62,7 @@ internal fun Stat(label: String, value: String, modifier: Modifier = Modifier, l
     Column(modifier) {
         Text(label, style = type.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(value, style = if (large) type.numericLarge else type.numeric, color = colors.textPrimary, maxLines = 1, softWrap = false)
+            Text(value, style = if (large) type.numericLarge else type.numeric.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = colors.textPrimary, maxLines = 1, softWrap = false)
             if (unit != null) {
                 Spacer(Modifier.width(InnovaTheme.spacing.xs))
                 Text(unit, style = type.body, color = colors.textSecondary, maxLines = 1, modifier = Modifier.padding(bottom = if (large) 8.dp else 2.dp))

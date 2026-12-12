@@ -194,7 +194,7 @@ internal fun TvScreen(
                                         onNext = { state.step(1) },
                                     )
                                 } else {
-                                    LiveBadge(Modifier.align(Alignment.TopEnd).padding(InnovaTheme.spacing.m))
+                                    LiveBadge(Modifier.align(Alignment.TopEnd).padding(InnovaTheme.spacing.m).then(VideoOverlayLabel))
                                     if (!epgRoom && !nameRow) {
                                         FloatingControl(
                                             if (ch.isFavorite) InnovaIcons.Star else InnovaIcons.StarBorder,
@@ -275,12 +275,12 @@ private fun BoxScope.FullscreenOverlay(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f, fill = false)
-                    .clip(RoundedCornerShape(InnovaTheme.shapes.medium))
+                    .clip(RoundedCornerShape(InnovaTheme.shapes.small))
                     .background(colors.surfaceElevated.copy(alpha = 0.88f))
                     .padding(horizontal = InnovaTheme.spacing.l, vertical = InnovaTheme.spacing.s),
             )
             Spacer(Modifier.width(InnovaTheme.spacing.m))
-            LiveBadge()
+            LiveBadge(VideoOverlayLabel)
         }
         Row(
             Modifier.align(Alignment.BottomCenter).padding(bottom = InnovaTheme.spacing.l),

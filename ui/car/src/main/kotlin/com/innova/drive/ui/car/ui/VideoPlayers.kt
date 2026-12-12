@@ -155,7 +155,7 @@ internal fun StreamVideoPlayer(
         }
     }
 
-    val shape = RoundedCornerShape(if (rounded) InnovaTheme.shapes.medium else 0.dp)
+    val shape = RoundedCornerShape(if (rounded) InnovaTheme.shapes.small else 0.dp)
     Box(modifier.clip(shape).background(colors.background), contentAlignment = Alignment.Center) {
         if (failed) {
             StreamErrorPanel(lastError, onRetry = {
@@ -190,7 +190,7 @@ internal fun StreamVideoPlayer(
             if (overlay != null) {
                 overlay(playing, toggle)
             } else {
-                if (live) LiveBadge(Modifier.align(Alignment.TopEnd).padding(InnovaTheme.spacing.m))
+                if (live) LiveBadge(Modifier.align(Alignment.TopEnd).padding(InnovaTheme.spacing.m).then(VideoOverlayLabel))
                 Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(InnovaTheme.spacing.s)) {
                     PlayPauseButton(isPlaying = playing, onClick = toggle, size = InnovaTheme.sizes.minTouch)
                 }
@@ -244,5 +244,11 @@ internal fun YouTubeVideoPlayer(
         onStart()
         p.loadVideo(videoId, startSeconds)
     }
-    AndroidView(factory = { view }, modifier = modifier.clip(RoundedCornerShape(InnovaTheme.shapes.medium)))
+    AndroidView(factory = { view }, modifier = modifier.clip(RoundedCornerShape(InnovaTheme.shapes.small)))
 }
+
+/** Backing for a small label drawn over video (legible on any frame): `background` at 82 %, radius 8. */
+internal val VideoOverlayLabel: Modifier
+    @androidx.compose.runtime.Composable get() = Modifier
+        .background(InnovaTheme.colors.background.copy(alpha = 0.82f), RoundedCornerShape(InnovaTheme.shapes.small))
+        .padding(horizontal = InnovaTheme.spacing.s, vertical = InnovaTheme.spacing.xs)

@@ -1,5 +1,9 @@
 package com.innova.drive.ui.car.ui
 
+import androidx.compose.ui.text.font.FontWeight
+import com.innova.drive.core.design.components.LineEdge
+import com.innova.drive.core.design.components.hairlineEdge
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -34,7 +38,7 @@ import com.innova.drive.core.design.components.InnovaChip
 import com.innova.drive.core.design.components.InnovaIconButton
 import com.innova.drive.core.design.components.ListRow
 import com.innova.drive.core.design.components.Monogram
-import com.innova.drive.core.design.components.Panel
+import com.innova.drive.core.design.components.VerticalHairline
 import com.innova.drive.core.design.components.PrimaryButton
 import com.innova.drive.core.design.components.SegmentedTab
 import com.innova.drive.core.design.components.SegmentedTabs
@@ -98,17 +102,19 @@ internal fun FuelScreen(state: FuelScreenState) {
                 val route: (FuelStation) -> Unit = { st -> navigate(NavigationTarget(st.name, st.location, st.address)) }
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     if (maxWidth >= SplitMinWidth) {
+                        // List | hairline | detail: the detail is an open column, not a card.
                         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(GroupGap)) {
                             LazyColumn(Modifier.weight(0.58f).fillMaxHeight()) {
                                 items(list, key = { it.id }) { station ->
                                     StationRow(station, fuelType, selected = station.id == selectedId) { state.select(station.id) }
                                 }
                             }
-                            Panel(Modifier.weight(0.42f).fillMaxHeight(), radius = InnovaTheme.shapes.large, contentPadding = PaddingValues(InnovaTheme.spacing.l)) {
+                            VerticalHairline()
+                            Column(Modifier.weight(0.42f).fillMaxHeight().padding(vertical = InnovaTheme.spacing.s)) {
                                 if (selected == null) {
                                     EmptyView(stringResource(R.string.car_fuel_select_station), icon = InnovaIcons.Fuel)
                                 } else {
-                                    StationDetail(selected, onRoute = { route(selected) })
+                                    StationDetail(selected, fuelType, onRoute = { route(selected) })
                                 }
                             }
                         }
@@ -133,39 +139,48 @@ internal fun FuelScreen(state: FuelScreenState) {
 
 private val SplitMinWidth = 720.dp
 
-/** Selected station on narrow panels: every fuel's price in a row, then the update time and the route button. */
+/**
+ * Selected station on narrow panels: every fuel's price and the update time on the left, "Rota" on the right, so the
+ * route stays on screen on short canvases (800×390 / CN7). The price kind is already on the row above.
+ */
 @Composable
 private fun InlineDetail(station: FuelStation, fuelType: FuelType, onRoute: () -> Unit) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
-    Column(
-        Modifier.fillMaxWidth().padding(start = InnovaTheme.spacing.l, end = InnovaTheme.spacing.l, top = InnovaTheme.spacing.s, bottom = InnovaTheme.spacing.l),
-        verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
+    val compact = InnovaTheme.sizes.compact
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .hairlineEdge(LineEdge.BOTTOM)
+            .padding(start = InnovaTheme.spacing.l, end = InnovaTheme.spacing.xs, top = InnovaTheme.spacing.s, bottom = InnovaTheme.spacing.m),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xl)) {
-            FuelType.entries.forEach { t ->
-                val price = station.priceFor(t)
-                Column {
-                    Text(fuelTypeLabel(t), style = type.bodySmall, color = colors.textSecondary, maxLines = 1, softWrap = false)
-                    if (price != null) {
-                        Text(priceText(price.pricePerLiter), style = type.numeric, color = if (t == fuelType) colors.textPrimary else colors.textSecondary, maxLines = 1, softWrap = false)
-                    } else {
-                        Text(stringResource(R.string.car_fuel_no_price), style = type.bodySmall, color = colors.textTertiary, maxLines = 2)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xs)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(if (compact) InnovaTheme.spacing.l else InnovaTheme.spacing.xl)) {
+                FuelType.entries.forEach { t ->
+                    val price = station.priceFor(t)
+                    Column {
+                        Text(fuelTypeLabel(t), style = type.bodySmall, color = colors.textSecondary, maxLines = 1, softWrap = false)
+                        if (price != null) {
+                            Text(
+                                priceText(price.pricePerLiter),
+                                style = type.numeric.copy(fontWeight = FontWeight.Normal),
+                                color = if (t == fuelType) colors.textPrimary else colors.textSecondary,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        } else {
+                            Text(stringResource(R.string.car_fuel_no_price), style = type.bodySmall, color = colors.textTertiary, maxLines = 2)
+                        }
                     }
                 }
             }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val price = station.priceFor(fuelType)
-            Column(Modifier.weight(1f)) {
-                if (price != null) {
-                    if (price.kind != PriceKind.STATION) InfoPill(priceKindLabel(price.kind))
-                    Text(stringResource(R.string.car_fuel_updated, updatedText(price.updatedAt)), style = type.caption, color = colors.textTertiary, maxLines = 2)
-                }
+            station.priceFor(fuelType)?.let { price ->
+                Text(stringResource(R.string.car_fuel_updated, updatedText(price.updatedAt)), style = type.caption, color = colors.textTertiary, maxLines = 1)
             }
-            Spacer(Modifier.width(InnovaTheme.spacing.l))
-            PrimaryButton(stringResource(R.string.car_fuel_route), onClick = onRoute, icon = InnovaIcons.Navigate)
         }
+        Spacer(Modifier.width(InnovaTheme.spacing.m))
+        PrimaryButton(stringResource(R.string.car_fuel_route), onClick = onRoute, icon = InnovaIcons.Navigate)
     }
 }
 
@@ -190,39 +205,55 @@ internal fun StationRow(station: FuelStation, fuelType: FuelType, selected: Bool
     )
 }
 
+/** Wide panels: the selected station as an open column — name, the selected fuel's price as the dominant number, the other fuels, route. */
 @Composable
-private fun StationDetail(station: FuelStation, onRoute: () -> Unit) {
+private fun StationDetail(station: FuelStation, fuelType: FuelType, onRoute: () -> Unit) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Monogram(station.brandDisplayName ?: station.name)
-                Spacer(Modifier.width(InnovaTheme.spacing.m))
-                Column(Modifier.weight(1f)) {
-                    Text(station.name, style = type.titleSmall, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        listOfNotNull(distanceText(station.distanceMeters), station.address).joinToString(" • "),
-                        style = type.bodySmall,
-                        color = colors.textSecondary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            Text(station.name, style = type.title, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                listOfNotNull(distanceText(station.distanceMeters), station.address).joinToString(" • "),
+                style = type.bodySmall,
+                color = colors.textSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val main = station.priceFor(fuelType)
+            if (main != null) {
+                Spacer(Modifier.height(InnovaTheme.spacing.m))
+                Text(fuelTypeLabel(fuelType), style = type.bodySmall, color = colors.textSecondary, maxLines = 1)
+                Text(priceAnnotated(main.pricePerLiter), style = type.numericLarge, color = colors.textPrimary, maxLines = 1, softWrap = false)
+                PriceMeta(main)
             }
             Spacer(Modifier.height(InnovaTheme.spacing.m))
-            FuelType.entries.forEachIndexed { i, t ->
-                if (i > 0) Hairline()
-                PriceLine(t, station.priceFor(t))
+            FuelType.entries.filter { it != fuelType || main == null }.forEach { t ->
+                Hairline()
+                val p = station.priceFor(t)
+                // Kind and time once: other fuels repeat them only when they differ from the main price.
+                PriceLine(t, p, showMeta = p != null && (main == null || p.kind != main.kind || p.updatedAt != main.updatedAt))
             }
         }
         Spacer(Modifier.height(InnovaTheme.spacing.s))
-        PrimaryButton(stringResource(R.string.car_fuel_route), onClick = onRoute, icon = InnovaIcons.Navigate, modifier = Modifier.fillMaxWidth())
+        PrimaryButton(stringResource(R.string.car_fuel_route), onClick = onRoute, icon = InnovaIcons.Navigate)
+    }
+}
+
+/** Kind tag (averages) or update time (station prices) of one price. */
+@Composable
+private fun PriceMeta(price: FuelPrice) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (price.kind != PriceKind.STATION) {
+            InfoPill(priceKindLabel(price.kind))
+            Spacer(Modifier.width(InnovaTheme.spacing.s))
+        }
+        Text(stringResource(R.string.car_fuel_updated, updatedText(price.updatedAt)), style = InnovaTheme.typography.caption, color = InnovaTheme.colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun PriceLine(type: FuelType, price: FuelPrice?) {
+private fun PriceLine(type: FuelType, price: FuelPrice?, showMeta: Boolean = true) {
     val colors = InnovaTheme.colors
     val typo = InnovaTheme.typography
     val zone = LocalCarZone.current
@@ -236,14 +267,6 @@ private fun PriceLine(type: FuelType, price: FuelPrice?) {
                 Text(stringResource(R.string.car_fuel_no_price), style = typo.bodySmall, color = colors.textTertiary, maxLines = 1)
             }
         }
-        if (price != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (price.kind != PriceKind.STATION) {
-                    InfoPill(priceKindLabel(price.kind))
-                    Spacer(Modifier.width(InnovaTheme.spacing.s))
-                }
-                Text(stringResource(R.string.car_fuel_updated, updatedText(price.updatedAt)), style = typo.caption, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
+        if (price != null && showMeta) PriceMeta(price)
     }
 }

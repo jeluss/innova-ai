@@ -37,7 +37,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.theme.InnovaTheme
 
-/** 3 dp track in `outlineStrong`, `primary` fill. [progress] in 0..1. */
+/** 2 dp line: hairline track in `outline`, accent fill (square ends). [progress] in 0..1. */
 @Composable
 fun ThinProgressBar(progress: Float, modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
@@ -45,12 +45,11 @@ fun ThinProgressBar(progress: Float, modifier: Modifier = Modifier) {
     Canvas(
         modifier
             .fillMaxWidth()
-            .height(3.dp)
+            .height(2.dp)
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(p, 0f..1f) },
     ) {
-        val r = CornerRadius(size.height / 2, size.height / 2)
-        drawRoundRect(colors.outlineStrong, cornerRadius = r)
-        if (p > 0f) drawRoundRect(colors.primary, size = Size(size.width * p, size.height), cornerRadius = r)
+        drawRect(colors.outline)
+        if (p > 0f) drawRect(colors.primary, size = Size(size.width * p, size.height))
     }
 }
 
@@ -61,16 +60,16 @@ fun ThinProgressBar(progress: Float, modifier: Modifier = Modifier) {
 @Composable
 fun ThinProgressBar(progress: () -> Float, modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
-    Canvas(modifier.fillMaxWidth().height(3.dp)) {
+    Canvas(modifier.fillMaxWidth().height(2.dp)) {
         val p = progress().coerceIn(0f, 1f)
-        val r = CornerRadius(size.height / 2, size.height / 2)
-        drawRoundRect(colors.outlineStrong, cornerRadius = r)
-        if (p > 0f) drawRoundRect(colors.primary, size = Size(size.width * p, size.height), cornerRadius = r)
+        drawRect(colors.outline)
+        if (p > 0f) drawRect(colors.primary, size = Size(size.width * p, size.height))
     }
 }
 
 /**
- * Seek bar: thin 3 dp track, 10 dp thumb only while dragging (or focused), elapsed/total times below.
+ * Seek bar: thin 2 dp line (hairline track, accent fill), 10 dp thumb only while dragging (or focused), tabular
+ * elapsed/total times below.
  * Tap or drag to seek. [durationMs] <= 0 renders a disabled bar.
  */
 @Composable
@@ -141,20 +140,20 @@ fun Seekbar(
         ) {
             val showThumb = dragFraction != null || visuals.focused
             Canvas(Modifier.fillMaxWidth().height(12.dp)) {
-                val trackH = 3.dp.toPx()
+                val trackH = 2.dp.toPx()
                 val y = size.height / 2
-                val r = CornerRadius(trackH / 2, trackH / 2)
-                drawRoundRect(colors.outlineStrong, topLeft = Offset(0f, y - trackH / 2), size = Size(size.width, trackH), cornerRadius = r)
-                drawRoundRect(colors.primary, topLeft = Offset(0f, y - trackH / 2), size = Size(size.width * fraction, trackH), cornerRadius = r)
+                drawRect(colors.outlineStrong, topLeft = Offset(0f, y - trackH / 2), size = Size(size.width, trackH))
+                drawRect(colors.primary, topLeft = Offset(0f, y - trackH / 2), size = Size(size.width * fraction, trackH))
                 if (showThumb) drawCircle(colors.primary, radius = 5.dp.toPx(), center = Offset(size.width * fraction, y))
             }
         }
         if (showTimes) {
             Row(Modifier.fillMaxWidth()) {
                 val shownPos = dragFraction?.let { (it * durationMs).toLong() } ?: positionMs
-                Text(formatDuration(shownPos), style = InnovaTheme.typography.caption, color = colors.textSecondary)
+                val times = InnovaTheme.typography.caption.copy(fontFeatureSettings = "tnum")
+                Text(formatDuration(shownPos), style = times, color = colors.textSecondary)
                 Spacer(Modifier.weight(1f))
-                Text(if (durationMs > 0) formatDuration(durationMs) else "", style = InnovaTheme.typography.caption, color = colors.textSecondary)
+                Text(if (durationMs > 0) formatDuration(durationMs) else "", style = times, color = colors.textTertiary)
             }
         }
     }

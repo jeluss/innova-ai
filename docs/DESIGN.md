@@ -1,4 +1,79 @@
-# INNOVA Design Language (derived from the 6 reference boards)
+# INNOVA Design Language
+
+## v4 — open, engineered (2026-12-12) — supersedes every conflicting rule further down
+
+User feedback: "arayüzü biraz daha modern ve teknolojik bi hale getirebilir miyiz, fazla box kullanmamaya çalış"; the
+previous UI read as "box soup" and as "made by an AI". v4 is designed like a restrained OEM head unit (Porsche Taycan,
+Polestar 2, BMW iDrive 9, Volvo): neutral, flat, engineered, typography does the work. Car and phone follow the same
+text. Hard constraints are unchanged (CN7 compact tier, Home never scrolls, rail "Tümü", 56 dp targets in the compact
+tier, no ellipsized labels where `CarTextOverflowTest` forbids it, safety UI behaviour, short Turkish copy).
+
+**Palette (`Tokens.kt`).** Neutral graphite with no blue cast: dark `background` #0B0B0C, `surface` #151516,
+`surfaceElevated` #1D1D1F, `surfacePressed` #2A2A2D; light #F2F2F1 / #FFFFFF / #E9E9E8 / #DCDCDB. Text is white (dark) /
+near-black (light) in three steps (`textPrimary` #F2F2F2, `textSecondary` #A3A3A3, `textTertiary` #888888 on dark).
+ONE accent: **signal amber** (`primary` #FF9E2C dark, #9A5200 light). Why amber: it is the colour of instrument-cluster
+illumination, reads instantly in sunlight on a dark panel, is easy on night vision, and never collides with the blue
+of Google Maps running beside us in Android Auto split screen. Red (`warning` #FF6B5E, `danger` #FF4A4A) is for warnings
+only; `success` green only for true positives (on-duty pharmacy, open place). `AlertTone.INFO` is neutral grey.
+The focus ring is neutral white (dark) / near-black (light), never the accent.
+
+**Where the accent may appear** (and nowhere else): the selection bar of the rail / tabs / list row, the selected
+filter's label, active icons (selected rail icon, shuffle/repeat on, favourite star), progress and seek lines, the one
+call-to-action button of a screen (`PrimaryButton`: "Rota", "Radyoyu aç", "Park yerini kaydet"), the compass needle.
+Decorative icons, section icons, weather icons and per-row actions are neutral.
+
+**Surfaces.** Content sits on the canvas. Grouping is done with spacing, alignment, typography and 1 dp hairlines
+(`outline` ≈ 11 % white / 12 % black; `Hairline`, `VerticalHairline`, `Modifier.hairlineEdge`). At most one raised
+surface per screen (`Panel(elevated = true)`: `surface` tone + hairline, flat, never a gradient) — e.g. the mini player.
+`Panel()` without `elevated` draws nothing. No glows, no radial/ambient gradients, no blur, no shadows, no tinted icon
+circles, no pastel accent washes. Labels over video or thumbnails get a small `background`-at-82 % backing (legibility,
+not decoration).
+
+**Radii.** 8 dp (`shapes.small`) for controls, rows, artwork and the one raised surface; square ends for lines and
+bars. `shapes.medium` / `large` stay in the token set for source compatibility but are not used by v4 components.
+
+**Typography.** Numbers are the hero: large numerals (`display`, `numericLarge`, `numericHero`) are Light, tabular
+(`tnum`) and tightly tracked (−1 … −2 sp); units are smaller and dimmer than the value (`43,48` + small grey `₺`, one
+text). Text uses Normal / Medium only. Small labels are sentence case (`overline` is Normal, 0.2 sp) — no decorative
+uppercase captions. Keep to 3–4 visible size steps per screen: hero numeral, title, body, caption. Status-bar clock and
+temperature in Light tabular digits.
+
+**Selection, press, focus.** Selected = accent text/icon + a thin accent bar (rail: 3 dp on the rail's leading edge;
+tabs: 3 dp under the label on the row's hairline baseline; list rows: 3 dp on the leading edge; filters: 2 dp under the
+label). Pressed = brief neutral `surfacePressed` tone. Focused (rotary / D-pad) = 3 dp neutral ring with a background
+gap + `focusFill` (white 8 %), always clearly visible. Disabled = 38 % alpha. Visuals may be lighter than the hit area:
+every target keeps `minTouch` (76 dp car / 56 dp compact / 48 dp phone) through invisible padding.
+
+**Components (core:design).**
+- `NavRail` / `NavRailItem`: icons on the canvas, hairline on the rail's end edge, selected = amber icon + edge bar.
+- `SegmentedTabs`: text tabs at natural width, left-aligned, over one hairline baseline; scroll when they do not fit.
+- `InnovaChip`: text (+ icon) toggle, no pill; selected = amber label + 2 dp underline.
+- `ListRow`: no fill ever; hairline under each row on the car (`divider` param); selected = leading amber bar.
+- `RowIcon`, `Tile`, `TintedIconCircle`: icons stand alone (no wells, no circles). `ShortcutItem` (new): inline icon +
+  one-word label (Home dock, Tümü menu, any launcher list); `shortcutItemWidth()` for fitting.
+- `Monogram`: two letters in a hairline square. `InfoPill`: hairline tag, no fill. `LiveBadge`: red dot + "CANLI".
+- `PrimaryButton`: the one amber CTA (label wraps to two lines before it would ellipsize). `SecondaryButton`: hairline
+  outline, no fill. `GhostButton`: amber text. `InnovaIconButton(filled = true)`: hairline ring, not a filled circle.
+- `PlayPauseButton`: neutral white (dark) / black (light) disc; prev/next are plain icons.
+- `ThinProgressBar` / `Seekbar`: 2 dp square line, hairline track, amber fill; tabular times.
+- `Modifier.selectionBar(...)`, `Modifier.hairlineEdge(...)`, `VerticalHairline()`: draw-phase lines (no layout, no
+  recomposition while they fade).
+
+**Layout.** Strict grid with deliberate asymmetry and one dominant element per screen. Home: media hero left
+(artwork + title + transport on the canvas, amber progress line along its bottom edge) | vertical hairline | glance
+column (speed sign, Light temperature numeral, Light fuel price); a hairline, then a left-aligned dock of inline
+shortcuts ending in "Tümü". Tümü / Yakındaki yerler: a menu in columns (icon + label over hairlines), not a tile grid.
+Fuel: text tabs + sort toggle; station rows over hairlines; 800×390 / CN7: the selected station opens in place with
+prices left and "Rota" right (kind shown once, on the row); wide: list | hairline | detail column with the selected
+fuel's price as the dominant numeral and kind/time shown once. Weather: Light hero temperature, hourly strip as an
+open band between hairlines. Depremler: the magnitude is the row's Light numeral (red only from M 4), no box.
+
+**Motion.** 120–220 ms colour/opacity fades of indicators and press tones only; `reduceAnimations` snaps. No infinite
+transitions, no shimmer.
+
+---
+
+## v3 (2026-11, derived from the 6 reference boards) — kept for history; v4 above wins on conflict
 
 **Premium OEM HMI, not box soup.** Flat dark background; content is grouped by spacing, not borders. At most one
 or two filled surfaces per screen (the media hero, a detail pane, the hourly strip) and none of them stroked. Lists

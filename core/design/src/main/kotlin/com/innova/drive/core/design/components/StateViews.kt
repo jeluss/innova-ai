@@ -60,8 +60,8 @@ fun LoadingSkeleton(modifier: Modifier = Modifier, rows: Int = 4, withLeading: B
                     Spacer(Modifier.width(InnovaTheme.spacing.m))
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.fillMaxWidth(if (i % 2 == 0) 0.55f else 0.4f).height(12.dp).clip(RoundedCornerShape(4.dp)).background(block))
-                    Box(Modifier.fillMaxWidth(0.3f).height(10.dp).clip(RoundedCornerShape(4.dp)).background(block.copy(alpha = 0.6f)))
+                    Box(Modifier.fillMaxWidth(if (i % 2 == 0) 0.55f else 0.4f).height(12.dp).clip(RoundedCornerShape(InnovaTheme.shapes.small)).background(block))
+                    Box(Modifier.fillMaxWidth(0.3f).height(10.dp).clip(RoundedCornerShape(InnovaTheme.shapes.small)).background(block.copy(alpha = 0.6f)))
                 }
             }
         }
@@ -92,7 +92,7 @@ fun MessageView(
     val compact = InnovaTheme.sizes.compact
     val block: @Composable () -> Unit = {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = if (car) 560.dp else 420.dp)) {
-            TintedIconCircle(icon, tone, size = if (compact) 44.dp else if (car) 64.dp else 48.dp)
+            TintedIconCircle(icon, tone, size = if (compact) 40.dp else if (car) 56.dp else 44.dp)
             Spacer(Modifier.height(if (compact) InnovaTheme.spacing.s else InnovaTheme.spacing.m))
             Text(
                 title,
@@ -167,7 +167,7 @@ fun MissingKeyView(service: ApiService, modifier: Modifier = Modifier, invalid: 
     )
 }
 
-/** "Son güncelleme 14:26 • çevrimdışı" caption in `warning`. */
+/** "Son güncelleme 14:26 • çevrimdışı" caption: `warning` icon, `textSecondary` text. */
 @Composable
 fun StaleDataCaption(
     fetchedAt: Instant,
@@ -182,7 +182,7 @@ fun StaleDataCaption(
         Text(
             stringResource(if (offline) R.string.innova_stale_caption_offline else R.string.innova_stale_caption, time),
             style = InnovaTheme.typography.caption,
-            color = InnovaTheme.colors.warning,
+            color = InnovaTheme.colors.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

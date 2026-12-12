@@ -1,5 +1,8 @@
 package com.innova.drive.ui.car.ui
 
+import com.innova.drive.core.design.components.LineEdge
+import com.innova.drive.core.design.components.hairlineEdge
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -90,7 +93,8 @@ internal fun WeatherScreen(state: WeatherScreenState, trip: TripScreenState) {
                     road(Modifier.fillMaxWidth())
                 }
                 if (w.data.hourly.isNotEmpty()) {
-                    Panel(Modifier.fillMaxWidth(), radius = InnovaTheme.shapes.large, contentPadding = androidx.compose.foundation.layout.PaddingValues(InnovaTheme.spacing.l)) {
+                    // An open band between hairlines, not a card.
+                    Column(Modifier.fillMaxWidth().hairlineEdge(LineEdge.TOP).hairlineEdge(LineEdge.BOTTOM).padding(vertical = InnovaTheme.spacing.l)) {
                         GroupLabel(stringResource(R.string.car_weather_hourly))
                         HourlyStrip(w.data.hourly, count = hourCount, large = true)
                     }
@@ -118,11 +122,11 @@ private fun CurrentBlock(report: WeatherReport, modifier: Modifier) {
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(conditionIcon(c.condition, c.isDay), null, tint = colors.primary, modifier = Modifier.size(64.dp))
+            Icon(conditionIcon(c.condition, c.isDay), null, tint = colors.textSecondary, modifier = Modifier.size(56.dp))
             Spacer(Modifier.width(InnovaTheme.spacing.l))
             Text(stringResource(R.string.car_temp_c, c.temperatureC.roundToInt()), style = type.numericHero, color = colors.textPrimary, maxLines = 1, softWrap = false)
         }
-        Text(conditionLabel(c.condition), style = type.title, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(conditionLabel(c.condition), style = type.title.copy(fontWeight = type.body.fontWeight), color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(InnovaTheme.spacing.xs))
         c.apparentTemperatureC?.let { BlockLine(stringResource(R.string.car_weather_feels, stringResource(R.string.car_temp, it.roundToInt()))) }
         c.humidityPercent?.let { BlockLine(stringResource(R.string.car_weather_humidity, it)) }
@@ -232,14 +236,14 @@ internal fun HourlyStrip(hourly: List<HourlyForecast>, count: Int, modifier: Mod
                 Text(formatClock(h.time, zone), style = type.bodySmall, color = colors.textSecondary, maxLines = 1, softWrap = false)
                 val gap = if (large) InnovaTheme.spacing.s else 6.dp
                 Spacer(Modifier.height(gap))
-                Icon(conditionIcon(h.condition), null, tint = colors.textPrimary, modifier = Modifier.size(if (large) 36.dp else 28.dp))
+                Icon(conditionIcon(h.condition), null, tint = colors.textSecondary, modifier = Modifier.size(if (large) 36.dp else 28.dp))
                 Spacer(Modifier.height(gap))
-                Text(stringResource(R.string.car_temp, h.temperatureC.roundToInt()), style = type.numeric, color = colors.textPrimary, maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.car_temp, h.temperatureC.roundToInt()), style = type.numeric.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = colors.textPrimary, maxLines = 1, softWrap = false)
                 val p = h.precipitationProbabilityPercent
                 Text(
                     if (p != null && p > 0) stringResource(R.string.car_percent, p) else " ",
                     style = type.caption,
-                    color = colors.primary,
+                    color = colors.textSecondary,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                 )
@@ -256,7 +260,7 @@ private fun SunBlock(sunrise: LocalTime?, sunset: LocalTime?, modifier: Modifier
         Spacer(modifier)
         return
     }
-    InfoBlock(InnovaIcons.Sunrise, stringResource(R.string.car_weather_sunrise) + " · " + stringResource(R.string.car_weather_sunset), modifier, tint = InnovaTheme.colors.warning) {
+    InfoBlock(InnovaIcons.Sunrise, stringResource(R.string.car_weather_sunrise) + " · " + stringResource(R.string.car_weather_sunset), modifier, tint = InnovaTheme.colors.textSecondary) {
         Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xl)) {
             Text(sunrise?.format(SunFormatter) ?: stringResource(R.string.car_no_value), style = InnovaTheme.typography.numeric, color = InnovaTheme.colors.textPrimary)
             Text(sunset?.format(SunFormatter) ?: stringResource(R.string.car_no_value), style = InnovaTheme.typography.numeric, color = InnovaTheme.colors.textPrimary)

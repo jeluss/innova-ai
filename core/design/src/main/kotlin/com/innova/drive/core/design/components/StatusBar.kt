@@ -40,7 +40,7 @@ fun InnovaWordmark(modifier: Modifier = Modifier) {
         buildAnnotatedString {
             withStyle(SpanStyle(fontWeight = FontWeight.Medium, letterSpacing = InnovaTheme.typography.titleSmall.letterSpacing)) { append(brand) }
             append(" ")
-            withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append(product) }
+            withStyle(SpanStyle(fontWeight = FontWeight.Normal, color = InnovaTheme.colors.textSecondary)) { append(product) }
         },
         style = InnovaTheme.typography.titleSmall,
         color = InnovaTheme.colors.textPrimary,
@@ -114,11 +114,12 @@ fun InnovaStatusBar(
         ) {
             accessory?.invoke()
             ConnectivityIcon(connectivity)
-            if (clock != null) Text(clock, style = type.numeric, color = colors.textPrimary, maxLines = 1, softWrap = false)
+            // Thin tabular digits: the clock is read, not looked at.
+            if (clock != null) Text(clock, style = type.numeric.copy(fontWeight = FontWeight.Light), color = colors.textPrimary, maxLines = 1, softWrap = false)
             if (temperatureC != null) {
                 Text(
                     stringResource(R.string.innova_temperature_c, temperatureC.toString()),
-                    style = type.numeric,
+                    style = type.numeric.copy(fontWeight = FontWeight.Light),
                     color = colors.textSecondary,
                     maxLines = 1,
                 )

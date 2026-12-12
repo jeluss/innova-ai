@@ -25,6 +25,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -39,10 +42,11 @@ import com.innova.drive.core.design.theme.InnovaTheme
 data class SegmentedTab<K>(val key: K, val label: String, val icon: ImageVector? = null, val badge: ImageVector? = null)
 
 /**
- * Tabs as flat pills (no track, no stroke), `minTouch` tall hit areas (76 dp car / 48 dp phone) with a `pill` tall
- * visual. Selected = `primaryMuted` fill + `primary` text; others `textSecondary` on the background.
- * Labels are never truncated: tabs share the width equally when every label fits, otherwise the row keeps each
- * tab at its natural width and scrolls horizontally (touch drag; rotary / D-pad focus brings tabs into view).
+ * v4 text tabs: labels on the canvas over one 1 dp hairline baseline; the selected tab gets `textPrimary` text and a
+ * 3 dp accent bar under its label (fades in 120 ms), the others `textSecondary`. No pills, no fills; pressed = brief
+ * neutral tone, focused = ring. Hit areas are `minTouch` tall and at least `minTouch` wide even though the visual is
+ * just text. Tabs keep their natural widths, left-aligned; when they do not all fit, the row scrolls horizontally
+ * (touch drag; rotary / D-pad focus brings tabs into view). Labels are never truncated.
  */
 @Composable
 fun <K> SegmentedTabs(
@@ -54,31 +58,25 @@ fun <K> SegmentedTabs(
     val type = InnovaTheme.typography
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val gap = InnovaTheme.spacing.xs
     val hPad = tabHorizontalPadding()
     val iconSize = InnovaTheme.sizes.iconSmall
-    val natural: List<Dp> = remember(tabs, type.label, density) {
+    val minTouch = InnovaTheme.sizes.minTouch
+    val natural: List<Dp> = remember(tabs, type.label, density, hPad, minTouch) {
         tabs.map { tab ->
             val text = with(density) { measurer.measure(tab.label, type.label).size.width.toDp() }
             val icon = if (tab.icon != null) iconSize + 8.dp else 0.dp
             val badge = if (tab.badge != null) 18.dp else 0.dp
-            text + icon + badge + hPad * 2 + 2.dp
+            maxOf(minTouch, text + icon + badge + hPad * 2 + 2.dp)
         }
     }
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val widest = natural.maxOrNull() ?: 0.dp
-        val equalFits = widest * tabs.size + gap * (tabs.size - 1).coerceAtLeast(0) <= maxWidth
-        if (equalFits) {
-            Row(Modifier.fillMaxWidth().height(InnovaTheme.sizes.minTouch), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                tabs.forEach { tab -> SegmentPill(tab, tab.key == selected, onClick = { onSelect(tab.key) }, modifier = Modifier.weight(1f)) }
-            }
-        } else {
-            Row(
-                Modifier.fillMaxWidth().height(InnovaTheme.sizes.minTouch).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(gap),
-            ) {
-                tabs.forEachIndexed { i, tab -> SegmentPill(tab, tab.key == selected, onClick = { onSelect(tab.key) }, modifier = Modifier.width(natural[i])) }
-            }
+    BoxWithConstraints(modifier.fillMaxWidth().hairlineEdge(LineEdge.BOTTOM)) {
+        val total = natural.fold(0.dp) { acc, w -> acc + w }
+        val row = Modifier.fillMaxWidth().height(minTouch)
+        Row(
+            if (total <= maxWidth) row else row.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.Start,
+        ) {
+            tabs.forEachIndexed { i, tab -> TextTab(tab, tab.key == selected, hPad, onClick = { onSelect(tab.key) }, modifier = Modifier.width(natural[i])) }
         }
     }
 }
@@ -87,50 +85,59 @@ fun <K> SegmentedTabs(
 private fun tabHorizontalPadding(): Dp = when {
     InnovaTheme.sizes.compact -> InnovaTheme.spacing.m
     isCarSurface() -> InnovaTheme.spacing.l
-    else -> InnovaTheme.spacing.s
+    else -> InnovaTheme.spacing.m
 }
 
 @Composable
-private fun <K> SegmentPill(tab: SegmentedTab<K>, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun <K> TextTab(tab: SegmentedTab<K>, selected: Boolean, hPad: Dp, onClick: () -> Unit, modifier: Modifier) {
     val colors = InnovaTheme.colors
-    val shape = RoundedCornerShape(InnovaTheme.shapes.medium)
+    val shape = RoundedCornerShape(InnovaTheme.shapes.small)
     val source = remember { MutableInteractionSource() }
     val visuals = rememberInteractionVisuals(source)
     val fill by animatedStateColor(
         when {
             visuals.pressed -> colors.surfacePressed
-            selected -> colors.primaryMuted
             visuals.focused -> colors.focusFill
-            else -> colors.primaryMuted.copy(alpha = 0f)
+            else -> colors.surfacePressed.copy(alpha = 0f)
         },
-        "segment",
+        "tabFill",
     )
+    val text by animatedStateColor(if (selected) colors.textPrimary else colors.textSecondary, "tabText")
+    val icon by animatedStateColor(if (selected) colors.primary else colors.textSecondary, "tabIcon")
+    val bar by animatedStateColor(if (selected) colors.primary else colors.primary.copy(alpha = 0f), "tabBar")
     Box(
         modifier
             .height(InnovaTheme.sizes.minTouch)
             .clickable(interactionSource = source, indication = null, role = Role.Tab, onClick = onClick)
-            .semantics { this.selected = selected },
+            .semantics { this.selected = selected }
+            // Accent bar under the label, sitting on the row's hairline.
+            .drawBehind {
+                if (bar.alpha > 0f) {
+                    val h = 3.dp.toPx()
+                    val inset = hPad.toPx()
+                    drawRect(bar, topLeft = Offset(inset, size.height - h), size = Size((size.width - inset * 2).coerceAtLeast(0f), h))
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .height(InnovaTheme.sizes.pill)
-                .clip(shape)
                 .background(fill, shape)
                 .focusRing(visuals.focused, shape)
-                .padding(horizontal = tabHorizontalPadding()),
+                .padding(horizontal = hPad),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
             if (tab.icon != null) {
-                Icon(tab.icon, null, tint = if (selected) colors.primary else colors.textSecondary, modifier = Modifier.size(InnovaTheme.sizes.iconSmall))
+                Icon(tab.icon, null, tint = icon, modifier = Modifier.size(InnovaTheme.sizes.iconSmall))
                 Spacer(Modifier.width(8.dp))
             }
             Text(
                 tab.label,
                 style = InnovaTheme.typography.label,
-                color = if (selected) colors.primary else colors.textSecondary,
+                color = text,
                 maxLines = 1,
                 softWrap = false,
             )

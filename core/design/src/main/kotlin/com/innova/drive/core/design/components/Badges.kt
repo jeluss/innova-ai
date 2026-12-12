@@ -1,6 +1,8 @@
 package com.innova.drive.core.design.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,22 +33,22 @@ import com.innova.drive.core.design.theme.InnovaTheme
 import java.util.Locale
 
 /**
- * 40 dp rounded monogram chip (2 letters, `surfaceElevated`, `textPrimary`).
+ * Two-letter monogram mark (v4: 1 dp `outlineStrong` hairline square, radius 8, `textSecondary` letters, no fill).
  * Used instead of trademarked brand logos (fuel companies, TV channels without logo).
  */
 @Composable
 fun Monogram(text: String, modifier: Modifier = Modifier, size: Dp = if (isCarSurface()) 48.dp else 40.dp) {
+    val shape = RoundedCornerShape(InnovaTheme.shapes.small)
     Box(
         modifier
             .size(size)
-            .clip(RoundedCornerShape(InnovaTheme.shapes.small + 2.dp))
-            .background(InnovaTheme.colors.surfaceElevated),
+            .border(1.dp, InnovaTheme.colors.outlineStrong, shape),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             monogramOf(text),
-            style = InnovaTheme.typography.label.copy(fontWeight = FontWeight.Medium),
-            color = InnovaTheme.colors.textPrimary,
+            style = InnovaTheme.typography.label.copy(fontWeight = FontWeight.Medium, letterSpacing = 0.5.sp),
+            color = InnovaTheme.colors.textSecondary,
             maxLines = 1,
         )
     }
@@ -64,34 +66,32 @@ fun monogramOf(text: String): String {
     return raw.uppercase(tr)
 }
 
-/** "CANLI" caption bold on a `danger` pill. */
+/** "CANLI": a small `danger` dot + caption in `danger` (v4: no filled pill). */
 @Composable
 fun LiveBadge(modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .clip(RoundedCornerShape(InnovaTheme.shapes.small))
-            .background(InnovaTheme.colors.danger)
-            .padding(horizontal = InnovaTheme.spacing.s, vertical = InnovaTheme.spacing.xxs),
-    ) {
+    val c = InnovaTheme.colors.danger
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(c))
+        Spacer(Modifier.width(InnovaTheme.spacing.xs + 2.dp))
         Text(
             stringResource(R.string.innova_live),
-            style = InnovaTheme.typography.caption.copy(fontWeight = FontWeight.Medium),
-            color = InnovaTheme.colors.textPrimary,
+            style = InnovaTheme.typography.caption.copy(fontWeight = FontWeight.Medium, letterSpacing = 0.6.sp),
+            color = c,
             maxLines = 1,
         )
     }
 }
 
-/** Small neutral info pill (e.g. price kind, "tahmini"). */
+/** Small neutral tag (e.g. price kind): v4 = 1 dp hairline in [color] at 40 %, radius 8, no fill. */
 @Composable
 fun InfoPill(text: String, modifier: Modifier = Modifier, color: Color = InnovaTheme.colors.textSecondary) {
+    val shape = RoundedCornerShape(InnovaTheme.shapes.small)
     Box(
         modifier
-            .clip(RoundedCornerShape(InnovaTheme.shapes.small))
-            .background(color.copy(alpha = 0.14f))
+            .border(1.dp, color.copy(alpha = 0.4f), shape)
             .padding(horizontal = InnovaTheme.spacing.s, vertical = InnovaTheme.spacing.xxs),
     ) {
-        // Pills carry one or two short words and are never ellipsized: callers wrap them to the next line instead.
+        // Tags carry one or two short words and are never ellipsized: callers wrap them to the next line instead.
         Text(text, style = InnovaTheme.typography.caption, color = color, maxLines = 1, softWrap = false)
     }
 }
@@ -100,23 +100,22 @@ enum class AlertTone { INFO, SUCCESS, WARNING, DANGER }
 
 @Composable
 fun AlertTone.color(): Color = when (this) {
-    AlertTone.INFO -> InnovaTheme.colors.primary
+    AlertTone.INFO -> InnovaTheme.colors.textSecondary
     AlertTone.SUCCESS -> InnovaTheme.colors.success
     AlertTone.WARNING -> InnovaTheme.colors.warning
     AlertTone.DANGER -> InnovaTheme.colors.danger
 }
 
-/** Icon in a 40 dp circle tinted at 16 % of the semantic colour. */
+/** Status icon in the semantic colour, standing alone in a [size] slot (v4: no tinted circle behind it). */
 @Composable
 fun TintedIconCircle(icon: ImageVector, tone: AlertTone, modifier: Modifier = Modifier, size: Dp = 40.dp) {
-    val c = tone.color()
-    Box(modifier.size(size).clip(CircleShape).background(c.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = c, modifier = Modifier.size(size * 0.55f))
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = tone.color(), modifier = Modifier.size(size * 0.6f))
     }
 }
 
 /**
- * Status/alert card: tinted icon circle, title in the semantic colour, body `bodySmall`.
+ * Status/alert block (flat, v4): status icon, title in the semantic colour, body `bodySmall`.
  * [label] is an optional trailing pill (e.g. "tahmini").
  */
 @Composable
