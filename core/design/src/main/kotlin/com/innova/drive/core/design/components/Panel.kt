@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.innova.drive.core.design.theme.GlassTokens
 import com.innova.drive.core.design.theme.InnovaTheme
 
 /**
@@ -46,10 +47,11 @@ fun Panel(
 ) {
     val colors = InnovaTheme.colors
     // v4: 8 dp at most; callers that still pass the old 12 / 16 dp get the small radius.
-    val shape = RoundedCornerShape(minOf(radius, InnovaTheme.shapes.small))
+    val glass = LocalGlass.current
+    val shape = if (glass) GlassTokens.shape else RoundedCornerShape(minOf(radius, InnovaTheme.shapes.small))
     val raised = selected || elevated
     val fill = if (raised) colors.surface else Color.Transparent
-    val base = modifier.then(if (raised) Modifier.border(1.dp, colors.outline, shape) else Modifier).clip(shape)
+    val base = modifier.then(if (raised) Modifier.border(1.dp, if (glass) colors.outlineStrong else colors.outline, shape) else Modifier).clip(shape)
     val interactive = if (onClick != null) {
         base.innovaClickable(
             enabled = enabled,

@@ -76,6 +76,12 @@ fun InnovaCompactTier(compact: Boolean, textScale: Float = 1f, content: @Composa
     )
 }
 
+/** Replaces the colour tokens below this point (used by glass mode); everything else in the theme stays. */
+@Composable
+fun ProvideInnovaColors(colors: InnovaColors, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalInnovaColors provides colors, content = content)
+}
+
 /** Accessors: `InnovaTheme.colors.primary` etc. */
 object InnovaTheme {
     val colors: InnovaColors @Composable @ReadOnlyComposable get() = LocalInnovaColors.current

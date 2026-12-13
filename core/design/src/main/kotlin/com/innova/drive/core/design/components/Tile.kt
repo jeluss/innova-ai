@@ -1,5 +1,7 @@
 package com.innova.drive.core.design.components
 
+import androidx.compose.foundation.border
+import com.innova.drive.core.design.theme.GlassTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -105,10 +107,17 @@ fun ShortcutItem(
 ) {
     val colors = InnovaTheme.colors
     val sizes = InnovaTheme.sizes
+    val glass = LocalGlass.current
     Row(
         modifier
             .defaultMinSize(minHeight = sizes.minTouch, minWidth = sizes.minTouch)
-            .innovaClickable(enabled = enabled, shape = RoundedCornerShape(InnovaTheme.shapes.small), onClick = onClick)
+            .then(if (glass) Modifier.border(1.dp, GlassTokens.stroke, GlassTokens.rowShape) else Modifier)
+            .innovaClickable(
+                enabled = enabled,
+                shape = if (glass) GlassTokens.rowShape else RoundedCornerShape(InnovaTheme.shapes.small),
+                baseColor = if (glass) GlassTokens.fill else Color.Transparent,
+                onClick = onClick,
+            )
             .padding(horizontal = shortcutItemPadding()),
         verticalAlignment = Alignment.CenterVertically,
     ) {

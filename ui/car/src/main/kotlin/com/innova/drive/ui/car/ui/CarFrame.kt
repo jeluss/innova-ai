@@ -1,5 +1,10 @@
 package com.innova.drive.ui.car.ui
 
+import com.innova.drive.core.design.components.sceneFor
+import com.innova.drive.core.design.components.SceneKind
+import com.innova.drive.core.design.components.InnovaGlass
+import com.innova.drive.core.design.components.CarBackdrop
+import com.innova.drive.core.design.components.WeatherScene
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.ReadOnlyComposable
@@ -270,6 +275,10 @@ internal fun CarFrame(
     val outsideTemp by remember(holders) {
         holders.weather.weather.map { (it as? UiState.Ready)?.data?.current?.temperatureC?.roundToInt() }.distinctUntilChanged()
     }.collectAsState(initial = null)
+    // v5: the Weather tab draws the sky of the current weather behind everything; reduced to the scene kind only.
+    val scene by remember(holders) {
+        holders.weather.weather.map { s -> (s as? UiState.Ready)?.data?.current?.let { sceneFor(it.condition, it.isDay) } ?: SceneKind.NEUTRAL }.distinctUntilChanged()
+    }.collectAsState(initial = SceneKind.NEUTRAL)
     val hasMedia by playback.rememberHasMedia()
     var toast by remember { mutableStateOf<String?>(null) }
     val focusManager = LocalFocusManager.current
@@ -311,8 +320,22 @@ internal fun CarFrame(
         LocalCarClock provides nowState,
         LocalKioskBack provides kioskBack,
     ) {
+        val glass = colors.isDark
         BoxWithConstraints(modifier.fillMaxSize().background(colors.background)) {
             RecompositionProbe("frame")
+            if (glass && !nav.immersive) {
+                val onWeather = nav.section == CarSection.WEATHER
+                if (motion.enabled) {
+                    androidx.compose.animation.Crossfade(targetState = if (onWeather) scene else null, animationSpec = tween(420), label = "backdrop") { k ->
+                        if (k != null) WeatherScene(k, Modifier.fillMaxSize()) else CarBackdrop(Modifier.fillMaxSize())
+                    }
+                } else if (onWeather) {
+                    WeatherScene(scene, Modifier.fillMaxSize())
+                } else {
+                    CarBackdrop(Modifier.fillMaxSize())
+                }
+            }
+            InnovaGlass(glass) {
             val dir = LocalLayoutDirection.current
             val raw = FrameInsets(
                 left = visibleInsets.calculateLeft(dir),
@@ -473,8 +496,14 @@ internal fun CarFrame(
                                 AnimatedContent(
                                     targetState = nav.section,
                                     transitionSpec = {
-                                        (fadeIn(tween(motion.medium)) + slideInVertically(tween(motion.medium)) { it / 32 }) togetherWith
-                                            fadeOut(tween(motion.short))
+                                        // v5: the new section rises in from slightly below and settles from 96 % scale
+                                        // (280 ms, decelerating); the old one fades out quickly. No sideways motion.
+                                        val ease = androidx.compose.animation.core.FastOutSlowInEasing
+                                        (
+                                            fadeIn(tween(280, delayMillis = 40, easing = ease)) +
+                                                androidx.compose.animation.scaleIn(tween(280, delayMillis = 40, easing = ease), initialScale = 0.96f) +
+                                                slideInVertically(tween(280, delayMillis = 40, easing = ease)) { it / 40 }
+                                            ) togetherWith fadeOut(tween(140))
                                     },
                                     label = "section",
                                 ) { section -> SectionContent(section, holders, nav, playback, onRequestExit) }
@@ -518,6 +547,7 @@ internal fun CarFrame(
                         )
                     }
                 }
+            }
             }
             }
         }

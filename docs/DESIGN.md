@@ -1,5 +1,23 @@
 # INNOVA Design Language
 
+## v5 — cam kokpit (2026-12-13) — car screen, dark theme; supersedes v4 where they conflict
+
+The user asked for a more premium, modern car UI. Phone and light theme stay v4.
+- **Backdrop**: every car screen sits on `CarBackdrop` (deep graphite gradient, soft light top-left, faint accent bloom
+  bottom-right). The **Weather tab** instead shows `WeatherScene` — the sky of the current weather (clear day with sun
+  glow, partly cloudy, cloudy, fog bands, rain, snow, storm, clear/cloudy night with moon and stars), chosen by
+  `sceneFor(condition, isDay)`. Scenes are static (drawn once, no animation) and end in a dark scrim for legibility.
+- **Glass**: raised surfaces are translucent graphite (`GlassTokens.fill`) with a 1 dp light edge and 20 dp corners
+  (`Modifier.glassPanel()`, `Panel(elevated)`, mini player). Home's media hero and glance column are glass cards.
+- **Rail**: a floating glass column (24 dp corners, 8 dp margins); the selected section is an accent-tinted 16 dp tile
+  with a soft accent glow behind the icon (no edge bar).
+- **Lists**: each `ListRow` is its own soft tile (white 7 %, 16 dp corners, 6 dp apart) instead of hairlines;
+  selected = accent tint + bar. **Tabs**: selected tab is a soft pill with a short accent underline.
+  **Dock / launcher**: `ShortcutItem`s are glass pills.
+- **Transitions**: new section fades in, rises 1/40 of its height and settles from 96 % scale (280 ms, decelerate);
+  the old one fades out in 140 ms. Reduced motion snaps, and the backdrop then switches without a crossfade.
+- Implementation: `InnovaGlass(enabled)` (car frame, dark theme only) swaps surface tokens; components check `LocalGlass`.
+
 ## v4 — open, engineered (2026-12-12) — supersedes every conflicting rule further down
 
 User feedback: "arayüzü biraz daha modern ve teknolojik bi hale getirebilir miyiz, fazla box kullanmamaya çalış"; the

@@ -1,0 +1,184 @@
+package com.innova.drive.core.design.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.innova.drive.core.design.theme.GlassTokens
+import com.innova.drive.core.design.theme.InnovaColors
+import com.innova.drive.core.design.theme.InnovaTheme
+import com.innova.drive.core.design.theme.SceneTokens
+import com.innova.drive.core.design.theme.ProvideInnovaColors
+import com.innova.drive.core.model.WeatherCondition
+
+/** What the car backdrop shows (v5 "cam kokpit"): the sky of the current weather, day or night. */
+enum class SceneKind { NEUTRAL, CLEAR_DAY, PARTLY_CLOUDY_DAY, CLOUDY, FOG, RAIN, SNOW, STORM, CLEAR_NIGHT, CLOUDY_NIGHT }
+
+/** Backdrop scene for the current weather; [NEUTRAL] while nothing is known. Pure, unit tested. */
+fun sceneFor(condition: WeatherCondition?, isDay: Boolean): SceneKind = when (condition) {
+    null, WeatherCondition.UNKNOWN -> SceneKind.NEUTRAL
+    WeatherCondition.CLEAR -> if (isDay) SceneKind.CLEAR_DAY else SceneKind.CLEAR_NIGHT
+    WeatherCondition.PARTLY_CLOUDY -> if (isDay) SceneKind.PARTLY_CLOUDY_DAY else SceneKind.CLOUDY_NIGHT
+    WeatherCondition.CLOUDY -> if (isDay) SceneKind.CLOUDY else SceneKind.CLOUDY_NIGHT
+    WeatherCondition.FOG -> SceneKind.FOG
+    WeatherCondition.DRIZZLE, WeatherCondition.RAIN, WeatherCondition.HEAVY_RAIN, WeatherCondition.FREEZING_RAIN -> SceneKind.RAIN
+    WeatherCondition.SNOW, WeatherCondition.HEAVY_SNOW -> SceneKind.SNOW
+    WeatherCondition.THUNDERSTORM -> SceneKind.STORM
+}
+
+/**
+ * Glass mode: content sits on a [WeatherScene] and raised surfaces are translucent "glass" panels. Provided by the car
+ * frame; false everywhere else (phone, light theme, setting off) so v4 screens look exactly as before.
+ */
+val LocalGlass = staticCompositionLocalOf { false }
+
+/**
+ * Turns on glass mode below this point when [enabled]: `surface` / `surfaceElevated` / `surfacePressed` / outlines
+ * become translucent so existing panels (mini player, pills, cards) read as glass over the scene. Text colours and
+ * the accent are unchanged.
+ */
+@Composable
+fun InnovaGlass(enabled: Boolean, content: @Composable () -> Unit) {
+    if (!enabled) {
+        CompositionLocalProvider(LocalGlass provides false, content = content)
+        return
+    }
+    val base = InnovaTheme.colors
+    val glass = remember(base) { base.asGlass() }
+    ProvideInnovaColors(glass) { CompositionLocalProvider(LocalGlass provides true, content = content) }
+}
+
+private fun InnovaColors.asGlass(): InnovaColors = copy(
+    surface = GlassTokens.fill,
+    surfaceElevated = GlassTokens.fillStrong,
+    surfacePressed = GlassTokens.pressed,
+    outline = GlassTokens.hairline,
+    outlineStrong = GlassTokens.stroke,
+)
+
+/**
+ * A glass panel (v5): translucent graphite fill, 1 dp light edge, 20 dp corners. No-op outside glass mode, so
+ * screens can use it unconditionally and keep their v4 look on the phone / light theme.
+ */
+@Composable
+fun Modifier.glassPanel(shape: Shape = GlassTokens.shape): Modifier =
+    if (LocalGlass.current) this.clip(shape).background(GlassTokens.fill, shape).border(1.dp, GlassTokens.stroke, shape) else this
+
+/**
+ * The car backdrop: sky gradient of [kind] with sun glow, soft clouds, rain, snow, fog bands or moon and stars, and a
+ * scrim that darkens the lower half for legibility. Static (drawn once per size and kind, no animation), so it costs
+ * nothing while driving. Positions are deterministic.
+ */
+@Composable
+fun WeatherScene(kind: SceneKind, modifier: Modifier = Modifier) {
+    val p = SceneTokens.palette(kind)
+    Box(
+        modifier
+            .testTag("weather_scene_${kind.name.lowercase()}")
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val sky = Brush.verticalGradient(listOf(p.top, p.middle, p.bottom))
+                val scrim = Brush.verticalGradient(0.35f to Color.Transparent, 1f to SceneTokens.scrim)
+                val side = Brush.horizontalGradient(0f to SceneTokens.sideScrim, 0.55f to Color.Transparent)
+                val rnd = Seeded(kind.ordinal + 7)
+                val clouds = if (p.cloudCount > 0) {
+                    List(p.cloudCount) { i ->
+                        val cx = w * (0.08f + 0.9f * rnd.next()) + (if (i % 2 == 0) 0f else w * 0.05f)
+                        val cy = h * (0.06f + p.cloudBand * rnd.next())
+                        val r = minOf(w, h) * (0.16f + 0.16f * rnd.next())
+                        Triple(Offset(cx, cy), r, 0.65f + 0.35f * rnd.next())
+                    }
+                } else {
+                    emptyList()
+                }
+                val dots = List(if (kind == SceneKind.SNOW || kind == SceneKind.CLEAR_NIGHT || kind == SceneKind.CLOUDY_NIGHT) 110 else 0) {
+                    Triple(Offset(w * rnd.next(), h * rnd.next() * (if (kind == SceneKind.SNOW) 1f else 0.55f)), 0.6f + 1.8f * rnd.next(), 0.25f + 0.7f * rnd.next())
+                }
+                val drops = List(if (kind == SceneKind.RAIN || kind == SceneKind.STORM) 120 else 0) { Offset(w * 1.05f * rnd.next(), h * rnd.next()) }
+                val moon = if (p.moon) {
+                    val c = Offset(w * 0.8f, h * 0.2f)
+                    val r = minOf(w, h) * 0.065f
+                    Path().apply {
+                        op(
+                            Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, r)) },
+                            Path().apply { addOval(androidx.compose.ui.geometry.Rect(c + Offset(r * 0.45f, -r * 0.3f), r * 0.92f)) },
+                            PathOperation.Difference,
+                        )
+                    }
+                } else {
+                    null
+                }
+                onDrawBehind {
+                    drawRect(sky)
+                    if (p.sun) {
+                        val c = Offset(w * 0.8f, h * 0.18f)
+                        val r = minOf(w, h) * 0.55f
+                        drawCircle(Brush.radialGradient(listOf(SceneTokens.sunCore, SceneTokens.sunGlow, Color.Transparent), c, r), r, c)
+                        drawCircle(SceneTokens.sunCore, minOf(w, h) * 0.07f, c)
+                    }
+                    moon?.let { drawPath(it, SceneTokens.moon) }
+                    dots.forEach { (o, r, a) -> drawCircle(Color.White.copy(alpha = a * p.dotAlpha), r * density, o) }
+                    clouds.forEach { (o, r, a) ->
+                        drawCircle(Brush.radialGradient(listOf(p.cloud.copy(alpha = p.cloud.alpha * a), Color.Transparent), o, r), r, o)
+                        val o2 = o + Offset(r * 0.7f, r * 0.12f)
+                        drawCircle(Brush.radialGradient(listOf(p.cloud.copy(alpha = p.cloud.alpha * a * 0.8f), Color.Transparent), o2, r * 0.8f), r * 0.8f, o2)
+                    }
+                    if (kind == SceneKind.FOG) {
+                        for (i in 0 until 6) {
+                            val y = h * (0.25f + i * 0.12f)
+                            drawRect(Brush.verticalGradient(listOf(Color.Transparent, p.cloud, Color.Transparent), y - 40f * density, y + 40f * density), Offset(0f, y - 40f * density), androidx.compose.ui.geometry.Size(w, 80f * density))
+                        }
+                    }
+                    drops.forEach { o -> drawLine(SceneTokens.rain, o, o + Offset(-6f * density, 22f * density), 1.2f * density, StrokeCap.Round) }
+                    drawRect(side)
+                    drawRect(scrim)
+                }
+            },
+    )
+}
+
+/**
+ * v5 backdrop of every car screen except Weather: deep graphite gradient, a soft light from the top left and a faint
+ * bloom of the accent in the opposite corner. Static.
+ */
+@Composable
+fun CarBackdrop(modifier: Modifier = Modifier) {
+    val accent = InnovaTheme.colors.primary
+    Box(
+        modifier.testTag("car_backdrop").drawWithCache {
+            val base = Brush.verticalGradient(listOf(GlassTokens.backdropTop, GlassTokens.backdropBottom))
+            val light = Brush.radialGradient(listOf(GlassTokens.backdropLight, Color.Transparent), Offset(size.width * 0.15f, 0f), size.maxDimension * 0.6f)
+            val bloom = Brush.radialGradient(listOf(accent.copy(alpha = 0.10f), Color.Transparent), Offset(size.width, size.height), size.maxDimension * 0.55f)
+            onDrawBehind {
+                drawRect(base)
+                drawRect(light)
+                drawRect(bloom)
+            }
+        },
+    )
+}
+
+/** Tiny deterministic generator: the same scene draws identically on every frame and device. */
+private class Seeded(seed: Int) {
+    private var s = seed.toLong() * 7919L + 104729L
+    fun next(): Float {
+        s = (s * 1103515245L + 12345L) and 0x7fffffffL
+        return (s % 10_000L) / 10_000f
+    }
+}

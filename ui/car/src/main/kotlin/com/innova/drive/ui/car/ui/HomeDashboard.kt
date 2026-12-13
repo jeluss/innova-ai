@@ -1,5 +1,6 @@
 package com.innova.drive.ui.car.ui
 
+import com.innova.drive.core.design.components.LocalGlass
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -96,7 +97,8 @@ internal fun ShortcutDock(shortcuts: List<HomeShortcut>, onAll: () -> Unit, modi
     val labels = labelWidths(shortcuts.map { it.title } + allLabel, style)
     val widths = labels.map { shortcutItemWidth(it) }
     val gap = if (InnovaTheme.sizes.compact) InnovaTheme.spacing.xs else InnovaTheme.spacing.m
-    BoxWithConstraints(modifier.fillMaxWidth().hairlineEdge(LineEdge.TOP).padding(top = 1.dp).testTag("home_shortcuts")) {
+    val glass = LocalGlass.current
+    BoxWithConstraints((if (glass) modifier.fillMaxWidth() else modifier.fillMaxWidth().hairlineEdge(LineEdge.TOP).padding(top = 1.dp)).testTag("home_shortcuts")) {
         val slots = dockSlots(widths.dropLast(1), widths.last(), maxWidth, gap, MaxDockSlots)
         val visible = if (slots >= shortcuts.size) shortcuts else shortcuts.take(slots - 1) + HomeShortcut(InnovaIcons.AllApps, allLabel, onAll)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -124,7 +126,7 @@ internal fun AllAppsScreen(shortcuts: List<HomeShortcut>) {
             shortcuts.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                     row.forEach { s ->
-                        ShortcutItem(s.icon, s.title, s.onClick, Modifier.weight(1f).hairlineEdge(LineEdge.BOTTOM))
+                        ShortcutItem(s.icon, s.title, s.onClick, if (LocalGlass.current) Modifier.weight(1f).padding(vertical = 6.dp) else Modifier.weight(1f).hairlineEdge(LineEdge.BOTTOM))
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }

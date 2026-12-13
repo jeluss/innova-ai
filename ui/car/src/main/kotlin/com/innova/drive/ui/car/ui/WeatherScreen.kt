@@ -1,5 +1,7 @@
 package com.innova.drive.ui.car.ui
 
+import com.innova.drive.core.design.components.glassPanel
+import com.innova.drive.core.design.components.LocalGlass
 import com.innova.drive.core.design.components.LineEdge
 import com.innova.drive.core.design.components.hairlineEdge
 
@@ -77,8 +79,11 @@ internal fun WeatherScreen(state: WeatherScreenState, trip: TripScreenState) {
                 verticalArrangement = Arrangement.spacedBy(GroupGap),
             ) {
                 if (w.staleError != null && w.provenance != null) StaleDataCaption(w.provenance!!.fetchedAt, zone = LocalCarZone.current)
+                val glass = LocalGlass.current
+                // v5: the current conditions stand on the sky; everything else sits in glass cards.
+                val card = if (glass) Modifier.glassPanel().padding(InnovaTheme.spacing.l) else Modifier
                 val road: @Composable (Modifier) -> Unit = { m ->
-                    Column(m, verticalArrangement = Arrangement.spacedBy(GroupGap)) {
+                    Column(m.then(card), verticalArrangement = Arrangement.spacedBy(GroupGap)) {
                         RiskBlock(w.data.risk)
                         TrafficBlock(traffic, favorites, center, state::refresh)
                     }
@@ -94,14 +99,14 @@ internal fun WeatherScreen(state: WeatherScreenState, trip: TripScreenState) {
                 }
                 if (w.data.hourly.isNotEmpty()) {
                     // An open band between hairlines, not a card.
-                    Column(Modifier.fillMaxWidth().hairlineEdge(LineEdge.TOP).hairlineEdge(LineEdge.BOTTOM).padding(vertical = InnovaTheme.spacing.l)) {
+                    Column(if (glass) Modifier.fillMaxWidth().then(card) else Modifier.fillMaxWidth().hairlineEdge(LineEdge.TOP).hairlineEdge(LineEdge.BOTTOM).padding(vertical = InnovaTheme.spacing.l)) {
                         GroupLabel(stringResource(R.string.car_weather_hourly))
                         HourlyStrip(w.data.hourly, count = hourCount, large = true)
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GroupGap * 2)) {
-                    SunBlock(w.data.sunrise, w.data.sunset, Modifier.weight(1f))
-                    TripSummaryBlock(activeTrip, Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (glass) GroupGap else GroupGap * 2)) {
+                    SunBlock(w.data.sunrise, w.data.sunset, Modifier.weight(1f).then(card))
+                    TripSummaryBlock(activeTrip, Modifier.weight(1f).then(card))
                 }
             }
         }
@@ -113,6 +118,13 @@ private fun CurrentBlock(report: WeatherReport, modifier: Modifier) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     val c = report.current
+    // v5 on the sky: a much larger, lighter temperature (regular tier only; compact keeps the v4 size).
+    val big = LocalGlass.current && !InnovaTheme.sizes.compact
+    val tempStyle = if (big) {
+        type.numericHero.copy(fontSize = type.numericHero.fontSize * 1.6f, lineHeight = type.numericHero.lineHeight * 1.5f, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraLight)
+    } else {
+        type.numericHero
+    }
     Column(modifier) {
         report.placeName?.let {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -122,9 +134,9 @@ private fun CurrentBlock(report: WeatherReport, modifier: Modifier) {
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(conditionIcon(c.condition, c.isDay), null, tint = colors.textSecondary, modifier = Modifier.size(56.dp))
+            Icon(conditionIcon(c.condition, c.isDay), null, tint = colors.textSecondary, modifier = Modifier.size(if (big) 64.dp else 56.dp))
             Spacer(Modifier.width(InnovaTheme.spacing.l))
-            Text(stringResource(R.string.car_temp_c, c.temperatureC.roundToInt()), style = type.numericHero, color = colors.textPrimary, maxLines = 1, softWrap = false)
+            Text(stringResource(R.string.car_temp_c, c.temperatureC.roundToInt()), style = tempStyle, color = colors.textPrimary, maxLines = 1, softWrap = false)
         }
         Text(conditionLabel(c.condition), style = type.title.copy(fontWeight = type.body.fontWeight), color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(InnovaTheme.spacing.xs))

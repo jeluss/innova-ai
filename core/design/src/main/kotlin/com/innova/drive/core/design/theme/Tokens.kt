@@ -5,6 +5,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.innova.drive.core.design.components.SceneKind
 import com.innova.drive.core.model.AccentColor
 
 /**
@@ -132,6 +134,72 @@ fun InnovaColors.withAccent(accent: AccentColor): InnovaColors {
     if (accent == AccentColor.AMBER) return this
     val c = accentColorFor(accent, isDark)
     return copy(primary = c, primaryMuted = c.copy(alpha = primaryMuted.alpha))
+}
+
+/**
+ * v5 "cam kokpit" glass surfaces (car, dark theme): translucent graphite over the weather scene with a light 1 dp
+ * edge. Fills are dark enough that `textPrimary` / `textSecondary` keep ≥ 4.5:1 over the brightest scene
+ * (`GlassContrastTest`).
+ */
+object GlassTokens {
+    val fill = Color(0x9E0C0F14)
+    val fillStrong = Color(0xB8121620)
+    val pressed = Color(0x33FFFFFF)
+    val stroke = Color(0x29FFFFFF)
+    val hairline = Color(0x1FFFFFFF)
+    val shape = RoundedCornerShape(20.dp)
+    /** List rows / dock pills: a lighter tint on the backdrop, 16 dp corners, 6 dp apart (no hairlines). */
+    val row = Color(0x12FFFFFF)
+    val rowShape = RoundedCornerShape(16.dp)
+    val railShape = RoundedCornerShape(24.dp)
+    /** Selected segmented tab pill. */
+    val pill = Color(0x1FFFFFFF)
+    /** Car backdrop outside the Weather tab: deep graphite with a soft light from the top left. */
+    val backdropTop = Color(0xFF1A1D23)
+    val backdropBottom = Color(0xFF09090B)
+    val backdropLight = Color(0x1AFFFFFF)
+}
+
+/** Sky colours of one [SceneKind]. */
+@Immutable
+data class ScenePalette(
+    val top: Color,
+    val middle: Color,
+    val bottom: Color,
+    val cloud: Color = Color.Transparent,
+    val cloudCount: Int = 0,
+    /** Fraction of the height the clouds are spread over (from the top). */
+    val cloudBand: Float = 0.35f,
+    val sun: Boolean = false,
+    val moon: Boolean = false,
+    /** Strength of stars / snowflakes. */
+    val dotAlpha: Float = 1f,
+)
+
+/**
+ * Weather scenes behind the car UI. Deliberately deep, desaturated skies: they set the mood without competing with
+ * the content, and white text stays legible on them even before the glass panels and the scrim.
+ */
+object SceneTokens {
+    val scrim = Color(0xB3000000)
+    val sideScrim = Color(0x66000000)
+    val sunCore = Color(0xFFFFF1C9)
+    val sunGlow = Color(0x80FFB547)
+    val moon = Color(0xFFEDE8DA)
+    val rain = Color(0x66CFE3FF)
+
+    fun palette(kind: SceneKind): ScenePalette = when (kind) {
+        SceneKind.NEUTRAL -> ScenePalette(Color(0xFF1E232B), Color(0xFF14171C), Color(0xFF0B0B0C))
+        SceneKind.CLEAR_DAY -> ScenePalette(Color(0xFF1B4E86), Color(0xFF2B6299), Color(0xFF1A2230), Color(0x40FFFFFF), 3, 0.3f, sun = true)
+        SceneKind.PARTLY_CLOUDY_DAY -> ScenePalette(Color(0xFF24507E), Color(0xFF2E4D6E), Color(0xFF161B23), Color(0x66DCE6F2), 6, 0.35f, sun = true)
+        SceneKind.CLOUDY -> ScenePalette(Color(0xFF3A4555), Color(0xFF29303B), Color(0xFF14171C), Color(0x6BD2DCEB), 9, 0.4f)
+        SceneKind.FOG -> ScenePalette(Color(0xFF4A515B), Color(0xFF353A42), Color(0xFF181A1E), Color(0x33E6E9EE))
+        SceneKind.RAIN -> ScenePalette(Color(0xFF26303D), Color(0xFF1B222B), Color(0xFF0F1318), Color(0x807A8799), 9, 0.35f)
+        SceneKind.SNOW -> ScenePalette(Color(0xFF4F5D70), Color(0xFF36404E), Color(0xFF1C2129), Color(0x66E6ECF5), 7, 0.35f, dotAlpha = 0.85f)
+        SceneKind.STORM -> ScenePalette(Color(0xFF1E2230), Color(0xFF151824), Color(0xFF0A0B10), Color(0x80525A70), 10, 0.4f)
+        SceneKind.CLEAR_NIGHT -> ScenePalette(Color(0xFF070B1D), Color(0xFF111938), Color(0xFF0C0E18), moon = true, dotAlpha = 0.9f)
+        SceneKind.CLOUDY_NIGHT -> ScenePalette(Color(0xFF0D1224), Color(0xFF151B30), Color(0xFF0B0C12), Color(0x4D5A6584), 6, 0.35f, moon = true, dotAlpha = 0.5f)
+    }
 }
 
 /**

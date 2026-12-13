@@ -1,5 +1,7 @@
 package com.innova.drive.ui.car.ui
 
+import com.innova.drive.core.design.components.glassPanel
+import com.innova.drive.core.design.components.LocalGlass
 import androidx.compose.ui.text.font.FontWeight
 
 import androidx.compose.foundation.background
@@ -114,7 +116,10 @@ internal fun HomeScreen(holders: CarStateHolders, playback: CarPlayback, nav: Ca
     // Compact tier: the frame shows the speed limit in the status row (and collects it there).
     val sign = if (compact) null else rememberSpeedSign(holders)
     val shortcuts = dockShortcuts(nav, videoAllowed)
-    val gap = GroupGap
+    val glass = LocalGlass.current
+    // v5: cards sit closer together; each is a glass panel with its own inner padding.
+    val gap = if (glass) (if (compact) 8.dp else 16.dp) else GroupGap
+    val cardPad = if (compact) 6.dp else 12.dp
 
     BoxWithConstraints(Modifier.fillMaxSize().padding(ScreenPadding).testTag("home_root")) {
         RecompositionProbe("home")
@@ -133,9 +138,9 @@ internal fun HomeScreen(holders: CarStateHolders, playback: CarPlayback, nav: Ca
                     external = holders.externalMedia,
                     externalAccess = externalAccess,
                     nav = nav,
-                    modifier = Modifier.weight(heroWeight).fillMaxHeight(),
+                    modifier = Modifier.weight(heroWeight).fillMaxHeight().glassPanel().then(if (glass) Modifier.padding(cardPad) else Modifier),
                 )
-                VerticalHairline(Modifier.padding(vertical = InnovaTheme.spacing.s))
+                if (!glass) VerticalHairline(Modifier.padding(vertical = InnovaTheme.spacing.s))
                 GlanceColumn(
                     weather = weather,
                     fuel = bestFuel,
@@ -144,7 +149,7 @@ internal fun HomeScreen(holders: CarStateHolders, playback: CarPlayback, nav: Ca
                     onFuel = { nav.open(CarSection.FUEL) },
                     onRetryWeather = holders.weather::refresh,
                     onRetryFuel = holders.home::refresh,
-                    modifier = Modifier.weight(1f - heroWeight).fillMaxHeight(),
+                    modifier = Modifier.weight(1f - heroWeight).fillMaxHeight().glassPanel().then(if (glass) Modifier.padding(cardPad) else Modifier),
                 )
             }
             ShortcutDock(shortcuts, onAll = { nav.allAppsOpen = true })

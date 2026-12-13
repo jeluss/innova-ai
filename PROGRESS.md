@@ -234,6 +234,15 @@ Only `:ui:phone` changed (no core:design / ui:car edits).
 - ✅ Screenshots: `docs/screenshots/car/*accent*`, `docs/screenshots/phone/*accent*`, settings re-rendered.
 - 🟡 Not verified on a real phone / car.
 
+## Design v5 "cam kokpit" — car screen (2026-12-13)
+- ✅ Chosen by the user from three directions (design canvas). Weather-adaptive sky only on the Weather tab.
+- ✅ `:core:design`: `WeatherScene` + `sceneFor()`, `CarBackdrop`, `GlassTokens` / `SceneTokens`, `InnovaGlass` /
+  `LocalGlass` / `glassPanel()`, `ProvideInnovaColors`; glass variants of NavRail, ListRow, SegmentedTabs, ShortcutItem, Panel.
+- ✅ `:ui:car`: frame backdrop (crossfade to the weather scene on the Weather tab), new section transition, glass
+  Home cards and dock, glass Weather cards with a larger temperature.
+- ✅ Tests green: `:ui:car` 334, `:ui:phone` 189, `:core:design` 17. Car screenshots re-rendered (`docs/screenshots/car/`).
+- 🟡 Not verified on the real car (watch for stutter on the CN7; the scene is static to keep it cheap).
+
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work
    (Android Auto: :media/:car/:core:safety · Backend: core:network/settings/location + data:fuel/weather/traffic/places/trip/radio ·
