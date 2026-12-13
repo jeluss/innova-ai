@@ -142,22 +142,25 @@ fun InnovaColors.withAccent(accent: AccentColor): InnovaColors {
  * (`GlassContrastTest`).
  */
 object GlassTokens {
-    val fill = Color(0x9E0C0F14)
-    val fillStrong = Color(0xB8121620)
+    // v5.1 "gece mavisi": navy-tinted glass with a cool light edge (user reference, 2026-12-13).
+    val fill = Color(0xB80B1424)
+    val fillStrong = Color(0xCC0F1A2E)
     val pressed = Color(0x33FFFFFF)
-    val stroke = Color(0x29FFFFFF)
-    val hairline = Color(0x1FFFFFFF)
+    val stroke = Color(0x339DB8E8)
+    val hairline = Color(0x1F9DB8E8)
     val shape = RoundedCornerShape(20.dp)
-    /** List rows / dock pills: a lighter tint on the backdrop, 16 dp corners, 6 dp apart (no hairlines). */
-    val row = Color(0x12FFFFFF)
+    /** List rows / dock pills: a cool light tint on the backdrop, 16 dp corners, 6 dp apart (no hairlines). */
+    val row = Color(0x149DB8E8)
     val rowShape = RoundedCornerShape(16.dp)
     val railShape = RoundedCornerShape(24.dp)
     /** Selected segmented tab pill. */
-    val pill = Color(0x1FFFFFFF)
-    /** Car backdrop outside the Weather tab: deep graphite with a soft light from the top left. */
-    val backdropTop = Color(0xFF1A1D23)
-    val backdropBottom = Color(0xFF09090B)
-    val backdropLight = Color(0x1AFFFFFF)
+    val pill = Color(0x1F9DB8E8)
+    /** Car backdrop outside the Weather tab: deep night blue, a soft light from the top left, accent light wave at the bottom. */
+    val backdropTop = Color(0xFF0C172B)
+    val backdropBottom = Color(0xFF03060C)
+    val backdropLight = Color(0x1F6FA0E6)
+    /** Fallback artwork: deep navy under the accent wave. */
+    val artworkBase = Color(0xFF0A1220)
 }
 
 /** Sky colours of one [SceneKind]. */

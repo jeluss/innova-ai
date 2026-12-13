@@ -18,6 +18,13 @@ The user asked for a more premium, modern car UI. Phone and light theme stay v4.
   the old one fades out in 140 ms. Reduced motion snaps, and the backdrop then switches without a crossfade.
 - Implementation: `InnovaGlass(enabled)` (car frame, dark theme only) swaps surface tokens; components check `LocalGlass`.
 
+**v5.1 "gece mavisi" (same day, user reference image).** Night-blue instead of graphite: backdrop #0C172B → #03060C
+with a cool light top-left and a signature **accent light wave** along the bottom (bright 1.5 dp line over wide faint
+glows); navy glass (`GlassTokens.fill` #0B1424 @ 72 %) with a cool #9DB8E8 edge; default accent **Mavi** (users keep
+their choice). Play/pause = glowing accent ring on dark glass with an accent glyph. Selected list row = accent border +
+12 % accent fill. Selected rail tile = 18 % accent + accent edge + glow. Home dock = one glass bar. Tümü = a grid of
+glass tiles (icon over label). Missing artwork = accent light waves on navy instead of a grey glyph tile.
+
 ## v4 — open, engineered (2026-12-12) — supersedes every conflicting rule further down
 
 User feedback: "arayüzü biraz daha modern ve teknolojik bi hale getirebilir miyiz, fazla box kullanmamaya çalış"; the
@@ -35,7 +42,7 @@ of Google Maps running beside us in Android Auto split screen. Red (`warning` #F
 only; `success` green only for true positives (on-duty pharmacy, open place). `AlertTone.INFO` is neutral grey.
 The focus ring is neutral white (dark) / near-black (light), never the accent.
 
-**User accent (2026-12-13).** Amber is the default; the user can pick another accent in Ayarlar → Görünüm ve dil →
+**User accent (2026-12-13).** Mavi is the default since v5.1 (was amber); the user can pick another accent in Ayarlar → Görünüm ve dil →
 Vurgu rengi (phone) or Ayarlar → Vurgu rengi (car): Mor #B794FF/#6A3FC0, Mavi #5AAEFF/#0B5CB0, Kırmızı #FF6B7D/#B4243A,
 Sarı #FFD23F/#735A00, Yeşil #4FD27F/#1B7339 (dark/light). Only `primary` / `primaryMuted` change (`withAccent` in
 Tokens.kt); greys, warning/danger red, success green and the neutral focus ring stay the same, and every accent passes

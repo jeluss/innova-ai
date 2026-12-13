@@ -1,5 +1,12 @@
 package com.innova.drive.core.design.components
 
+import androidx.compose.ui.unit.dp
+import com.innova.drive.core.design.theme.GlassTokens
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.draw.drawWithCache
 import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -65,13 +72,38 @@ fun Artwork(
         return
     }
     var loaded by remember(model) { mutableStateOf(false) }
+    val glass = LocalGlass.current
+    val accent = InnovaTheme.colors.primary
     Box(
         modifier
             .clip(shape)
-            .background(InnovaTheme.colors.surfaceElevated),
+            .then(
+                if (glass) {
+                    // v5.1: no artwork yet = a calm accent light wave on navy instead of a grey tile with a glyph.
+                    Modifier.drawWithCache {
+                        val w = size.width
+                        val h = size.height
+                        val bg = Brush.linearGradient(listOf(accent.copy(alpha = 0.55f).compositeOver(GlassTokens.artworkBase), GlassTokens.artworkBase), Offset(0f, 0f), Offset(w, h))
+                        val waves = List(3) { i ->
+                            Path().apply {
+                                moveTo(-w * 0.1f, h * (0.62f + i * 0.08f))
+                                cubicTo(w * 0.3f, h * (0.38f + i * 0.08f), w * 0.6f, h * (0.95f + i * 0.04f), w * 1.1f, h * (0.55f + i * 0.08f))
+                            }
+                        }
+                        onDrawBehind {
+                            drawRect(bg)
+                            waves.forEachIndexed { i, p ->
+                                drawPath(p, accent.copy(alpha = 0.55f - i * 0.15f), style = Stroke(width = (2.5f - i * 0.6f).dp.toPx(), cap = StrokeCap.Round))
+                            }
+                        }
+                    }
+                } else {
+                    Modifier.background(InnovaTheme.colors.surfaceElevated)
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        if (!loaded) {
+        if (!loaded && !glass) {
             Icon(
                 fallbackIcon,
                 contentDescription = if (model == null) contentDescription else null,

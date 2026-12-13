@@ -164,11 +164,28 @@ fun CarBackdrop(modifier: Modifier = Modifier) {
         modifier.testTag("car_backdrop").drawWithCache {
             val base = Brush.verticalGradient(listOf(GlassTokens.backdropTop, GlassTokens.backdropBottom))
             val light = Brush.radialGradient(listOf(GlassTokens.backdropLight, Color.Transparent), Offset(size.width * 0.15f, 0f), size.maxDimension * 0.6f)
-            val bloom = Brush.radialGradient(listOf(accent.copy(alpha = 0.10f), Color.Transparent), Offset(size.width, size.height), size.maxDimension * 0.55f)
+            val bloom = Brush.radialGradient(listOf(accent.copy(alpha = 0.08f), Color.Transparent), Offset(size.width, size.height), size.maxDimension * 0.55f)
+            // Signature light wave along the bottom: a bright accent line over two wide, faint glows.
+            val w = size.width
+            val h = size.height
+            val wave = Path().apply {
+                moveTo(-w * 0.05f, h * 0.93f)
+                cubicTo(w * 0.25f, h * 0.80f, w * 0.55f, h * 1.02f, w * 1.05f, h * 0.84f)
+            }
+            val wave2 = Path().apply {
+                moveTo(-w * 0.05f, h * 0.98f)
+                cubicTo(w * 0.35f, h * 0.88f, w * 0.7f, h * 1.04f, w * 1.05f, h * 0.92f)
+            }
+            val line = Brush.horizontalGradient(listOf(Color.Transparent, accent.copy(alpha = 0.75f), accent.copy(alpha = 0.35f), Color.Transparent))
+            val glow = Brush.horizontalGradient(listOf(Color.Transparent, accent.copy(alpha = 0.14f), accent.copy(alpha = 0.06f), Color.Transparent))
             onDrawBehind {
                 drawRect(base)
                 drawRect(light)
                 drawRect(bloom)
+                drawPath(wave, glow, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 36.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(wave, glow, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(wave, line, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(wave2, line, alpha = 0.35f, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round))
             }
         },
     )

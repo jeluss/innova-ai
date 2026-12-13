@@ -1,5 +1,6 @@
 package com.innova.drive.core.design.components
 
+import androidx.compose.foundation.border
 import com.innova.drive.core.design.theme.GlassTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -76,8 +77,8 @@ fun ListRow(
             .padding(vertical = 3.dp)
             .defaultMinSize(minHeight = minHeight - 6.dp)
             .clip(GlassTokens.rowShape)
-            .background(if (highlighted) colors.primaryMuted else GlassTokens.row, GlassTokens.rowShape)
-            .selectionBar(highlighted, LineEdge.START, width = 3.dp, length = 0.5f)
+            .background(if (highlighted) colors.primary.copy(alpha = 0.12f) else GlassTokens.row, GlassTokens.rowShape)
+            .border(if (highlighted) 1.5.dp else 1.dp, if (highlighted) colors.primary else GlassTokens.hairline, GlassTokens.rowShape)
             .semantics { this.selected = highlighted || playing }
     } else {
         modifier

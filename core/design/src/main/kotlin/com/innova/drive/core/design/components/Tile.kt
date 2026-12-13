@@ -72,10 +72,17 @@ fun Tile(
     } else {
         val sizes = InnovaTheme.sizes
         val pad = if (sizes.compact) InnovaTheme.spacing.xs else InnovaTheme.spacing.s
+        val glass = LocalGlass.current
         Column(
             modifier
                 .defaultMinSize(minHeight = sizes.launcherTile)
-                .innovaClickable(enabled = enabled, shape = shape, onClick = onClick)
+                .then(if (glass) Modifier.border(1.dp, GlassTokens.stroke, GlassTokens.shape) else Modifier)
+                .innovaClickable(
+                    enabled = enabled,
+                    shape = if (glass) GlassTokens.shape else shape,
+                    baseColor = if (glass) GlassTokens.fill else Color.Transparent,
+                    onClick = onClick,
+                )
                 .padding(vertical = pad, horizontal = InnovaTheme.spacing.xs),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -104,10 +111,12 @@ fun ShortcutItem(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     selected: Boolean = false,
+    /** Inside a container that is already glass (the v5.1 dock bar): no pill of its own. */
+    plain: Boolean = false,
 ) {
     val colors = InnovaTheme.colors
     val sizes = InnovaTheme.sizes
-    val glass = LocalGlass.current
+    val glass = LocalGlass.current && !plain
     Row(
         modifier
             .defaultMinSize(minHeight = sizes.minTouch, minWidth = sizes.minTouch)

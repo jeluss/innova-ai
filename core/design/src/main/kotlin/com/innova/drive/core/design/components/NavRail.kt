@@ -142,7 +142,7 @@ fun NavRailItem(
             visuals.pressed -> colors.surfacePressed
             visuals.focused -> colors.focusFill
             // v5: the selected section sits in an accent-tinted tile with a soft glow behind its icon.
-            glass && selected -> colors.primaryMuted
+            glass && selected -> colors.primary.copy(alpha = 0.18f)
             else -> colors.surfacePressed.copy(alpha = 0f)
         },
         "railFill",
@@ -157,6 +157,7 @@ fun NavRailItem(
             .size(itemSize)
             .then(if (glass) Modifier else Modifier.selectionBar(selected, LineEdge.START, width = 3.dp, length = 0.5f, outset = outset))
             .background(fill, shape)
+            .then(if (glass && selected) Modifier.border(1.dp, colors.primary.copy(alpha = 0.55f), shape) else Modifier)
             .drawBehind {
                 if (glow.alpha > 0f) drawCircle(Brush.radialGradient(listOf(glow, Color.Transparent), center, this.size.minDimension * 0.55f))
             }

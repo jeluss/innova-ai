@@ -1,5 +1,8 @@
 package com.innova.drive.ui.car.ui
 
+import com.innova.drive.core.design.theme.GlassTokens
+import com.innova.drive.core.design.components.Tile
+import com.innova.drive.core.design.components.glassPanel
 import com.innova.drive.core.design.components.LocalGlass
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -101,8 +104,15 @@ internal fun ShortcutDock(shortcuts: List<HomeShortcut>, onAll: () -> Unit, modi
     BoxWithConstraints((if (glass) modifier.fillMaxWidth() else modifier.fillMaxWidth().hairlineEdge(LineEdge.TOP).padding(top = 1.dp)).testTag("home_shortcuts")) {
         val slots = dockSlots(widths.dropLast(1), widths.last(), maxWidth, gap, MaxDockSlots)
         val visible = if (slots >= shortcuts.size) shortcuts else shortcuts.take(slots - 1) + HomeShortcut(InnovaIcons.AllApps, allLabel, onAll)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-            visible.forEach { s -> ShortcutItem(s.icon, s.title, s.onClick) }
+        if (glass) {
+            // v5.1: one glass bar holding the shortcuts, evenly spread.
+            Row(Modifier.fillMaxWidth().glassPanel(GlassTokens.railShape), horizontalArrangement = Arrangement.SpaceEvenly) {
+                visible.forEach { s -> ShortcutItem(s.icon, s.title, s.onClick, plain = true) }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                visible.forEach { s -> ShortcutItem(s.icon, s.title, s.onClick) }
+            }
         }
     }
 }
@@ -126,7 +136,12 @@ internal fun AllAppsScreen(shortcuts: List<HomeShortcut>) {
             shortcuts.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                     row.forEach { s ->
-                        ShortcutItem(s.icon, s.title, s.onClick, if (LocalGlass.current) Modifier.weight(1f).padding(vertical = 6.dp) else Modifier.weight(1f).hairlineEdge(LineEdge.BOTTOM))
+                        if (LocalGlass.current) {
+                            // v5.1: a grid of glass tiles, icon over label.
+                            Tile(s.icon, s.title, s.onClick, Modifier.weight(1f).padding(vertical = 6.dp))
+                        } else {
+                            ShortcutItem(s.icon, s.title, s.onClick, Modifier.weight(1f).hairlineEdge(LineEdge.BOTTOM))
+                        }
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }

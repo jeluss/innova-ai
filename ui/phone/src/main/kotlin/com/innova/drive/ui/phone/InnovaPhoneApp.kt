@@ -106,7 +106,7 @@ fun InnovaPhoneApp(onOpenCarPreview: () -> Unit) {
     val s = settings
     InnovaTheme(
         themeMode = s?.themeMode ?: ThemeMode.AUTO,
-        accent = s?.accentColor ?: AccentColor.AMBER,
+        accent = s?.accentColor ?: AccentColor.BLUE,
         surface = InnovaSurface.PHONE,
         reduceMotion = s?.reduceAnimations ?: false,
     ) {

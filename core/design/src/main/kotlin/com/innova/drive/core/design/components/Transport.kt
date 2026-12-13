@@ -1,5 +1,9 @@
 package com.innova.drive.core.design.components
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -109,14 +113,34 @@ fun PlayPauseButton(
     val source = remember { MutableInteractionSource() }
     val visuals = rememberInteractionVisuals(source)
     val label = stringResource(if (isPlaying) R.string.innova_pause else R.string.innova_play)
-    val fill by animatedStateColor(if (visuals.pressed && enabled) colors.textPrimary.copy(alpha = 0.78f) else colors.textPrimary, "playFill")
+    val glass = LocalGlass.current
+    // v5.1 car: a glowing accent ring on dark glass with an accent glyph; v4: a neutral disc.
+    val fill by animatedStateColor(
+        when {
+            glass -> if (visuals.pressed && enabled) colors.primary.copy(alpha = 0.28f) else colors.primary.copy(alpha = 0.10f)
+            visuals.pressed && enabled -> colors.textPrimary.copy(alpha = 0.78f)
+            else -> colors.textPrimary
+        },
+        "playFill",
+    )
+    val glyph = if (glass) colors.primary else colors.background
     Box(
         modifier
             .size(size)
             .alpha(if (enabled) 1f else DisabledAlpha)
+            .then(
+                if (glass) {
+                    Modifier.drawBehind {
+                        drawCircle(Brush.radialGradient(listOf(colors.primary.copy(alpha = 0.35f), Color.Transparent), center, this.size.minDimension * 0.72f), this.size.minDimension * 0.72f)
+                    }
+                } else {
+                    Modifier
+                },
+            )
             .focusRing(visuals.focused, CircleShape)
             .clip(CircleShape)
             .background(fill, CircleShape)
+            .then(if (glass) Modifier.border(2.5.dp, colors.primary, CircleShape) else Modifier)
             .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -124,15 +148,15 @@ fun PlayPauseButton(
         if (loading) {
             CircularProgressIndicator(
                 modifier = Modifier.size(size * 0.36f),
-                color = colors.background,
+                color = glyph,
                 strokeWidth = 2.5.dp,
-                trackColor = colors.background.copy(alpha = 0f),
+                trackColor = glyph.copy(alpha = 0f),
             )
         } else {
             Icon(
                 if (isPlaying) InnovaIcons.Pause else InnovaIcons.Play,
                 contentDescription = null,
-                tint = colors.background,
+                tint = glyph,
                 modifier = Modifier.size(size * 0.46f),
             )
         }

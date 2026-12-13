@@ -241,7 +241,10 @@ Only `:ui:phone` changed (no core:design / ui:car edits).
 - ✅ `:ui:car`: frame backdrop (crossfade to the weather scene on the Weather tab), new section transition, glass
   Home cards and dock, glass Weather cards with a larger temperature.
 - ✅ Tests green: `:ui:car` 334, `:ui:phone` 189, `:core:design` 17. Car screenshots re-rendered (`docs/screenshots/car/`).
-- 🟡 Not verified on the real car (watch for stutter on the CN7; the scene is static to keep it cheap).
+- ✅ v5.1 "gece mavisi" after the user's reference image: night-blue backdrop with accent light wave, navy glass,
+  default accent Mavi, glowing ring play button, accent-bordered selected rows, glass dock bar, Tümü tile grid,
+  wave artwork fallback. Tests: `:ui:car` 334, `:ui:phone` 189, `:core:design` 17, `:core:settings` 12.
+- 🟡 Not verified on the real car (watch for stutter on the CN7; backdrop and scene are static to keep it cheap).
 
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work
