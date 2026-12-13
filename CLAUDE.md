@@ -1,6 +1,8 @@
 # CLAUDE.md — INNOVA Drive
 
-Android Auto multimedia + driving assistant for Hyundai Elantra CN7 (8" head unit) and Galaxy S21 Ultra (Android 15).
+Android Auto multimedia + driving assistant for any Android Auto car (every head-unit size: short/wide 800×480,
+1280×720, ultra-wide 1920/2560×720, portrait) and any Android 10+ phone. Test car: Hyundai Elantra CN7 (8") + Galaxy
+S21 Ultra (Android 15) — a test device, never a layout target: layouts follow window size classes.
 Turkish UI by default. No OBD2/CAN. No root. No fake data.
 
 ## Read first
