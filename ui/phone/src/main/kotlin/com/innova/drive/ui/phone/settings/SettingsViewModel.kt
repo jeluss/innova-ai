@@ -7,6 +7,7 @@ import com.innova.drive.core.model.AppSettings
 import com.innova.drive.core.model.FuelSort
 import com.innova.drive.core.model.FuelType
 import com.innova.drive.core.model.SettingsRepository
+import com.innova.drive.core.model.AccentColor
 import com.innova.drive.core.model.ThemeMode
 import com.innova.drive.ui.phone.platform.OnboardingStepStore
 import com.innova.drive.ui.phone.platform.PhoneEnvironment
@@ -56,6 +57,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setTheme(mode: ThemeMode) = update { it.copy(themeMode = mode) }
+    fun setAccent(accent: AccentColor) = update { it.copy(accentColor = accent) }
     fun setFuelType(type: FuelType) = update { it.copy(defaultFuelType = type) }
     fun setFuelSort(sort: FuelSort) = update { it.copy(fuelSort = sort) }
     fun toggleBrand(brand: String) = update {

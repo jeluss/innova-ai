@@ -177,6 +177,7 @@
     <string name="phone_lang_tr">Türkçe</string>
     <string name="phone_lang_en" translatable="false">English</string>
     <string name="phone_settings_theme">Tema</string>
+    <string name="phone_settings_accent">Vurgu rengi</string>
     <string name="phone_settings_reduce_anim">Animasyonları azalt</string>
     <string name="phone_settings_reduce_anim_sub">Geçişleri kapatır</string>
     <string name="phone_settings_fuel">Akaryakıt</string>

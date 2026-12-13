@@ -17,6 +17,13 @@ of Google Maps running beside us in Android Auto split screen. Red (`warning` #F
 only; `success` green only for true positives (on-duty pharmacy, open place). `AlertTone.INFO` is neutral grey.
 The focus ring is neutral white (dark) / near-black (light), never the accent.
 
+**User accent (2026-12-13).** Amber is the default; the user can pick another accent in Ayarlar → Görünüm ve dil →
+Vurgu rengi (phone) or Ayarlar → Vurgu rengi (car): Mor #B794FF/#6A3FC0, Mavi #5AAEFF/#0B5CB0, Kırmızı #FF6B7D/#B4243A,
+Sarı #FFD23F/#735A00, Yeşil #4FD27F/#1B7339 (dark/light). Only `primary` / `primaryMuted` change (`withAccent` in
+Tokens.kt); greys, warning/danger red, success green and the neutral focus ring stay the same, and every accent passes
+the same WCAG AA checks (`TokensContrastTest`). The rules below about *where* the accent appears apply to every accent.
+Note: with Kırmızı the accent is close to the warning red; with Yeşil close to `success`.
+
 **Where the accent may appear** (and nowhere else): the selection bar of the rail / tabs / list row, the selected
 filter's label, active icons (selected rail icon, shuffle/repeat on, favourite star), progress and seek lines, the one
 call-to-action button of a screen (`PrimaryButton`: "Rota", "Radyoyu aç", "Park yerini kaydet"), the compass needle.

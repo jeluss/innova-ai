@@ -10,6 +10,8 @@ import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
@@ -224,4 +226,6 @@ object InnovaIcons {
     val ThemeLight: ImageVector get() = Icons.Outlined.LightMode
     val LowData: ImageVector get() = Icons.Outlined.DataSaverOn
     val ReduceMotion: ImageVector get() = Icons.Outlined.MotionPhotosOff
+    val Accent: ImageVector get() = Icons.Outlined.Palette
+    val Check: ImageVector get() = Icons.Outlined.Check
 }

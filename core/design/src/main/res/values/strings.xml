@@ -4,6 +4,14 @@
     <string name="innova_brand" translatable="false">INNOVA</string>
     <string name="innova_product" translatable="false">Drive</string>
 
+    <!-- Accent colours (Ayarlar → Vurgu rengi) -->
+    <string name="innova_accent_amber">Turuncu</string>
+    <string name="innova_accent_purple">Mor</string>
+    <string name="innova_accent_blue">Mavi</string>
+    <string name="innova_accent_red">Kırmızı</string>
+    <string name="innova_accent_yellow">Sarı</string>
+    <string name="innova_accent_green">Yeşil</string>
+
     <!-- Status bar -->
     <string name="innova_network_online">Çevrimiçi</string>
     <string name="innova_network_offline">Çevrimdışı</string>

@@ -1,5 +1,6 @@
 package com.innova.drive.ui.phone.ui
 
+import com.innova.drive.core.model.AccentColor
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
@@ -147,6 +148,7 @@ class PhoneScreenshotTest {
         name: String,
         theme: ThemeMode = ThemeMode.DARK,
         fontScale: Float = 1f,
+        accent: AccentColor = AccentColor.AMBER,
         own: com.innova.drive.ui.car.playback.PlaybackUiState = TestData.samplePlaying(),
         external: com.innova.drive.ui.phone.home.ExternalNowPlaying = com.innova.drive.ui.phone.home.ExternalNowPlaying(),
     ) {
@@ -160,7 +162,7 @@ class PhoneScreenshotTest {
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                PhoneTestTheme(theme) {
+                PhoneTestTheme(theme, accent) {
                     HomeScreen(state, own, {}, {}, {}, {}, {}, {}, {}, external = external)
                 }
             }
@@ -196,13 +198,21 @@ class PhoneScreenshotTest {
     @Test @Config(qualifiers = TALL) fun home_full_fontScale130() = home("home_full_font_1_3", fontScale = 1.3f)
     @Test @Config(qualifiers = TALL) fun home_full_light() = home("home_full_light", ThemeMode.LIGHT)
 
-    private fun settingsShot(name: String) {
-        val vm = SettingsViewModel(FakeSettingsRepository(AppSettings(onboardingCompleted = true, preferredBrands = setOf("opet", "shell"))), FakeEnvironment(), FakeStepStore())
-        rule.setContent { PhoneTestTheme { SettingsRoute(onNavigate = {}, viewModel = vm) } }
+    private fun settingsShot(name: String, accent: AccentColor = AccentColor.AMBER, theme: ThemeMode = ThemeMode.DARK) {
+        val vm = SettingsViewModel(FakeSettingsRepository(AppSettings(onboardingCompleted = true, preferredBrands = setOf("opet", "shell"), accentColor = accent)), FakeEnvironment(), FakeStepStore())
+        rule.setContent { PhoneTestTheme(theme, accent) { SettingsRoute(onNavigate = {}, viewModel = vm) } }
         capture(name)
     }
 
     @Test fun settings() = settingsShot("settings")
+    @Test fun settings_accent_blue() = settingsShot("settings_accent_blue", AccentColor.BLUE)
+    @Test fun settings_accent_green_light() = settingsShot("settings_accent_green_light", AccentColor.GREEN, ThemeMode.LIGHT)
+    @Test fun home_accent_purple() = home("home_accent_purple", accent = AccentColor.PURPLE)
+    @Test fun home_accent_blue() = home("home_accent_blue", accent = AccentColor.BLUE)
+    @Test fun home_accent_red() = home("home_accent_red", accent = AccentColor.RED)
+    @Test fun home_accent_yellow() = home("home_accent_yellow", accent = AccentColor.YELLOW)
+    @Test fun home_accent_green() = home("home_accent_green", accent = AccentColor.GREEN)
+    @Test fun home_accent_yellow_light() = home("home_accent_yellow_light", ThemeMode.LIGHT, accent = AccentColor.YELLOW)
     @Test @Config(qualifiers = TALL) fun settings_full() = settingsShot("settings_full")
 
     @Test

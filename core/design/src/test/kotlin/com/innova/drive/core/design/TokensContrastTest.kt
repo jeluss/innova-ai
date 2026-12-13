@@ -11,6 +11,10 @@ import com.innova.drive.core.design.theme.InnovaShapes
 import com.innova.drive.core.design.theme.LightInnovaColors
 import com.innova.drive.core.design.theme.PhoneSizes
 import com.innova.drive.core.design.theme.innovaTypography
+import com.innova.drive.core.design.theme.AccentPalettes
+import com.innova.drive.core.design.theme.withAccent
+import com.innova.drive.core.model.AccentColor
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,6 +55,23 @@ class TokensContrastTest {
     @Test fun darkPalette_meetsWcagAA() = assertPalette("dark", DarkInnovaColors)
 
     @Test fun lightPalette_meetsWcagAA() = assertPalette("light", LightInnovaColors)
+
+    @Test
+    fun everyAccent_meetsWcagAA_inBothPalettes() {
+        AccentColor.entries.forEach { accent ->
+            assertPalette("dark/$accent", DarkInnovaColors.withAccent(accent))
+            assertPalette("light/$accent", LightInnovaColors.withAccent(accent))
+        }
+    }
+
+    @Test
+    fun accentChangesOnlyTheAccent() {
+        val purple = DarkInnovaColors.withAccent(AccentColor.PURPLE)
+        assertEquals(DarkInnovaColors.copy(primary = purple.primary, primaryMuted = purple.primaryMuted), purple)
+        assertEquals(DarkInnovaColors.primaryMuted.alpha, purple.primaryMuted.alpha, 0.001f)
+        assertEquals(DarkInnovaColors, DarkInnovaColors.withAccent(AccentColor.AMBER))
+        assertEquals(AccentColor.entries.toSet(), AccentPalettes.keys)
+    }
 
     @Test
     fun carMetrics_followAndroidAutoTouchGuideline() {

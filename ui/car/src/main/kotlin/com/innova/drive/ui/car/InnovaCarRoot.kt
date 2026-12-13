@@ -107,6 +107,7 @@ internal fun CarApp(
     val settings by h.settings.collectAsState()
     InnovaTheme(
         themeMode = settings.themeMode,
+        accent = settings.accentColor,
         surface = InnovaSurface.CAR,
         // AUTO follows the head unit's day/night when the host reports it; otherwise the car screen stays dark
         // (most head units and Android Auto itself are dark) and the phone preview follows the system.

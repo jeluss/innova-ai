@@ -45,6 +45,7 @@ class SettingsRepositoryImpl @Inject constructor(
     internal object Keys {
         val LANGUAGE = stringPreferencesKey("language_tag")
         val THEME = stringPreferencesKey("theme_mode")
+        val ACCENT = stringPreferencesKey("accent_color")
         val FUEL_TYPE = stringPreferencesKey("default_fuel_type")
         val FUEL_SORT = stringPreferencesKey("fuel_sort")
         val PREFERRED_BRANDS = stringSetPreferencesKey("preferred_brands")
@@ -85,6 +86,7 @@ class SettingsRepositoryImpl @Inject constructor(
         fun fromPreferences(p: Preferences): AppSettings = AppSettings(
             languageTag = p[Keys.LANGUAGE]?.takeIf { it.isNotBlank() && it.length <= 20 } ?: DEFAULTS.languageTag,
             themeMode = parseEnum(p[Keys.THEME], DEFAULTS.themeMode),
+            accentColor = parseEnum(p[Keys.ACCENT], DEFAULTS.accentColor),
             defaultFuelType = parseEnum(p[Keys.FUEL_TYPE], DEFAULTS.defaultFuelType),
             fuelSort = parseEnum(p[Keys.FUEL_SORT], DEFAULTS.fuelSort),
             preferredBrands = p[Keys.PREFERRED_BRANDS] ?: DEFAULTS.preferredBrands,
@@ -131,6 +133,7 @@ class SettingsRepositoryImpl @Inject constructor(
         fun writeTo(p: MutablePreferences, s: AppSettings) {
             p[Keys.LANGUAGE] = s.languageTag
             p[Keys.THEME] = s.themeMode.name
+            p[Keys.ACCENT] = s.accentColor.name
             p[Keys.FUEL_TYPE] = s.defaultFuelType.name
             p[Keys.FUEL_SORT] = s.fuelSort.name
             p[Keys.PREFERRED_BRANDS] = s.preferredBrands

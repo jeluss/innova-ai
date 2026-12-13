@@ -13,6 +13,7 @@ import com.innova.drive.core.model.AppSettings
 import com.innova.drive.core.model.FuelSort
 import com.innova.drive.core.model.FuelType
 import com.innova.drive.core.model.MediaSource
+import com.innova.drive.core.model.AccentColor
 import com.innova.drive.core.model.ThemeMode
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +51,7 @@ class SettingsRepositoryImplTest {
         val custom = AppSettings(
             languageTag = "en",
             themeMode = ThemeMode.DARK,
+            accentColor = AccentColor.PURPLE,
             defaultFuelType = FuelType.LPG,
             fuelSort = FuelSort.BALANCED,
             preferredBrands = setOf("opet", "shell"),
@@ -90,11 +92,13 @@ class SettingsRepositoryImplTest {
         val ds = store()
         ds.edit {
             it[stringPreferencesKey("theme_mode")] = "PURPLE"
+            it[stringPreferencesKey("accent_color")] = "MAGENTA"
             it[stringPreferencesKey("default_fuel_type")] = ""
             it[doublePreferencesKey("consumption_l_per_100km")] = 999.0
         }
         val s = SettingsRepositoryImpl(ds).settings.first()
         assertEquals(ThemeMode.AUTO, s.themeMode)
+        assertEquals(AccentColor.AMBER, s.accentColor)
         assertEquals(FuelType.GASOLINE, s.defaultFuelType)
         assertEquals(6.5, s.consumptionLPer100Km, 0.0)
     }

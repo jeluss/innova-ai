@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
+import com.innova.drive.core.model.AccentColor
 import com.innova.drive.core.model.ThemeMode
 
 /** Which surface the UI is rendered on. Car = larger touch targets, landscape, reduced motion option. */
@@ -16,6 +17,8 @@ enum class InnovaSurface { PHONE, CAR }
 @Composable
 fun InnovaTheme(
     themeMode: ThemeMode = ThemeMode.AUTO,
+    /** User accent (Ayarlar → Vurgu rengi); amber by default. */
+    accent: AccentColor = AccentColor.AMBER,
     surface: InnovaSurface = InnovaSurface.PHONE,
     /** For CAR: pass the head unit's night mode (CarContext.isDarkMode). */
     carNightMode: Boolean? = null,
@@ -28,7 +31,7 @@ fun InnovaTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.AUTO -> carNightMode ?: isSystemInDarkTheme()
     }
-    val colors = if (dark) DarkInnovaColors else LightInnovaColors
+    val colors = remember(dark, accent) { (if (dark) DarkInnovaColors else LightInnovaColors).withAccent(accent) }
     val sizes = if (surface == InnovaSurface.CAR) CarSizes else PhoneSizes
     val material = if (dark) {
         darkColorScheme(

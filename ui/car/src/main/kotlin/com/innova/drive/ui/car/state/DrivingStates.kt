@@ -7,6 +7,7 @@ import com.innova.drive.core.model.Place
 import com.innova.drive.core.model.PlaceCategory
 import com.innova.drive.core.model.PlacesRepository
 import com.innova.drive.core.model.SettingsRepository
+import com.innova.drive.core.model.AccentColor
 import com.innova.drive.core.model.ThemeMode
 import com.innova.drive.core.model.TripRepository
 import com.innova.drive.core.model.TripStats
@@ -126,6 +127,7 @@ class SettingsScreenState(
     val settings: StateFlow<AppSettings?> = repository.settings.stateIn(scope, SharingStarted.Eagerly, null)
 
     fun setTheme(mode: ThemeMode) = update { it.copy(themeMode = mode) }
+    fun setAccent(accent: AccentColor) = update { it.copy(accentColor = accent) }
     fun setDefaultFuel(type: FuelType) = update { it.copy(defaultFuelType = type) }
     fun setLowDataMode(enabled: Boolean) = update { it.copy(lowDataMode = enabled) }
     fun setReduceAnimations(enabled: Boolean) = update { it.copy(reduceAnimations = enabled) }

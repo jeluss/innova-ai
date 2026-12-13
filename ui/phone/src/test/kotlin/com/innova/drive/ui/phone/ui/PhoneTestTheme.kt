@@ -1,5 +1,6 @@
 package com.innova.drive.ui.phone.ui
 
+import com.innova.drive.core.model.AccentColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,10 +18,10 @@ import java.util.TimeZone
 
 /** Dark phone theme, Istanbul time zone, full-bleed background — same as the real app root. */
 @Composable
-fun PhoneTestTheme(themeMode: ThemeMode = ThemeMode.DARK, content: @Composable () -> Unit) {
+fun PhoneTestTheme(themeMode: ThemeMode = ThemeMode.DARK, accent: AccentColor = AccentColor.AMBER, content: @Composable () -> Unit) {
     TimeZone.setDefault(TimeZone.getTimeZone(TestData.zone))
     CompositionLocalProvider(LocalPhoneZone provides TestData.zone, LocalPhoneClock provides Clock.fixed(TestData.now, TestData.zone)) {
-        InnovaTheme(themeMode = themeMode) {
+        InnovaTheme(themeMode = themeMode, accent = accent) {
             Box(Modifier.fillMaxSize().background(InnovaTheme.colors.background)) { content() }
         }
     }
