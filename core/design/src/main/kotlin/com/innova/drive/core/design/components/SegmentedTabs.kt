@@ -109,7 +109,7 @@ private fun <K> TextTab(tab: SegmentedTab<K>, selected: Boolean, hPad: Dp, onCli
     val icon by animatedStateColor(if (selected) colors.primary else colors.textSecondary, "tabIcon")
     // v5 car: the selected tab is a soft pill with a short accent underline; v4: accent bar on the hairline.
     val bar by animatedStateColor(if (selected) colors.primary else colors.primary.copy(alpha = 0f), "tabBar")
-    val pill by animatedStateColor(if (glass && selected) GlassTokens.pill else GlassTokens.pill.copy(alpha = 0f), "tabPill")
+    val pill by animatedStateColor(if (glass && selected) glassStyle.pill else glassStyle.pill.copy(alpha = 0f), "tabPill")
     Box(
         modifier
             .height(InnovaTheme.sizes.minTouch)

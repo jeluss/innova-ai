@@ -77,8 +77,8 @@ fun ListRow(
             .padding(vertical = 3.dp)
             .defaultMinSize(minHeight = minHeight - 6.dp)
             .clip(GlassTokens.rowShape)
-            .background(if (highlighted) colors.primary.copy(alpha = 0.12f) else GlassTokens.row, GlassTokens.rowShape)
-            .border(if (highlighted) 1.5.dp else 1.dp, if (highlighted) colors.primary else GlassTokens.hairline, GlassTokens.rowShape)
+            .background(if (highlighted) colors.primary.copy(alpha = 0.12f) else glassStyle.row, GlassTokens.rowShape)
+            .border(if (highlighted) 1.5.dp else 1.dp, if (highlighted) colors.primary else glassStyle.hairline, GlassTokens.rowShape)
             .semantics { this.selected = highlighted || playing }
     } else {
         modifier

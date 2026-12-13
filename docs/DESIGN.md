@@ -25,6 +25,10 @@ their choice). Play/pause = glowing accent ring on dark glass with an accent gly
 12 % accent fill. Selected rail tile = 18 % accent + accent edge + glow. Home dock = one glass bar. Tümü = a grid of
 glass tiles (icon over label). Missing artwork = accent light waves on navy instead of a grey glyph tile.
 
+**Accent = whole theme (v5.2).** The car backdrop, glass panels and their edge light follow the accent
+(`GlassStyles` in Tokens.kt): Mavi night blue, Mor deep violet, Kırmızı bordeaux, Sarı dark amber, Yeşil emerald,
+Turuncu dark copper. `GlassContrastTest` keeps text and accent ≥ 4.5:1 on every backdrop, panel and row.
+
 ## v4 — open, engineered (2026-12-12) — supersedes every conflicting rule further down
 
 User feedback: "arayüzü biraz daha modern ve teknolojik bi hale getirebilir miyiz, fazla box kullanmamaya çalış"; the

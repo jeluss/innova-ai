@@ -142,26 +142,49 @@ fun InnovaColors.withAccent(accent: AccentColor): InnovaColors {
  * (`GlassContrastTest`).
  */
 object GlassTokens {
-    // v5.1 "gece mavisi": navy-tinted glass with a cool light edge (user reference, 2026-12-13).
-    val fill = Color(0xB80B1424)
-    val fillStrong = Color(0xCC0F1A2E)
     val pressed = Color(0x33FFFFFF)
-    val stroke = Color(0x339DB8E8)
-    val hairline = Color(0x1F9DB8E8)
     val shape = RoundedCornerShape(20.dp)
-    /** List rows / dock pills: a cool light tint on the backdrop, 16 dp corners, 6 dp apart (no hairlines). */
-    val row = Color(0x149DB8E8)
+    /** List rows / dock pills: 16 dp corners, 6 dp apart (no hairlines). */
     val rowShape = RoundedCornerShape(16.dp)
     val railShape = RoundedCornerShape(24.dp)
-    /** Selected segmented tab pill. */
-    val pill = Color(0x1F9DB8E8)
-    /** Car backdrop outside the Weather tab: deep night blue, a soft light from the top left, accent light wave at the bottom. */
-    val backdropTop = Color(0xFF0C172B)
-    val backdropBottom = Color(0xFF03060C)
-    val backdropLight = Color(0x1F6FA0E6)
-    /** Fallback artwork: deep navy under the accent wave. */
-    val artworkBase = Color(0xFF0A1220)
 }
+
+/**
+ * Colours of the v5 car glass theme for one accent (Ayarlar → Vurgu rengi): the backdrop, the glass panels and their
+ * light edge all take the accent's hue, so each accent is a whole theme (Mavi = night blue, Mor = deep violet,
+ * Kırmızı = bordeaux, Sarı = dark amber, Yeşil = emerald, Turuncu = dark copper). Backdrops are very dark, so text
+ * contrast is the same as on the v4 background (`GlassContrastTest`).
+ */
+@Immutable
+data class GlassStyle(
+    /** Panel fill (≈ 72 % opaque). */
+    val fill: Color,
+    val fillStrong: Color,
+    /** Edge light colour; strokes, hairlines, rows and pills are this at low alpha. */
+    val edge: Color,
+    val backdropTop: Color,
+    val backdropBottom: Color,
+) {
+    val stroke: Color get() = edge.copy(alpha = 0.20f)
+    val hairline: Color get() = edge.copy(alpha = 0.12f)
+    val row: Color get() = edge.copy(alpha = 0.08f)
+    val pill: Color get() = edge.copy(alpha = 0.12f)
+    /** Soft light from the top left of the backdrop. */
+    val backdropLight: Color get() = edge.copy(alpha = 0.10f)
+    /** Fallback artwork base (opaque). */
+    val artworkBase: Color get() = fill.copy(alpha = 1f)
+}
+
+val GlassStyles: Map<AccentColor, GlassStyle> = mapOf(
+    AccentColor.BLUE to GlassStyle(Color(0xB80B1424), Color(0xCC0F1A2E), Color(0xFF9DB8E8), Color(0xFF0C172B), Color(0xFF03060C)),
+    AccentColor.PURPLE to GlassStyle(Color(0xB8130E24), Color(0xCC1A1330), Color(0xFFB9A8EC), Color(0xFF1A1232), Color(0xFF06040E)),
+    AccentColor.RED to GlassStyle(Color(0xB81E0B12), Color(0xCC28101A), Color(0xFFECA8B4), Color(0xFF2A0F19), Color(0xFF0C0306)),
+    AccentColor.YELLOW to GlassStyle(Color(0xB81B160A), Color(0xCC241D0D), Color(0xFFE8D9A6), Color(0xFF241D0B), Color(0xFF0A0803)),
+    AccentColor.GREEN to GlassStyle(Color(0xB80A1C14), Color(0xCC0F261B), Color(0xFFA6E8C6), Color(0xFF0B2419), Color(0xFF030A07)),
+    AccentColor.AMBER to GlassStyle(Color(0xB81D1208), Color(0xCC27190B), Color(0xFFE8C6A6), Color(0xFF27170A), Color(0xFF0B0603)),
+)
+
+fun glassStyleFor(accent: AccentColor): GlassStyle = GlassStyles.getValue(accent)
 
 /** Sky colours of one [SceneKind]. */
 @Immutable

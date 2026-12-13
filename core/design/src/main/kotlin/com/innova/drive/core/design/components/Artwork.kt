@@ -74,6 +74,7 @@ fun Artwork(
     var loaded by remember(model) { mutableStateOf(false) }
     val glass = LocalGlass.current
     val accent = InnovaTheme.colors.primary
+    val g = glassStyle
     Box(
         modifier
             .clip(shape)
@@ -83,7 +84,7 @@ fun Artwork(
                     Modifier.drawWithCache {
                         val w = size.width
                         val h = size.height
-                        val bg = Brush.linearGradient(listOf(accent.copy(alpha = 0.55f).compositeOver(GlassTokens.artworkBase), GlassTokens.artworkBase), Offset(0f, 0f), Offset(w, h))
+                        val bg = Brush.linearGradient(listOf(accent.copy(alpha = 0.55f).compositeOver(g.artworkBase), g.artworkBase), Offset(0f, 0f), Offset(w, h))
                         val waves = List(3) { i ->
                             Path().apply {
                                 moveTo(-w * 0.1f, h * (0.62f + i * 0.08f))

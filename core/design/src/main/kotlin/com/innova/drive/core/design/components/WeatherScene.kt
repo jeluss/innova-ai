@@ -1,5 +1,8 @@
 package com.innova.drive.core.design.components
 
+import com.innova.drive.core.design.theme.LocalInnovaAccent
+import com.innova.drive.core.design.theme.glassStyleFor
+import com.innova.drive.core.design.theme.GlassStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -47,6 +50,11 @@ fun sceneFor(condition: WeatherCondition?, isDay: Boolean): SceneKind = when (co
  */
 val LocalGlass = staticCompositionLocalOf { false }
 
+/** Glass theme colours of the current accent (backdrop, panels, edge light). */
+val glassStyle: GlassStyle
+    @Composable @androidx.compose.runtime.ReadOnlyComposable
+    get() = glassStyleFor(LocalInnovaAccent.current)
+
 /**
  * Turns on glass mode below this point when [enabled]: `surface` / `surfaceElevated` / `surfacePressed` / outlines
  * become translucent so existing panels (mini player, pills, cards) read as glass over the scene. Text colours and
@@ -59,16 +67,17 @@ fun InnovaGlass(enabled: Boolean, content: @Composable () -> Unit) {
         return
     }
     val base = InnovaTheme.colors
-    val glass = remember(base) { base.asGlass() }
+    val style = glassStyle
+    val glass = remember(base, style) { base.asGlass(style) }
     ProvideInnovaColors(glass) { CompositionLocalProvider(LocalGlass provides true, content = content) }
 }
 
-private fun InnovaColors.asGlass(): InnovaColors = copy(
-    surface = GlassTokens.fill,
-    surfaceElevated = GlassTokens.fillStrong,
+private fun InnovaColors.asGlass(glassStyle: GlassStyle): InnovaColors = copy(
+    surface = glassStyle.fill,
+    surfaceElevated = glassStyle.fillStrong,
     surfacePressed = GlassTokens.pressed,
-    outline = GlassTokens.hairline,
-    outlineStrong = GlassTokens.stroke,
+    outline = glassStyle.hairline,
+    outlineStrong = glassStyle.stroke,
 )
 
 /**
@@ -77,7 +86,7 @@ private fun InnovaColors.asGlass(): InnovaColors = copy(
  */
 @Composable
 fun Modifier.glassPanel(shape: Shape = GlassTokens.shape): Modifier =
-    if (LocalGlass.current) this.clip(shape).background(GlassTokens.fill, shape).border(1.dp, GlassTokens.stroke, shape) else this
+    if (LocalGlass.current) this.clip(shape).background(glassStyle.fill, shape).border(1.dp, glassStyle.stroke, shape) else this
 
 /**
  * The car backdrop: sky gradient of [kind] with sun glow, soft clouds, rain, snow, fog bands or moon and stars, and a
@@ -160,10 +169,11 @@ fun WeatherScene(kind: SceneKind, modifier: Modifier = Modifier) {
 @Composable
 fun CarBackdrop(modifier: Modifier = Modifier) {
     val accent = InnovaTheme.colors.primary
+    val g = glassStyle
     Box(
         modifier.testTag("car_backdrop").drawWithCache {
-            val base = Brush.verticalGradient(listOf(GlassTokens.backdropTop, GlassTokens.backdropBottom))
-            val light = Brush.radialGradient(listOf(GlassTokens.backdropLight, Color.Transparent), Offset(size.width * 0.15f, 0f), size.maxDimension * 0.6f)
+            val base = Brush.verticalGradient(listOf(g.backdropTop, g.backdropBottom))
+            val light = Brush.radialGradient(listOf(g.backdropLight, Color.Transparent), Offset(size.width * 0.15f, 0f), size.maxDimension * 0.6f)
             val bloom = Brush.radialGradient(listOf(accent.copy(alpha = 0.08f), Color.Transparent), Offset(size.width, size.height), size.maxDimension * 0.55f)
             // Signature light wave along the bottom: a bright accent line over two wide, faint glows.
             val w = size.width

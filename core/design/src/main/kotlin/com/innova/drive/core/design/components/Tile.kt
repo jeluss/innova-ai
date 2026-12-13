@@ -76,11 +76,11 @@ fun Tile(
         Column(
             modifier
                 .defaultMinSize(minHeight = sizes.launcherTile)
-                .then(if (glass) Modifier.border(1.dp, GlassTokens.stroke, GlassTokens.shape) else Modifier)
+                .then(if (glass) Modifier.border(1.dp, glassStyle.stroke, GlassTokens.shape) else Modifier)
                 .innovaClickable(
                     enabled = enabled,
                     shape = if (glass) GlassTokens.shape else shape,
-                    baseColor = if (glass) GlassTokens.fill else Color.Transparent,
+                    baseColor = if (glass) glassStyle.fill else Color.Transparent,
                     onClick = onClick,
                 )
                 .padding(vertical = pad, horizontal = InnovaTheme.spacing.xs),
@@ -120,11 +120,11 @@ fun ShortcutItem(
     Row(
         modifier
             .defaultMinSize(minHeight = sizes.minTouch, minWidth = sizes.minTouch)
-            .then(if (glass) Modifier.border(1.dp, GlassTokens.stroke, GlassTokens.rowShape) else Modifier)
+            .then(if (glass) Modifier.border(1.dp, glassStyle.stroke, GlassTokens.rowShape) else Modifier)
             .innovaClickable(
                 enabled = enabled,
                 shape = if (glass) GlassTokens.rowShape else RoundedCornerShape(InnovaTheme.shapes.small),
-                baseColor = if (glass) GlassTokens.fill else Color.Transparent,
+                baseColor = if (glass) glassStyle.fill else Color.Transparent,
                 onClick = onClick,
             )
             .padding(horizontal = shortcutItemPadding()),

@@ -244,6 +244,7 @@ Only `:ui:phone` changed (no core:design / ui:car edits).
 - ✅ v5.1 "gece mavisi" after the user's reference image: night-blue backdrop with accent light wave, navy glass,
   default accent Mavi, glowing ring play button, accent-bordered selected rows, glass dock bar, Tümü tile grid,
   wave artwork fallback. Tests: `:ui:car` 334, `:ui:phone` 189, `:core:design` 17, `:core:settings` 12.
+- ✅ Accent picks the whole car theme (backdrop, glass, edge light) — `GlassStyles`, `GlassContrastTest`.
 - 🟡 Not verified on the real car (watch for stutter on the CN7; backdrop and scene are static to keep it cheap).
 
 ## Resume instructions (if the session is interrupted by usage limits)

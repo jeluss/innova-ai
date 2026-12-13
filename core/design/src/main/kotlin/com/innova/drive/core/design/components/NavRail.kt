@@ -77,8 +77,8 @@ fun <K> NavRail(
                 .fillMaxHeight()
                 .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 4.dp)
                 .clip(GlassTokens.railShape)
-                .background(GlassTokens.fill, GlassTokens.railShape)
-                .border(1.dp, GlassTokens.stroke, GlassTokens.railShape)
+                .background(glassStyle.fill, GlassTokens.railShape)
+                .border(1.dp, glassStyle.stroke, GlassTokens.railShape)
         } else {
             modifier
                 .width(InnovaTheme.sizes.navRailWidth)

@@ -212,6 +212,10 @@ class CarScreenshotTest {
     @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeAccentRed_1280x720() = accent("home_accent_red_1280x720", CarSection.HOME, AccentColor.RED)
     @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeAccentYellow_1280x720() = accent("home_accent_yellow_1280x720", CarSection.HOME, AccentColor.YELLOW)
     @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeAccentGreen_1280x720() = accent("home_accent_green_1280x720", CarSection.HOME, AccentColor.GREEN)
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeAccentAmber_1280x720() = accent("home_accent_amber_1280x720", CarSection.HOME, AccentColor.AMBER)
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun fuelAccentGreen_1280x720() = accent("fuel_accent_green_1280x720", CarSection.FUEL, AccentColor.GREEN)
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun mediaAccentRed_1280x720() = accent("media_accent_red_1280x720", CarSection.MEDIA, AccentColor.RED)
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun settingsAccentPurple_1280x720() = accent("settings_accent_purple_1280x720", CarSection.SETTINGS, AccentColor.PURPLE)
     @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun settingsAccentBlue_1280x720() = accent("settings_accent_blue_1280x720", CarSection.SETTINGS, AccentColor.BLUE)
     @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun settingsAccentPurple_800x390() = accent("settings_accent_purple_800x390", CarSection.SETTINGS, AccentColor.PURPLE)
 
