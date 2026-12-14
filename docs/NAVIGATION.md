@@ -17,7 +17,15 @@
 | Car screen (Tier 3): "Navigasyon" in the rail; destination pick (search, Ev/İş, recents), route preview with alternatives, guidance with map + maneuver + ETA + media controls side by side; narrow / split-screen windows stack the panel over the map; status-bar chip back to guidance from other screens | `:ui:car` `NavScreen`, `NavScreenState` | ✅ Robolectric tests + screenshots (1280×720, 800×480, 560×480 split); 🟡 not seen in a real car |
 | "Yol tarifi" from fuel, pharmacy, Ev/İş (phone and car) opens the in-app navigation with that destination | `LocalInAppNavigate` (phone), `CarFrame` navigator (car) | ✅ tested |
 
-Toll **amounts** on a route (TomTom only marks toll sections; KGM tariffs need entry/exit
+| Map design: road-like route (casing, traffic colours from `sections.traffic`, driven part grey, direction chevrons), white junction arrow, 3D buildings (only footprints with a height attribute; TomTom's own extrusion layers when the style has them), tilted follow camera with speed-based zoom, car marker gliding between 1 Hz fixes, recenter after a manual pan (15 s), light/dark style | `:core:navigation` `InnovaMap`, `RouteColors`, `CameraFollower`, `MapIcons` | ✅ logic tested (bands, zoom, angles); 🟡 GL rendering, building heights in Orbis tiles and the light style not seen on a device |
+| Guidance panels: junction sketch from `maneuverView` (taken road highlighted, other roads dim), motorway signpost (`signpost.exitNumber/towardName`) and road number (`roadShields`), "Ardından" row, GPS speed vs limit, progress bar | `ManeuverGlyph`, `GuidanceParts` | ✅ |
+| Car screen gestures: Android Auto drags/pinches go straight to the guidance/preview map (`SurfaceGestures`), not to synthetic touches | `:core:common` `SurfaceGestures`, `:car` `CarSurfaceHost` | ✅ unit test; 🟡 not tried on the head unit |
+| Stops ("Durak ekle"): categories near the route ~2 km ahead (or around the car), waypoints in the TomTom request, stop dropped within 60 m; phone stations-along-route add as stops | session `addStop/removeStop`, car `StopPickerView`, phone `StopPickerPanel` | ✅ |
+| Route preferences (Ayarlar › Navigasyon): avoid toll roads / motorways / ferries / unpaved / tunnels, route type fast / short / efficient, voice on/off, 3D buildings, map theme | `AppSettings.nav*`, `withPreferences` | ✅ |
+| Saved places (besides Ev/İş): save from recents or a previewed destination, rename, delete; listed on the car screen | `SavedPlacesStore` (`innova-nav-saved.json`) | ✅ |
+| Voice address search: car — SpeechRecognizer tr-TR (needs RECORD_AUDIO, granted on the phone in Ayarlar › Navigasyon); phone — system speech dialog | `VoiceSearch` | 🟡 recogniser not run in tests; whether the phone microphone works while projecting to the car is unverified |
+
+Not available: lane guidance — TomTom Orbis Routing v3 documents no lane data. Toll **amounts** on a route (TomTom only marks toll sections; KGM tariffs need entry/exit
 stations, which a route does not give) — the preview says "Ücretli yol" and the HGS/OGS calculator stays separate.
 
 ## Endpoints and key
@@ -26,6 +34,8 @@ stations, which a route does not give) — the preview says "Ücretli yol" and t
   `instructionPhonetics: ipa` (mandatory with guidance), `maxPathAlternativeRoutes: 2` (0 on reroute).
 - Map style: `GET https://api.tomtom.com/maps/orbis/assets/styles/0.*/style?apiVersion=1&map=basic_street-dark-driving&trafficFlow=flow_relative-dark&trafficIncidents=incidents_dark`;
   tiles `…/maps/orbis/display/vector/tile/{z}/{x}/{y}` and traffic tiles as referenced by the style.
+- Waypoints / preferences (same POST): `routePlanningLocations.waypoints` = GeoJSON `MultiPoint` (in order, one leg each;
+  no alternatives with waypoints), `avoids: [tollRoads, motorways, ferries, unpavedRoads, tunnels]`, `routeType: fast|short|efficient`.
 - Search: `GET https://api.tomtom.com/maps/orbis/places/search/{query}.json?apiVersion=1&countrySet=TR&language=tr-TR&typeahead=true&limit=10&lat=…&lon=…`.
   The documentation shows the key only as the `key` query parameter, so the search client has no HTTP disk cache and
   its errors never carry the URL; the redacting logger strips `key=`. Budget: 2 500 / month locally (no free amount

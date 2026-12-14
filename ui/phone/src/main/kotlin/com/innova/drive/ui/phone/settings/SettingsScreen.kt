@@ -83,6 +83,7 @@ object SettingsLinks {
     const val COMPAT = "settings/compat"
     const val EARTHQUAKES = "home/earthquakes"
     const val DATA_SOURCES = "settings/data_sources"
+    const val NAVIGATION = "settings/navigation"
 }
 
 @Composable
@@ -117,6 +118,8 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
         }
         item(key = "links") {
             SettingsGroup(stringResource(R.string.phone_settings_connections)) {
+                PhoneRow(stringResource(R.string.phone_navset_title), subtitle = stringResource(R.string.phone_navset_row_sub), icon = InnovaIcons.Navigate, showChevron = true, onClick = { onNavigate(SettingsLinks.NAVIGATION) }, modifier = Modifier.testTag("row_navigation"))
+                GroupDivider()
                 PhoneRow(stringResource(R.string.phone_traffic_settings_title), subtitle = stringResource(R.string.phone_traffic_settings_row_sub), icon = InnovaIcons.Traffic, showChevron = true, onClick = { onNavigate(SettingsLinks.TRAFFIC) }, modifier = Modifier.testTag("row_traffic"))
                 GroupDivider()
                 PhoneRow(stringResource(R.string.phone_sources_title), subtitle = stringResource(R.string.phone_home_sources_sub), icon = PhoneIcons.VideoLibrary, showChevron = true, onClick = { onNavigate(SettingsLinks.SOURCES) })

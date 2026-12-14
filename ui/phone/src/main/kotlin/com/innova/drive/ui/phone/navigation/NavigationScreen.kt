@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.innova.drive.ui.phone.navigation
 
 import androidx.compose.foundation.background
@@ -103,6 +105,14 @@ class NavActions(
     val onQuery: (String) -> Unit = {},
     val onPickResult: (com.innova.drive.core.model.SearchResult) -> Unit = {},
     val onClose: () -> Unit = {},
+    val onVoice: () -> Unit = {},
+    val onAddStop: () -> Unit = {},
+    val onStopCategory: (PlaceCategory) -> Unit = {},
+    val onStopBack: () -> Unit = {},
+    val onCloseStops: () -> Unit = {},
+    val onPickStop: (Destination) -> Unit = {},
+    val onRemoveStop: (Int) -> Unit = {},
+    val onSaveDestination: (Destination) -> Unit = {},
 )
 
 @Composable
@@ -110,9 +120,29 @@ fun NavigationRoute(onBack: () -> Unit, onOpenKeys: () -> Unit, viewModel: Navig
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val pinName = stringResource(R.string.phone_nav_pin)
+    // Phone voice search: the system speech dialog (no microphone permission needed by INNOVA itself).
+    val voice = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        val text = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (!text.isNullOrEmpty()) viewModel.setQuery(text)
+    }
+    val voiceUnavailable = stringResource(R.string.phone_nav_voice_unavailable)
     NavigationScreen(
         state = state,
         actions = NavActions(
+            onVoice = {
+                val intent = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, context.getString(R.string.phone_nav_where))
+                runCatching { voice.launch(intent) }.onFailure { android.widget.Toast.makeText(context, voiceUnavailable, android.widget.Toast.LENGTH_SHORT).show() }
+            },
+            onAddStop = viewModel::openStopPicker,
+            onStopCategory = viewModel::stopCategory,
+            onStopBack = viewModel::stopCategoryBack,
+            onCloseStops = viewModel::closeStopPicker,
+            onPickStop = viewModel::addStop,
+            onRemoveStop = viewModel::removeStop,
+            onSaveDestination = viewModel::saveDestination,
             onPick = viewModel::navigateTo,
             onCategory = viewModel::showCategory,
             onSelectRoute = viewModel::selectRoute,
@@ -136,15 +166,23 @@ fun NavigationRoute(onBack: () -> Unit, onOpenKeys: () -> Unit, viewModel: Navig
 }
 
 /** Map model for the current state. Pure. */
-fun mapModelOf(state: NavUiState): MapModel = when (val p = state.phase) {
-    is NavPhase.Preview -> MapModel(state.here, state.headingDegrees, p.plan.routes, p.selected, p.destination.location)
-    is NavPhase.Active -> MapModel(
-        state.here, state.headingDegrees, listOf(p.route), 0, p.destination.location, follow = true,
-        progressMeters = p.progress?.alongMeters, nextManeuver = p.progress?.next, distanceToNextMeters = p.progress?.distanceToNextMeters,
-        speedKmh = state.speedKmh,
-    )
-    is NavPhase.Planning -> MapModel(state.here, state.headingDegrees, destination = p.destination.location)
-    else -> MapModel(state.here, state.headingDegrees)
+fun mapModelOf(state: NavUiState, systemDark: Boolean = true): MapModel {
+    val base = when (val p = state.phase) {
+        is NavPhase.Preview -> MapModel(state.here, state.headingDegrees, p.plan.routes, p.selected, p.destination.location, stops = p.stops.map { it.location })
+        is NavPhase.Active -> MapModel(
+            state.here, state.headingDegrees, listOf(p.route), 0, p.destination.location, follow = true,
+            progressMeters = p.progress?.alongMeters, nextManeuver = p.progress?.next, distanceToNextMeters = p.progress?.distanceToNextMeters,
+            speedKmh = state.speedKmh, stops = p.stops.map { it.location },
+        )
+        is NavPhase.Planning -> MapModel(state.here, state.headingDegrees, destination = p.destination.location)
+        else -> MapModel(state.here, state.headingDegrees)
+    }
+    val dark = when (state.mapTheme) {
+        com.innova.drive.core.model.NavMapTheme.DARK -> true
+        com.innova.drive.core.model.NavMapTheme.LIGHT -> false
+        com.innova.drive.core.model.NavMapTheme.AUTO -> systemDark
+    }
+    return base.copy(dark = dark, buildings3d = state.buildings3d)
 }
 
 /**
@@ -154,7 +192,8 @@ fun mapModelOf(state: NavUiState): MapModel = when (val p = state.phase) {
 @Composable
 fun NavigationScreen(state: NavUiState, actions: NavActions, map: @Composable (MapModel) -> Unit) {
     Box(Modifier.fillMaxSize().background(MapPalette.canvas).testTag("navigation_screen")) {
-        if (state.keyConfigured != false) map(mapModelOf(state)) else RouteSketch(mapModelOf(state))
+        val systemDark = InnovaTheme.colors.isDark
+        if (state.keyConfigured != false) map(mapModelOf(state, systemDark)) else RouteSketch(mapModelOf(state, systemDark))
         val phase = state.phase
         Column(Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(12.dp)) {
             when (phase) {
@@ -177,7 +216,8 @@ fun NavigationScreen(state: NavUiState, actions: NavActions, map: @Composable (M
                 .padding(12.dp),
         ) {
             Panel {
-                when (phase) {
+                val picker = state.stopPicker
+                if (picker != null) StopPickerPanel(picker, actions) else when (phase) {
                     NavPhase.Browse -> BrowsePanel(state, actions)
                     is NavPhase.Planning -> PlanningPanel(phase.destination, actions)
                     is NavPhase.Preview -> PreviewPanel(phase, actions)
@@ -229,13 +269,27 @@ private fun BrowsePanel(state: NavUiState, actions: NavActions) {
         KeyMissing(actions)
         return
     }
-    com.innova.drive.ui.phone.components.InnovaTextField(
-        value = state.query,
-        onValueChange = actions.onQuery,
-        label = stringResource(R.string.phone_nav_where),
-        placeholder = stringResource(R.string.phone_nav_search_hint),
-        testTag = "nav_search",
-    )
+    Row(verticalAlignment = Alignment.Bottom) {
+        com.innova.drive.ui.phone.components.InnovaTextField(
+            value = state.query,
+            onValueChange = actions.onQuery,
+            label = stringResource(R.string.phone_nav_where),
+            placeholder = stringResource(R.string.phone_nav_search_hint),
+            testTag = "nav_search",
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(8.dp))
+        val micLabel = stringResource(R.string.phone_nav_voice)
+        Box(
+            Modifier
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(Color(0x14FFFFFF))
+                .innovaClickable(shape = CircleShape, onClickLabel = micLabel, onClick = actions.onVoice)
+                .testTag("nav_voice"),
+            contentAlignment = Alignment.Center,
+        ) { Icon(InnovaIcons.Mic, micLabel, tint = Color.White) }
+    }
     Spacer(Modifier.height(10.dp))
     state.results?.let { res ->
         when (res) {
@@ -262,6 +316,7 @@ private fun BrowsePanel(state: NavUiState, actions: NavActions) {
         home?.let { Chip(InnovaIcons.Home, homeName, "nav_home") { actions.onPick(Destination(homeName, it.location, it.address)) } }
         work?.let { Chip(PhoneIcons.Work, workName, "nav_work") { actions.onPick(Destination(workName, it.location, it.address)) } }
         state.parked?.let { Chip(PhoneIcons.Parking, parkedName, "nav_parked") { actions.onPick(Destination(parkedName, it.location, it.note)) } }
+        state.saved.forEach { p -> Chip(InnovaIcons.Bookmarked, p.name, "nav_saved_${p.id}") { actions.onPick(Destination(p.name, p.location, p.address)) } }
         categories().forEach { (cat, icon, label) ->
             Chip(icon, stringResource(label), "nav_cat_${cat.name.lowercase()}", selected = state.category == cat) {
                 actions.onCategory(if (state.category == cat) null else cat)
@@ -370,10 +425,16 @@ private fun PreviewPanel(p: NavPhase.Preview, actions: NavActions) {
         p.extras.fuelCost?.let { add(stringResource(R.string.phone_nav_fuel_cost, stringResource(R.string.phone_price_try, formatMoney(it)))) }
     }
     Text(facts.joinToString("  ·  "), color = colors.textSecondary, style = PhoneTheme.typography.bodySmall, modifier = Modifier.testTag("nav_facts"))
+    StopList(p.stops, actions)
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         PrimaryButton(stringResource(R.string.phone_nav_start), actions.onStart, Modifier.weight(1f).testTag("nav_start"), icon = InnovaIcons.Navigate)
         SecondaryButton(stringResource(R.string.phone_nav_stations), actions.onStations, Modifier.weight(1f).testTag("nav_stations"), icon = InnovaIcons.Fuel)
+    }
+    Spacer(Modifier.height(8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        QuietButton(stringResource(R.string.phone_nav_add_stop), actions.onAddStop, Modifier.testTag("nav_add_stop"), icon = InnovaIcons.AddStop)
+        QuietButton(stringResource(R.string.phone_nav_save_place), { actions.onSaveDestination(p.destination) }, Modifier.testTag("nav_save_place"), icon = InnovaIcons.Bookmark)
     }
     p.extras.stationsAlongRoute?.let { st ->
         Spacer(Modifier.height(8.dp))
@@ -391,7 +452,7 @@ private fun PreviewPanel(p: NavPhase.Preview, actions: NavActions) {
                             s.brandDisplayName ?: s.name,
                             listOfNotNull(price?.let { "${priceText(it.pricePerLiter)} (${it.sourceName})" }).joinToString(),
                             "nav_station_${s.id}",
-                        ) { actions.onPick(Destination(s.brandDisplayName ?: s.name, s.location, s.address)) }
+                        ) { actions.onPickStop(Destination(s.brandDisplayName ?: s.name, s.location, s.address)) }
                     }
                 }
             }
@@ -535,8 +596,62 @@ private fun ActivePanel(a: NavPhase.Active, muted: Boolean, actions: NavActions)
         Spacer(Modifier.width(10.dp))
         QuietButton(stringResource(R.string.phone_nav_stop), actions.onStop, Modifier.testTag("nav_stop"), icon = InnovaIcons.Close)
     }
+    StopList(a.stops, actions)
     Spacer(Modifier.height(10.dp))
     RouteProgressBar({ ((p?.alongMeters ?: 0.0) / a.route.lengthMeters.coerceAtLeast(1.0)).toFloat() })
+    Spacer(Modifier.height(6.dp))
+    QuietButton(stringResource(R.string.phone_nav_add_stop), actions.onAddStop, Modifier.testTag("nav_add_stop"), icon = InnovaIcons.AddStop)
+}
+
+@Composable
+private fun StopList(stops: List<Destination>, actions: NavActions) {
+    stops.forEachIndexed { i, st ->
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp).testTag("nav_stop_$i"), verticalAlignment = Alignment.CenterVertically) {
+            Icon(InnovaIcons.AddStop, null, tint = MapPalette.trafficSlow, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.phone_nav_stop_line, st.name), color = Color.White, style = PhoneTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            val label = stringResource(R.string.phone_nav_remove_stop)
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).innovaClickable(shape = CircleShape, onClickLabel = label, onClick = { actions.onRemoveStop(i) }),
+                contentAlignment = Alignment.Center,
+            ) { Icon(InnovaIcons.Close, label, tint = InnovaTheme.colors.textSecondary, modifier = Modifier.size(18.dp)) }
+        }
+    }
+}
+
+/** "Durak ekle": category chips, then places near the route ahead; a tap adds the stop. */
+@Composable
+private fun StopPickerPanel(p: PhoneStopPicker, actions: NavActions) {
+    val colors = InnovaTheme.colors
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("nav_stop_picker")) {
+        Text(stringResource(R.string.phone_nav_stop_title), color = Color.White, style = PhoneTheme.typography.title.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f))
+        QuietButton(stringResource(R.string.phone_nav_back), { if (p.category != null) actions.onStopBack() else actions.onCloseStops() })
+    }
+    Spacer(Modifier.height(8.dp))
+    val cat = p.category
+    if (cat == null) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            categories().forEach { (c, icon, label) ->
+                Chip(icon, stringResource(label), "nav_stop_cat_${c.name.lowercase()}") { actions.onStopCategory(c) }
+            }
+        }
+        return
+    }
+    when (val pl = p.places) {
+        null, UiState.Loading -> InlineLoading()
+        is UiState.Failed -> Text(stringResource(R.string.phone_nav_err_generic), color = colors.textSecondary, style = PhoneTheme.typography.bodySmall)
+        is UiState.Ready -> if (pl.data.isEmpty()) {
+            Text(stringResource(R.string.phone_nav_no_places_near), color = colors.textSecondary, style = PhoneTheme.typography.bodySmall)
+        } else {
+            Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                pl.data.take(12).forEach { place ->
+                    ListLine(place.name, listOfNotNull(distanceText(place.distanceMeters), place.address).joinToString(" · "), "nav_stop_place_${place.id}") {
+                        actions.onPickStop(Destination(place.name, place.location, place.address))
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

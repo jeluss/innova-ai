@@ -234,6 +234,13 @@
     <string name="car_trip_start">Yolculuğu başlat</string>
     <string name="car_trip_stop">Yolculuğu bitir</string>
     <string name="car_trip_parked_name">Park yeri</string>
+    <string name="car_trip_tab_now">Şimdi</string>
+    <string name="car_trip_tab_history">Geçmiş</string>
+    <string name="car_trip_total">Toplam</string>
+    <string name="car_trip_now_speed">Anlık hız</string>
+    <string name="car_trip_history_empty">Henüz kayıtlı yolculuk yok</string>
+    <string name="car_trip_avg_short">ort. %1$d km/sa</string>
+    <string name="car_trip_max_short">en yüksek %1$d</string>
     <string name="car_unit_km">km</string>
     <string name="car_unit_kmh">km/sa</string>
     <string name="car_dir_n">K</string>

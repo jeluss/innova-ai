@@ -107,11 +107,17 @@ class FakePlacesRepository(var result: DataResult<List<Place>> = DataResult.Succ
     override suspend fun nearby(center: GeoPoint, category: PlaceCategory, radiusMeters: Int, forceRefresh: Boolean) = result
 }
 
-class FakeTripRepository(trip: TripStats? = TestData.trip, parked: ParkedLocation? = null) : TripRepository {
+class FakeTripRepository(
+    trip: TripStats? = TestData.trip,
+    parked: ParkedLocation? = null,
+    past: List<TripStats> = emptyList(),
+    private val tracks: Map<Long, List<com.innova.drive.core.model.TrackPoint>> = emptyMap(),
+) : TripRepository {
     val active = MutableStateFlow(trip)
     val parkedFlow = MutableStateFlow(parked)
     override val activeTrip: Flow<TripStats?> = active
-    override val history: Flow<List<TripStats>> = MutableStateFlow(emptyList())
+    override val history: Flow<List<TripStats>> = MutableStateFlow(past)
+    override suspend fun track(tripId: Long) = tracks[tripId].orEmpty()
     override val lastParkedLocation: Flow<ParkedLocation?> = parkedFlow
     override suspend fun startTrip() = Unit
     override suspend fun stopTrip() = Unit
@@ -286,12 +292,13 @@ fun fakeDeps(
     navSession: com.innova.drive.core.model.NavigationSession? = null,
     placeSearch: com.innova.drive.core.model.PlaceSearchRepository? = null,
     secrets: com.innova.drive.core.model.SecretStore? = null,
+    savedPlaces: com.innova.drive.core.model.SavedPlacesRepository? = null,
 ) = CarUiDeps(
     settings = settings, safety = safety, fuel = fuel, weather = weather, traffic = traffic, places = places,
     trip = trip, radio = radio, tv = tv, youtube = youtube, spotify = spotify, localMedia = local,
     location = location, network = MutableStateFlow(network), favorites = favorites, externalMedia = external,
     pharmacy = pharmacy, earthquakes = earthquakes, speedLimit = speedLimit, bookmarks = bookmarks,
-    navigation = navigation, navSession = navSession, placeSearch = placeSearch, secrets = secrets,
+    navigation = navigation, navSession = navSession, placeSearch = placeSearch, secrets = secrets, savedPlaces = savedPlaces,
 )
 
 class FakeExternalMedia(

@@ -290,6 +290,15 @@ Only `:ui:phone` changed (no core:design / ui:car edits).
 - Tests: CarNavTest (behaviour + screenshots), TomTomSearchTest, NavigationSessionImplTest, AutoTripRecorderTest,
   NavigationViewModelTest.
 
+## Navigation design, stops, preferences, voice, trip history (2026-12-15)
+- ✅ Map redesign + junction glyphs + signposts + speed readout; car map takes drags/pinches directly; no mid-word line
+  breaks anywhere (WordFitText, CarWordBreakTest at 8 sizes). APK a28f1d3 sent.
+- ✅ Stops on the route (car + phone), route preferences and Ayarlar › Navigasyon (phone), saved places (car list),
+  voice address search (car SpeechRecognizer, phone system dialog; new RECORD_AUDIO permission, asked only on the phone).
+- ✅ Car trip screen: "Şimdi / Geçmiş", live speed, total km, past trips with the recorded path; phone trip detail
+  with the path on the map and a speed chart.
+- 🟡 None of this seen in the car yet; TomTom key not used in a real request from here.
+
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work
    (Android Auto: :media/:car/:core:safety · Backend: core:network/settings/location + data:fuel/weather/traffic/places/trip/radio ·

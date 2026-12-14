@@ -16,7 +16,12 @@ data class TripStats(
     val currentAltitudeMeters: Double?,
     val currentBearingDegrees: Float?,
     val estimatedFuelCostTry: java.math.BigDecimal?,
+    /** Live GPS speed of the active trip (km/h); null for finished trips. */
+    val currentSpeedKmh: Float? = null,
 )
+
+/** One recorded point of a trip (sampled every few seconds / metres). */
+data class TrackPoint(val point: GeoPoint, val timeMillis: Long, val speedKmh: Float?)
 
 data class ParkedLocation(val location: GeoPoint, val savedAt: Instant, val note: String?)
 
@@ -29,4 +34,7 @@ interface TripRepository {
     suspend fun stopTrip()
     suspend fun saveParkedLocation(location: GeoPoint, note: String? = null)
     suspend fun deleteHistory()
+
+    /** Recorded path of a trip, oldest first; empty when nothing was recorded. */
+    suspend fun track(tripId: Long): List<TrackPoint> = emptyList()
 }

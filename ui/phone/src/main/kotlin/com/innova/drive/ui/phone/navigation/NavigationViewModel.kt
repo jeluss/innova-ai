@@ -22,6 +22,11 @@ import com.innova.drive.core.model.PlaceSearchRepository
 import com.innova.drive.core.model.RouteProgress
 import com.innova.drive.core.model.SearchResult
 import kotlinx.coroutines.delay
+import com.innova.drive.core.navigation.withPreferences
+import com.innova.drive.core.model.AppSettings
+import com.innova.drive.core.model.NavMapTheme
+import com.innova.drive.core.model.SavedPlacesRepository
+import com.innova.drive.core.model.SavedPlace
 import com.innova.drive.core.model.ParkedLocation
 import com.innova.drive.core.model.Place
 import com.innova.drive.core.model.PlaceCategory
@@ -55,10 +60,10 @@ sealed interface NavPhase {
     /** Map around the car; destination picker. */
     data object Browse : NavPhase
     data class Planning(val destination: Destination) : NavPhase
-    data class Preview(val destination: Destination, val plan: RoutePlan, val selected: Int, val extras: RouteExtras) : NavPhase {
+    data class Preview(val destination: Destination, val plan: RoutePlan, val selected: Int, val extras: RouteExtras, val stops: List<Destination> = emptyList()) : NavPhase {
         val route: Route get() = plan.routes[selected.coerceIn(0, plan.routes.lastIndex)]
     }
-    data class Active(val destination: Destination, val route: Route, val progress: RouteProgress?, val rerouting: Boolean) : NavPhase
+    data class Active(val destination: Destination, val route: Route, val progress: RouteProgress?, val rerouting: Boolean, val stops: List<Destination> = emptyList()) : NavPhase
     data class Arrived(val destination: Destination) : NavPhase
     data class Failed(val destination: Destination?, val error: AppError) : NavPhase
 }
@@ -91,7 +96,15 @@ data class NavUiState(
     /** Address search results; null when nothing was searched. */
     val results: UiState<List<SearchResult>>? = null,
     val recents: List<Destination> = emptyList(),
+    val saved: List<SavedPlace> = emptyList(),
+    /** Map look from Ayarlar › Navigasyon. */
+    val mapTheme: NavMapTheme = NavMapTheme.AUTO,
+    val buildings3d: Boolean = true,
+    /** "Durak ekle" sheet: null = closed; category null = choosing a category. */
+    val stopPicker: PhoneStopPicker? = null,
 )
+
+data class PhoneStopPicker(val category: PlaceCategory? = null, val places: UiState<List<Place>>? = null)
 
 /**
  * In-app navigation with TomTom routes. GPS: one fix for browsing/planning; high-accuracy updates only while guidance
@@ -112,6 +125,7 @@ class NavigationViewModel @Inject constructor(
     private val session: NavigationSession,
     private val search: PlaceSearchRepository,
     private val savedState: SavedStateHandle = SavedStateHandle(),
+    private val savedPlaces: SavedPlacesRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(NavUiState())
     val state: StateFlow<NavUiState> = _state.asStateFlow()
@@ -123,6 +137,10 @@ class NavigationViewModel @Inject constructor(
         viewModelScope.launch { favorites.favorites.catch { emit(emptyList()) }.collect { f -> _state.update { it.copy(favorites = f) } } }
         viewModelScope.launch { trips.lastParkedLocation.catch { emit(null) }.collect { p -> _state.update { it.copy(parked = p) } } }
         viewModelScope.launch { session.recents.catch { emit(emptyList()) }.collect { r -> _state.update { it.copy(recents = r) } } }
+        savedPlaces?.let { repo -> viewModelScope.launch { repo.places.catch { emit(emptyList()) }.collect { l -> _state.update { it.copy(saved = l) } } } }
+        viewModelScope.launch {
+            settings.settings.catch { }.collect { st -> _state.update { it.copy(mapTheme = st.navMapTheme, buildings3d = st.navBuildings3d) } }
+        }
         // Guidance lives in the app-wide session (the car screen shows the same one).
         viewModelScope.launch {
             session.session.collect { ns ->
@@ -130,7 +148,7 @@ class NavigationViewModel @Inject constructor(
                     when {
                         ns != null && ns.arrived -> s.copy(phase = NavPhase.Arrived(ns.destination), muted = ns.muted)
                         ns != null -> s.copy(
-                            phase = NavPhase.Active(ns.destination, ns.route, ns.progress, ns.rerouting),
+                            phase = NavPhase.Active(ns.destination, ns.route, ns.progress, ns.rerouting, ns.stops),
                             muted = ns.muted,
                             here = ns.position ?: s.here,
                             headingDegrees = ns.headingDegrees ?: s.headingDegrees,
@@ -205,7 +223,9 @@ class NavigationViewModel @Inject constructor(
         }
     }
 
-    fun navigateTo(destination: Destination) {
+    fun navigateTo(destination: Destination) = navigateTo(destination, emptyList())
+
+    fun navigateTo(destination: Destination, stops: List<Destination>) {
         val here = _state.value.here
         if (_state.value.keyConfigured == false) {
             _state.update { it.copy(phase = NavPhase.Failed(destination, AppError.MissingApiKey(ApiService.TOMTOM_TRAFFIC))) }
@@ -221,9 +241,11 @@ class NavigationViewModel @Inject constructor(
                 _state.update { it.copy(phase = NavPhase.Failed(destination, AppError.LocationUnavailable)) }
                 return@launch
             }
-            when (val r = navigation.calculate(RouteRequest(origin, destination.location, _state.value.headingDegrees, alternatives = 2))) {
+            val prefs = runCatching { settings.settings.first() }.getOrDefault(AppSettings())
+            val req = RouteRequest(origin, destination.location, _state.value.headingDegrees, alternatives = 2, waypoints = stops.map { it.location }).withPreferences(prefs)
+            when (val r = navigation.calculate(req)) {
                 is DataResult.Success -> {
-                    _state.update { it.copy(phase = NavPhase.Preview(destination, r.data, 0, RouteExtras())) }
+                    _state.update { it.copy(phase = NavPhase.Preview(destination, r.data, 0, RouteExtras(), stops)) }
                     loadExtras()
                 }
                 is DataResult.Error -> _state.update { it.copy(phase = NavPhase.Failed(destination, r.error)) }
@@ -292,7 +314,51 @@ class NavigationViewModel @Inject constructor(
 
     fun start() {
         val p = _state.value.phase as? NavPhase.Preview ?: return
-        session.start(p.destination, p.route)
+        session.start(p.destination, p.route, p.stops)
+    }
+
+    // ---------------- Stops ("Durak ekle") and saved places
+
+    fun openStopPicker() = _state.update { it.copy(stopPicker = PhoneStopPicker()) }
+    fun closeStopPicker() = _state.update { it.copy(stopPicker = null) }
+
+    /** Places of [category] ~2 km ahead on the route while guiding, else around the car. */
+    fun stopCategory(category: PlaceCategory) {
+        _state.update { it.copy(stopPicker = PhoneStopPicker(category, UiState.Loading)) }
+        viewModelScope.launch {
+            val ns = session.session.value
+            val center = when {
+                ns?.progress != null -> com.innova.drive.core.navigation.RouteGeometry.pointAt(ns.route, ns.progress!!.alongMeters + 2_000.0)
+                else -> ns?.position ?: _state.value.here
+            }
+            val r = if (center == null) UiState.Failed(AppError.LocationUnavailable) else places.nearby(center, category, 3_000).toUiState()
+            _state.update { s -> if (s.stopPicker?.category == category) s.copy(stopPicker = s.stopPicker.copy(places = r)) else s }
+        }
+    }
+
+    fun stopCategoryBack() = _state.update { it.copy(stopPicker = PhoneStopPicker()) }
+
+    fun addStop(stop: Destination) {
+        closeStopPicker()
+        when (val p = _state.value.phase) {
+            is NavPhase.Active -> session.addStop(stop)
+            is NavPhase.Preview -> navigateTo(p.destination, p.stops + stop)
+            else -> Unit
+        }
+    }
+
+    fun removeStop(index: Int) {
+        when (val p = _state.value.phase) {
+            is NavPhase.Active -> session.removeStop(index)
+            is NavPhase.Preview -> navigateTo(p.destination, p.stops.filterIndexed { i, _ -> i != index })
+            else -> Unit
+        }
+    }
+
+    /** Saves the previewed / guided destination as a place (shown on the car screen too). */
+    fun saveDestination(d: Destination) {
+        val repo = savedPlaces ?: return
+        viewModelScope.launch { repo.add(d.name, d.location, d.address) }
     }
 
     fun toggleMute() {

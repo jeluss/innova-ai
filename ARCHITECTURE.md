@@ -29,7 +29,8 @@ Navigation (user decision 2026-12-14: "google maps kullanmıcaz"): INNOVA has it
 (user key, MapLibre map, address search; docs/NAVIGATION.md). One app-wide `NavigationSession` (`:core:navigation`)
 guides; the phone screen and the Tier-3 car screen show the same session, and every "Yol tarifi" in the phone app and
 in the car Compose UI opens it. Without a TomTom key those screens show the missing-key state (no silent fallback).
-Google Maps is never controlled and its route never read. Remaining Google Maps hand-offs: Tier-2 POI templates
+Voice address search uses RECORD_AUDIO, requested only from the phone (Ayarlar › Navigasyon) and only for speech
+recognition while the user taps the microphone. Google Maps is never controlled and its route never read. Remaining Google Maps hand-offs: Tier-2 POI templates
 (`CarContext.ACTION_NAVIGATE` + `geo:` — a POI template app may not draw a map), walking to the parked car, and the
 "Gelişmiş" keyless traffic screen's map link when no in-app navigator exists (isolated tests only).
 

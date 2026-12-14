@@ -302,6 +302,7 @@ internal fun CarFrame(
     val kioskFullscreen by holders.youtubeKiosk.fullscreen.collectAsState()
     val browserFullscreen by holders.browser.fullscreen.collectAsState()
     val navSearch by holders.navigation.searchState.collectAsState()
+    val navStopPicker by holders.navigation.stopPicker.collectAsState()
 
     // One level up inside the current section; null at a section root. Immersive states are left first.
     val subBack: (() -> Unit)? = when (nav.section) {
@@ -318,8 +319,14 @@ internal fun CarFrame(
             else -> null
         }
         CarSection.PLACES -> if (placesCategory != null) { { holders.places.back() } } else null
-        CarSection.NAV -> if (navPhase != com.innova.drive.ui.car.state.CarNavPhase.Pick || navSearch.results != null) {
-            { if (navPhase != com.innova.drive.ui.car.state.CarNavPhase.Pick) holders.navigation.back() else holders.navigation.clearSearch() }
+        CarSection.NAV -> if (navStopPicker != null || navPhase != com.innova.drive.ui.car.state.CarNavPhase.Pick || navSearch.results != null) {
+            {
+                when {
+                    navStopPicker != null -> holders.navigation.back()
+                    navPhase != com.innova.drive.ui.car.state.CarNavPhase.Pick -> holders.navigation.back()
+                    else -> holders.navigation.clearSearch()
+                }
+            }
         } else null
         else -> null
     }

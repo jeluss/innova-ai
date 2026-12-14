@@ -99,6 +99,10 @@ data class MapModel(
     val dark: Boolean = true,
     /** Extrude buildings that have a real height in the tiles. */
     val buildings3d: Boolean = true,
+    /** A recorded trip path (trip history); framed when there is no route. */
+    val track: List<GeoPoint> = emptyList(),
+    /** Stops on the selected route (numbered markers). */
+    val stops: List<GeoPoint> = emptyList(),
 )
 
 data class MapInsets(val left: Float, val top: Float, val right: Float, val bottom: Float) {
@@ -282,7 +286,19 @@ fun InnovaMap(
         val s = style ?: return@LaunchedEffect
         runCatching { updateRouteGradient(s, model) }
     }
-    LaunchedEffect(style, model.destination, model.routes, model.selected, model.follow) {
+    LaunchedEffect(style, model.track) {
+        val s = style ?: return@LaunchedEffect
+        runCatching {
+            val f = if (model.track.size >= 2) Feature.fromGeometry(LineString.fromLngLats(model.track.map(::point))) else null
+            s.getSourceAs<GeoJsonSource>(SRC_TRACK)?.setGeoJson(f?.let { FeatureCollection.fromFeatures(listOf(it)) } ?: FeatureCollection.fromFeatures(emptyList()))
+        }
+    }
+    LaunchedEffect(map, style, model.track, model.insets) {
+        val m = map ?: return@LaunchedEffect
+        if (style == null || model.follow || model.routes.isNotEmpty() || model.track.size < 2) return@LaunchedEffect
+        runCatching { frameTrack(m, model) }
+    }
+    LaunchedEffect(style, model.destination, model.routes, model.selected, model.follow, model.stops, model.track) {
         val s = style ?: return@LaunchedEffect
         runCatching { updatePoints(s, model) }
     }
@@ -308,7 +324,7 @@ fun InnovaMap(
     }
     LaunchedEffect(map, style, model.follow, model.routes.isEmpty(), model.here != null) {
         val m = map ?: return@LaunchedEffect
-        if (style == null || model.follow || model.routes.isNotEmpty()) return@LaunchedEffect
+        if (style == null || model.follow || model.routes.isNotEmpty() || model.track.size >= 2) return@LaunchedEffect
         val here = model.here ?: return@LaunchedEffect
         runCatching {
             m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(here.latitude, here.longitude)).zoom(14.5).tilt(0.0).bearing(0.0).build()), 600)
@@ -374,6 +390,7 @@ private const val SRC_POINTS = "innova-points"
 private const val SRC_PUCK = "innova-puck"
 private const val SRC_MANEUVER = "innova-maneuver"
 private const val SRC_MANEUVER_HEAD = "innova-maneuver-head"
+private const val SRC_TRACK = "innova-track"
 private const val IMG_PUCK = "innova-puck"
 private const val IMG_DOT = "innova-dot"
 private const val IMG_CHEVRON = "innova-chevron"
@@ -502,11 +519,18 @@ private fun addOverlay(style: Style) {
     style.addSource(GeoJsonSource(SRC_PUCK, FeatureCollection.fromFeatures(emptyList())))
     style.addSource(GeoJsonSource(SRC_MANEUVER, FeatureCollection.fromFeatures(emptyList())))
     style.addSource(GeoJsonSource(SRC_MANEUVER_HEAD, FeatureCollection.fromFeatures(emptyList())))
+    style.addSource(GeoJsonSource(SRC_TRACK, FeatureCollection.fromFeatures(emptyList())))
     val firstLabel = style.layers.firstOrNull { it is SymbolLayer }?.id
     val round = arrayOf(PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND))
     val notSelected = Expression.eq(Expression.get("selected"), false)
     val selected = Expression.eq(Expression.get("selected"), true)
     val under = listOf(
+        LineLayer("innova-track-casing", SRC_TRACK).withProperties(
+            PropertyFactory.lineColor(MapPalette.routeCasing.toArgb()), PropertyFactory.lineWidth(widthByZoom(5f, 9f, 20f)), *round,
+        ),
+        LineLayer("innova-track", SRC_TRACK).withProperties(
+            PropertyFactory.lineColor(MapPalette.route.toArgb()), PropertyFactory.lineWidth(widthByZoom(3f, 6f, 14f)), *round,
+        ),
         LineLayer("innova-route-alt-casing", SRC_ROUTES).withFilter(notSelected).withProperties(
             PropertyFactory.lineColor(MapPalette.alternativeCasing.toArgb()), PropertyFactory.lineWidth(widthByZoom(5f, 10f, 22f)), *round,
         ),
@@ -550,6 +574,14 @@ private fun addOverlay(style: Style) {
             PropertyFactory.iconIgnorePlacement(true),
             PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
             PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
+        ),
+    )
+    style.addLayer(
+        CircleLayer("innova-stop", SRC_POINTS).withFilter(Expression.eq(Expression.get("kind"), "stop")).withProperties(
+            PropertyFactory.circleRadius(9f),
+            PropertyFactory.circleColor(MapPalette.trafficSlow.toArgb()),
+            PropertyFactory.circleStrokeColor(Color.White.toArgb()),
+            PropertyFactory.circleStrokeWidth(3f),
         ),
     )
     style.addLayer(
@@ -602,6 +634,12 @@ private fun updatePoints(style: Style, model: MapModel) {
             add(Feature.fromGeometry(point(it)).also { f -> f.addStringProperty("kind", "start") })
         }
         model.destination?.let { add(Feature.fromGeometry(point(it)).also { f -> f.addStringProperty("kind", "destination") }) }
+        model.stops.forEach { add(Feature.fromGeometry(point(it)).also { f -> f.addStringProperty("kind", "stop") }) }
+        // Trip history: start (white) and end (pin) of the recorded path.
+        if (model.routes.isEmpty() && model.track.size >= 2) {
+            add(Feature.fromGeometry(point(model.track.first())).also { f -> f.addStringProperty("kind", "start") })
+            add(Feature.fromGeometry(point(model.track.last())).also { f -> f.addStringProperty("kind", "destination") })
+        }
     }
     style.getSourceAs<GeoJsonSource>(SRC_POINTS)?.setGeoJson(FeatureCollection.fromFeatures(points))
 }
@@ -634,6 +672,15 @@ private fun frameOnce(map: MapLibreMap, model: MapModel) {
         CameraUpdateFactory.newLatLngBounds(b.build(), (w * i.left).toInt(), (h * i.top).toInt(), (w * i.right).toInt(), (h * i.bottom).toInt()),
         700,
     )
+}
+
+private fun frameTrack(map: MapLibreMap, model: MapModel) {
+    val b = LatLngBounds.Builder()
+    model.track.forEach { b.include(LatLng(it.latitude, it.longitude)) }
+    val w = map.width.toInt().coerceAtLeast(1)
+    val h = map.height.toInt().coerceAtLeast(1)
+    val i = model.insets
+    map.moveCamera(CameraUpdateFactory.newLatLngBounds(b.build(), (w * i.left).toInt(), (h * i.top).toInt(), (w * i.right).toInt(), (h * i.bottom).toInt()))
 }
 
 /**
@@ -804,7 +851,7 @@ internal class CameraFollower {
 fun RouteSketch(model: MapModel, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().background(MapPalette.canvas).testTag("route_sketch")) {
         Canvas(Modifier.fillMaxSize()) {
-            val all = model.routes.flatMap { it.path } + listOfNotNull(model.here, model.destination)
+            val all = model.routes.flatMap { it.path } + model.track + listOfNotNull(model.here, model.destination)
             if (all.isEmpty()) return@Canvas
             val minLat = all.minOf { it.latitude }; val maxLat = all.maxOf { it.latitude }
             val minLon = all.minOf { it.longitude }; val maxLon = all.maxOf { it.longitude }
@@ -818,6 +865,13 @@ fun RouteSketch(model: MapModel, modifier: Modifier = Modifier) {
             fun off(p: GeoPoint) = Offset(ox + ((p.longitude - minLon) * kx).toFloat() * scale, oy + ((maxLat - p.latitude).toFloat()) * scale)
             fun path(pts: List<GeoPoint>) = Path().apply { pts.forEachIndexed { i, p -> val o = off(p); if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
             val round = { wpx: Float -> Stroke(wpx, cap = StrokeCap.Round, join = StrokeJoin.Round) }
+            if (model.track.size >= 2) {
+                drawPath(path(model.track), MapPalette.routeCasing, style = round(18f))
+                drawPath(path(model.track), MapPalette.route, style = round(10f))
+                drawCircle(Color.White, 10f, off(model.track.first()))
+                drawCircle(MapPalette.destination, 12f, off(model.track.last()))
+            }
+            model.stops.forEach { drawCircle(Color.White, 14f, off(it)); drawCircle(MapPalette.trafficSlow, 10f, off(it)) }
             model.routes.forEachIndexed { i, r ->
                 if (i != model.selected) {
                     drawPath(path(r.path), MapPalette.alternativeCasing, style = round(16f))

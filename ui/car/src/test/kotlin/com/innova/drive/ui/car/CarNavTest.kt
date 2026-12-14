@@ -170,6 +170,48 @@ class CarNavTest {
         assertTrue(session.session.value == null)
     }
 
+    @Test fun addStopDuringGuidanceFromCategory() {
+        val session = FakeNavigationSession(activeSession())
+        show(CarNavState(CarSection.NAV), session = session)
+        rule.onNodeWithTag("navi_add_stop").performClick()
+        rule.onNodeWithTag("navi_stop_cat_FUEL").performClick()
+        rule.waitForIdle()
+        val first = TestData.places.first()
+        rule.onNodeWithTag("navi_stop_place_${first.id}").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(first.name), session.addedStops.map { it.name })
+        rule.onNodeWithTag("navi_next_stop", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test fun previewStopIsReplannedThroughWaypoint() {
+        val routes = FakeNavigationRepository()
+        show(CarNavState(CarSection.NAV), routes = routes)
+        rule.onNodeWithTag("navi_home").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("navi_add_stop").performClick()
+        rule.onNodeWithTag("navi_stop_cat_CAFE").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("navi_stop_place_${TestData.places.first().id}").performClick()
+        rule.waitForIdle()
+        assertEquals(2, routes.requests.size)
+        assertEquals(listOf(TestData.places.first().location), routes.requests.last().waypoints)
+        rule.onNodeWithTag("navi_stop_0").assertIsDisplayed()
+    }
+
+    @Test fun savedPlacesListedAndVoiceButtonShown() {
+        val saved = com.innova.drive.ui.car.fakes.FakeSavedPlaces(listOf(com.innova.drive.core.model.SavedPlace(7, "Annem", CarNavData.destination)))
+        rule.setContent {
+            TestCarApp(
+                fakeDeps(navigation = FakeNavigationRepository(), navSession = FakeNavigationSession(), secrets = FakeSecrets(), savedPlaces = saved,
+                    safety = FakeSafetyController(SafetyStates.moving)),
+                CarNavState(CarSection.NAV),
+            )
+        }
+        rule.onNodeWithTag("navi_saved_7").assertIsDisplayed()
+        // Voice search is the way to search while moving.
+        rule.onNodeWithTag("navi_voice").assertIsDisplayed()
+    }
+
     // ---------------- screenshots
 
     @Test fun shot_pick_1280() {

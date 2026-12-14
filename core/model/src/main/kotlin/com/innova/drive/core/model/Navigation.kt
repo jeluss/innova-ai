@@ -66,6 +66,10 @@ data class RouteRequest(
     /** Current heading (0–360), helps TomTom start on the right carriageway. */
     val headingDegrees: Float? = null,
     val alternatives: Int = 2,
+    /** Stops on the way, in order (TomTom waypoints; each adds a leg). */
+    val waypoints: List<GeoPoint> = emptyList(),
+    val avoids: Set<RouteAvoid> = emptySet(),
+    val routeType: NavRouteType = NavRouteType.FAST,
 )
 
 /** Where the route search came from, so rerouting can keep the same destination. */
@@ -122,6 +126,8 @@ data class NavSession(
     val headingDegrees: Float? = null,
     /** GPS speed of the last fix (km/h), for camera zoom and the speed readout. */
     val speedKmh: Float? = null,
+    /** Stops still ahead (waypoints), in order; a stop is dropped once the car has reached it. */
+    val stops: List<Destination> = emptyList(),
 )
 
 /**
@@ -136,6 +142,25 @@ interface NavigationSession {
     fun start(destination: Destination, route: Route)
     fun stop()
     fun setMuted(muted: Boolean)
+
+    /** Starts guidance on a route that already includes [stops] as waypoints. */
+    fun start(destination: Destination, route: Route, stops: List<Destination>) = start(destination, route)
+
+    /** Adds a stop before the destination and recalculates from the car's position. */
+    fun addStop(stop: Destination) = Unit
+
+    fun removeStop(index: Int) = Unit
+}
+
+/** A place the user saved for navigation (besides Ev/İş), stored on the phone. */
+data class SavedPlace(val id: Long, val name: String, val location: GeoPoint, val address: String? = null)
+
+/** User's saved navigation places (phone Ayarlar › Navigasyon › Kayıtlı yerler). */
+interface SavedPlacesRepository {
+    val places: kotlinx.coroutines.flow.Flow<List<SavedPlace>>
+    suspend fun add(name: String, location: GeoPoint, address: String? = null): SavedPlace
+    suspend fun rename(id: Long, name: String)
+    suspend fun remove(id: Long)
 }
 
 /** One address / place from the address search. */

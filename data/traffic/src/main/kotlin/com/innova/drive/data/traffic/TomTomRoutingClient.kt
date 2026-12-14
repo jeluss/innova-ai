@@ -68,6 +68,16 @@ class TomTomRoutingClient(
                     put("type", "Point")
                     putJsonArray("coordinates") { add(JsonPrimitive(r.origin.longitude)); add(JsonPrimitive(r.origin.latitude)) }
                 }
+                if (r.waypoints.isNotEmpty()) {
+                    putJsonObject("waypoints") {
+                        put("type", "MultiPoint")
+                        putJsonArray("coordinates") {
+                            r.waypoints.take(MAX_WAYPOINTS).forEach { w ->
+                                add(kotlinx.serialization.json.JsonArray(listOf(JsonPrimitive(w.longitude), JsonPrimitive(w.latitude))))
+                            }
+                        }
+                    }
+                }
                 putJsonObject("destination") {
                     put("type", "Point")
                     putJsonArray("coordinates") { add(JsonPrimitive(r.destination.longitude)); add(JsonPrimitive(r.destination.latitude)) }
@@ -75,11 +85,16 @@ class TomTomRoutingClient(
             }
             put("traffic", "live")
             put("travelMode", "car")
-            put("routeType", "fast")
+            put("routeType", r.routeType.tomtom)
+            if (r.avoids.isNotEmpty()) putJsonArray("avoids") { r.avoids.sortedBy { it.ordinal }.forEach { add(JsonPrimitive(it.tomtom)) } }
             put("guidance", "instructions")
             put("instructionPhonetics", "ipa")
-            put("maxPathAlternativeRoutes", r.alternatives.coerceIn(0, 5))
+            // Alternatives only for a plain A→B route; with stops TomTom plans one route through them.
+            put("maxPathAlternativeRoutes", if (r.waypoints.isEmpty()) r.alternatives.coerceIn(0, 5) else 0)
         }
+
+        /** Stops per request (TomTom allows 150; a car trip needs a handful). */
+        const val MAX_WAYPOINTS = 10
 
         private fun JsonElement?.obj(): JsonObject? = this as? JsonObject
         private fun JsonElement?.arr(): JsonArray? = this as? JsonArray

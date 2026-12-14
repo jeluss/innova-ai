@@ -1,6 +1,7 @@
 package com.innova.drive.ui.phone.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -110,6 +111,47 @@ class NavigationTest {
     }
 
     // ---------------- screen
+
+    @Test fun stopPickerCategoriesThenPlacesAddStop() {
+        val picked = mutableListOf<Destination>()
+        val cats = mutableListOf<com.innova.drive.core.model.PlaceCategory>()
+        val place = com.innova.drive.core.model.Place("x1", "Örnek Kafe", com.innova.drive.core.model.PlaceCategory.CAFE, NavTestData.destination, 400.0, "Örnek Cad.", null, null, isOpenNow = null)
+        show(
+            NavUiState(keyConfigured = true, phase = NavPhase.Preview(dest, NavTestData.plan, 0, com.innova.drive.ui.phone.navigation.RouteExtras()), stopPicker = com.innova.drive.ui.phone.navigation.PhoneStopPicker()),
+            NavActions(onStopCategory = { cats += it }),
+        )
+        rule.onNodeWithTag("nav_stop_picker").assertExists()
+        rule.onNodeWithTag("nav_stop_cat_cafe").performClick()
+        assertEquals(listOf(com.innova.drive.core.model.PlaceCategory.CAFE), cats)
+    }
+
+    @Test fun stopPlacesAndStopListAndVoice() {
+        val picked = mutableListOf<Destination>()
+        var voice = 0
+        val removed = mutableListOf<Int>()
+        val place = com.innova.drive.core.model.Place("x1", "Örnek Kafe", com.innova.drive.core.model.PlaceCategory.CAFE, NavTestData.destination, 400.0, "Örnek Cad.", null, null, isOpenNow = null)
+        val state = mutableStateOf(
+            NavUiState(
+                keyConfigured = true,
+                phase = NavPhase.Preview(dest, NavTestData.plan, 0, com.innova.drive.ui.phone.navigation.RouteExtras(), stops = listOf(Destination("Durak A", NavTestData.destination))),
+                stopPicker = com.innova.drive.ui.phone.navigation.PhoneStopPicker(com.innova.drive.core.model.PlaceCategory.CAFE, com.innova.drive.core.model.UiState.Ready(listOf(place), null)),
+            ),
+        )
+        rule.setContent {
+            PhoneTestTheme {
+                NavigationScreen(state.value, NavActions(onPickStop = { picked += it }, onVoice = { voice++ }, onRemoveStop = { removed += it })) { RouteSketch(it) }
+            }
+        }
+        rule.onNodeWithTag("nav_stop_place_x1").performClick()
+        assertEquals(listOf("Örnek Kafe"), picked.map { it.name })
+        state.value = state.value.copy(stopPicker = null)
+        rule.waitForIdle()
+        rule.onNodeWithTag("nav_stop_0").assertExists()
+        state.value = state.value.copy(phase = NavPhase.Browse)
+        rule.waitForIdle()
+        rule.onNodeWithTag("nav_voice").performClick()
+        assertEquals(1, voice)
+    }
 
     private fun show(state: NavUiState, actions: NavActions = NavActions()) {
         rule.setContent { PhoneTestTheme { NavigationScreen(state, actions) { RouteSketch(it) } } }

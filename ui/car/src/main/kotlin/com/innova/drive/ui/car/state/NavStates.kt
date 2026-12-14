@@ -18,6 +18,15 @@ import com.innova.drive.core.model.SearchResult
 import com.innova.drive.core.model.SecretKey
 import com.innova.drive.core.model.SecretStore
 import com.innova.drive.ui.car.CarUiLocationSource
+import com.innova.drive.core.model.AppSettings
+import com.innova.drive.core.model.Place
+import com.innova.drive.core.model.PlaceCategory
+import com.innova.drive.core.model.PlacesRepository
+import com.innova.drive.core.model.SavedPlace
+import com.innova.drive.core.model.SavedPlacesRepository
+import com.innova.drive.core.navigation.RouteGeometry
+import com.innova.drive.core.navigation.withPreferences
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,11 +44,20 @@ sealed interface CarNavPhase {
     /** Destination picker: search, favourites, recents. */
     data object Pick : CarNavPhase
     data class Planning(val destination: Destination) : CarNavPhase
-    data class Preview(val destination: Destination, val plan: RoutePlan, val selected: Int = 0) : CarNavPhase {
+    data class Preview(val destination: Destination, val plan: RoutePlan, val selected: Int = 0, val stops: List<Destination> = emptyList()) : CarNavPhase {
         val route: Route get() = plan.routes[selected.coerceIn(0, plan.routes.lastIndex)]
     }
     data class Failed(val destination: Destination?, val error: AppError) : CarNavPhase
 }
+
+/** "Durak ekle": a category list near the route ahead, then its places. [forGuidance] = adding to a running session. */
+data class StopPicker(
+    val forGuidance: Boolean,
+    val category: PlaceCategory? = null,
+    val places: List<Place>? = null,
+    val loading: Boolean = false,
+    val error: AppError? = null,
+)
 
 data class CarSearchState(
     val query: String = "",
@@ -61,7 +79,17 @@ class NavScreenState(
     private val secrets: SecretStore?,
     private val location: CarUiLocationSource,
     favoritesRepo: FavoriteLocationRepository,
+    private val places: PlacesRepository? = null,
+    settingsFlow: Flow<AppSettings> = flowOf(AppSettings()),
+    savedPlacesRepo: SavedPlacesRepository? = null,
 ) {
+    val settings: StateFlow<AppSettings> = settingsFlow.catch { emit(AppSettings()) }.stateIn(scope, SharingStarted.Eagerly, AppSettings())
+    val savedPlaces: StateFlow<List<SavedPlace>> =
+        (savedPlacesRepo?.places ?: flowOf(emptyList())).catch { emit(emptyList()) }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    private val _stopPicker = MutableStateFlow<StopPicker?>(null)
+    val stopPicker: StateFlow<StopPicker?> = _stopPicker.asStateFlow()
+    private var stopJob: Job? = null
     private val _phase = MutableStateFlow<CarNavPhase>(CarNavPhase.Pick)
     val phase: StateFlow<CarNavPhase> = _phase.asStateFlow()
 
@@ -116,8 +144,16 @@ class NavScreenState(
         _search.value = CarSearchState()
     }
 
+    /** Voice search result: the recognised words become the query and are searched at once. */
+    fun searchFor(text: String) {
+        _search.update { it.copy(query = text) }
+        runSearch()
+    }
+
     /** Plans a route to [destination] and shows the preview (alternatives); never starts guidance by itself. */
-    fun planTo(destination: Destination) {
+    fun planTo(destination: Destination) = planTo(destination, emptyList())
+
+    fun planTo(destination: Destination, stops: List<Destination>) {
         val repo = navigation
         if (repo == null) {
             _phase.value = CarNavPhase.Failed(destination, AppError.Unsupported("navigation"))
@@ -135,8 +171,9 @@ class NavScreenState(
                 _phase.value = CarNavPhase.Failed(destination, AppError.LocationUnavailable)
                 return@launch
             }
-            _phase.value = when (val r = repo.calculate(RouteRequest(origin, destination.location, alternatives = 2))) {
-                is DataResult.Success -> CarNavPhase.Preview(destination, r.data)
+            val req = RouteRequest(origin, destination.location, alternatives = 2, waypoints = stops.map { it.location }).withPreferences(settings.value)
+            _phase.value = when (val r = repo.calculate(req)) {
+                is DataResult.Success -> CarNavPhase.Preview(destination, r.data, stops = stops)
                 is DataResult.Error -> CarNavPhase.Failed(destination, r.error)
             }
         }
@@ -146,7 +183,7 @@ class NavScreenState(
 
     fun start() {
         val p = _phase.value as? CarNavPhase.Preview ?: return
-        session?.start(p.destination, p.route)
+        session?.start(p.destination, p.route, p.stops)
         _phase.value = CarNavPhase.Pick
         clearSearch()
     }
@@ -162,10 +199,80 @@ class NavScreenState(
     }
 
     fun back() {
+        if (_stopPicker.value != null) {
+            closeStopPicker()
+            return
+        }
         planning?.cancel()
         _phase.value = CarNavPhase.Pick
     }
 
+    // ---------------- Stops ("Durak ekle")
+
+    fun openStopPicker() {
+        _stopPicker.value = StopPicker(forGuidance = active.value != null)
+    }
+
+    fun closeStopPicker() {
+        stopJob?.cancel()
+        _stopPicker.value = null
+    }
+
+    /** Places of [category] around the route ~2 km ahead (guidance) or around the car (preview). */
+    fun stopCategory(category: PlaceCategory) {
+        val repo = places ?: return
+        stopJob?.cancel()
+        _stopPicker.update { it?.copy(category = category, places = null, loading = true, error = null) }
+        stopJob = scope.launch {
+            val s = active.value
+            val center = when {
+                s != null && s.progress != null -> RouteGeometry.pointAt(s.route, s.progress!!.alongMeters + AHEAD_M)
+                else -> s?.position ?: _here.value ?: runCatching { location.current() }.getOrNull()
+            }
+            if (center == null) {
+                _stopPicker.update { it?.copy(loading = false, error = AppError.LocationUnavailable) }
+                return@launch
+            }
+            when (val r = repo.nearby(center, category, STOP_RADIUS_M)) {
+                is DataResult.Success -> _stopPicker.update { it?.copy(loading = false, places = r.data.take(MAX_STOP_RESULTS)) }
+                is DataResult.Error -> _stopPicker.update { it?.copy(loading = false, error = r.error, places = r.cached?.take(MAX_STOP_RESULTS)) }
+            }
+        }
+    }
+
+    fun stopCategoryBack() {
+        stopJob?.cancel()
+        _stopPicker.update { it?.copy(category = null, places = null, loading = false, error = null) }
+    }
+
+    /** Adds [stop]: to the running guidance (rerouted from the car) or to the previewed route (replanned). */
+    fun addStop(stop: Destination) {
+        val picker = _stopPicker.value
+        closeStopPicker()
+        val s = active.value
+        if (s != null && (picker == null || picker.forGuidance)) {
+            session?.addStop(stop)
+            return
+        }
+        val p = _phase.value as? CarNavPhase.Preview ?: return
+        planTo(p.destination, p.stops + stop)
+    }
+
+    fun removeStop(index: Int) {
+        if (active.value != null) {
+            session?.removeStop(index)
+            return
+        }
+        val p = _phase.value as? CarNavPhase.Preview ?: return
+        planTo(p.destination, p.stops.filterIndexed { i, _ -> i != index })
+    }
+
     /** One level up inside the screen; null at the root. */
-    val canGoBack: Boolean get() = _phase.value != CarNavPhase.Pick || _search.value.results != null
+    val canGoBack: Boolean get() = _phase.value != CarNavPhase.Pick || _search.value.results != null || _stopPicker.value != null
+
+    companion object {
+        const val AHEAD_M = 2_000.0
+        const val STOP_RADIUS_M = 3_000
+        const val MAX_STOP_RESULTS = 12
+    }
 }

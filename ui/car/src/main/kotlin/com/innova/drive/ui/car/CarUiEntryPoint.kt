@@ -76,4 +76,6 @@ interface CarUiEntryPoint {
     fun placeSearchRepository(): com.innova.drive.core.model.PlaceSearchRepository
     /** Bound by `:core:settings`. */
     fun secretStore(): com.innova.drive.core.model.SecretStore
+    /** Bound by `:core:navigation`. */
+    fun savedPlacesRepository(): com.innova.drive.core.model.SavedPlacesRepository
 }

@@ -33,4 +33,15 @@
     <string name="car_navi_network">Bağlantı yok</string>
     <string name="car_navi_location">Konum alınamadı</string>
     <string name="car_navi_failed">Rota alınamadı</string>
+    <string name="car_navi_add_stop">Durak ekle</string>
+    <string name="car_navi_stop_title">Rota üzerinde durak</string>
+    <string name="car_navi_remove_stop">Durağı kaldır</string>
+    <string name="car_navi_stop_line">Durak: %1$s</string>
+    <string name="car_navi_no_places">Yakında bulunamadı</string>
+    <string name="car_navi_saved">Kayıtlı yerler</string>
+    <string name="car_navi_voice">Sesli ara</string>
+    <string name="car_navi_listening">Dinliyorum…</string>
+    <string name="car_navi_voice_permission">Mikrofon iznini telefonda ver: INNOVA › Navigasyon › mikrofon</string>
+    <string name="car_navi_voice_unavailable">Ses tanıma bu telefonda yok</string>
+    <string name="car_navi_voice_retry">Anlaşılamadı, tekrar dene</string>
 </resources>

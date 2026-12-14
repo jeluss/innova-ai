@@ -87,6 +87,23 @@ class NavigationRepositoryImplTest {
         assertEquals("[29.0,41.0]", origin["coordinates"].toString())
     }
 
+    @Test fun waypointsAvoidsAndRouteTypeInBody() = runTest {
+        val req = request.copy(
+            waypoints = listOf(GeoPoint(41.003, 29.005)),
+            avoids = setOf(com.innova.drive.core.model.RouteAvoid.TOLL_ROADS, com.innova.drive.core.model.RouteAvoid.FERRIES),
+            routeType = com.innova.drive.core.model.NavRouteType.EFFICIENT,
+        )
+        val body = TomTomRoutingClient.requestBody(req)
+        assertEquals("{\"type\":\"MultiPoint\",\"coordinates\":[[29.005,41.003]]}", body["routePlanningLocations"]!!.jsonObject["waypoints"].toString())
+        assertEquals("[\"tollRoads\",\"ferries\"]", body["avoids"].toString())
+        assertEquals("efficient", body["routeType"]!!.jsonPrimitive.content)
+        assertEquals("0", body["maxPathAlternativeRoutes"]!!.jsonPrimitive.content)
+        val plain = TomTomRoutingClient.requestBody(request)
+        assertNull(plain["avoids"])
+        assertNull(plain["routePlanningLocations"]!!.jsonObject["waypoints"])
+        assertEquals("fast", plain["routeType"]!!.jsonPrimitive.content)
+    }
+
     @Test fun parsesGeometrySummaryInstructionsAndSections() = runTest {
         server.enqueue(MockResponse().setBody(fixture()))
         val plan = (repo().calculate(request) as DataResult.Success).data

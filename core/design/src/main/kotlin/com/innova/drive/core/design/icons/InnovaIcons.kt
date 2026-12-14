@@ -1,6 +1,10 @@
 package com.innova.drive.core.design.icons
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.AddLocationAlt
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Work
@@ -152,6 +156,12 @@ object InnovaIcons {
     val Work: ImageVector get() = Icons.Outlined.Work
     val History: ImageVector get() = Icons.Outlined.History
     val VolumeOn: ImageVector get() = Icons.AutoMirrored.Outlined.VolumeUp
+    val Mic: ImageVector get() = Icons.Outlined.Mic
+    val AddStop: ImageVector get() = Icons.Outlined.AddLocationAlt
+    val Bookmarked: ImageVector get() = Icons.Outlined.Bookmark
+    val Edit: ImageVector get() = Icons.Outlined.Edit
+    val RouteMap: ImageVector get() = Icons.Outlined.Route
+    val Delete: ImageVector get() = Icons.Outlined.DeleteOutline
     val VolumeOff: ImageVector get() = Icons.AutoMirrored.Outlined.VolumeOff
     val Refresh: ImageVector get() = Icons.Outlined.Refresh
     val Lock: ImageVector get() = Icons.Outlined.Lock

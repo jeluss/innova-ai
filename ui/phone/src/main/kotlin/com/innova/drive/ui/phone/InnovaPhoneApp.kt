@@ -90,6 +90,9 @@ object PhoneRoutes {
         val base = String.format(java.util.Locale.US, "home/nav?$ARG_LAT=%.6f&$ARG_LON=%.6f", d.location.latitude, d.location.longitude)
         return base + "&$ARG_NAME=" + e(d.name) + (d.address?.let { "&$ARG_ADDR=" + e(it) } ?: "")
     }
+    const val NAV_SETTINGS = "settings/navigation"
+    const val TRIP_DETAIL = "trip/detail?id={id}"
+    fun tripDetail(id: Long) = "trip/detail?id=$id"
     const val KEYS = "settings/keys"
     const val SOURCES = "settings/sources"
     const val DIAGNOSTICS = "settings/diagnostics"
@@ -181,7 +184,7 @@ private fun PhoneMain(onOpenCarPreview: () -> Unit) {
                 HomeRoute(playback, onOpenCarPreview, onNavigate = { nav.go(it) })
             }
             composable(PhoneRoutes.MEDIA) { MediaHubRoute(playback, onNavigate = { nav.go(it) }) }
-            composable(PhoneRoutes.TRIP) { TripRoute() }
+            composable(PhoneRoutes.TRIP) { TripRoute(onOpenTrip = { id -> nav.go(PhoneRoutes.tripDetail(id)) }) }
             composable(PhoneRoutes.VEHICLE) { VehiclesRoute(onOpenMaintenance = { nav.go(PhoneRoutes.MAINTENANCE) }) }
             composable(PhoneRoutes.MAINTENANCE) { MaintenanceRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.FUEL) { FuelRoute(onBack = { nav.popBackStack() }) }
@@ -194,6 +197,13 @@ private fun PhoneMain(onOpenCarPreview: () -> Unit) {
             ) { NavigationRoute(onBack = { nav.popBackStack() }, onOpenKeys = { nav.go(PhoneRoutes.KEYS) }) }
             composable(PhoneRoutes.ALL) { AllFeaturesRoute(onBack = { nav.popBackStack() }, onNavigate = { nav.go(it) }) }
             composable(PhoneRoutes.SETTINGS) { SettingsRoute(onNavigate = { nav.go(it) }) }
+            composable(PhoneRoutes.NAV_SETTINGS) {
+                com.innova.drive.ui.phone.navigation.NavSettingsRoute(onBack = { nav.popBackStack() }, onOpenHomeWork = { nav.go(PhoneRoutes.TRAFFIC) })
+            }
+            composable(
+                PhoneRoutes.TRIP_DETAIL,
+                arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = -1L }),
+            ) { com.innova.drive.ui.phone.trip.TripDetailRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.KEYS) { ApiKeysRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.SOURCES) { MediaSourcesRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.DIAGNOSTICS) { DiagnosticsRoute(onBack = { nav.popBackStack() }) }

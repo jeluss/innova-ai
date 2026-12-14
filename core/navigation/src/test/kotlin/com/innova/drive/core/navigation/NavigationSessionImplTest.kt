@@ -88,9 +88,19 @@ class NavigationSessionImplTest {
         override suspend fun quota(): List<QuotaStatus> = emptyList()
     }
 
-    private fun TestScope.session(location: FakeLocation, voice: FakeVoice, routes: NavigationRepository = FakeRoutes()) = NavigationSessionImpl(
+    private class FakeSettings(initial: com.innova.drive.core.model.AppSettings = com.innova.drive.core.model.AppSettings()) : com.innova.drive.core.model.SettingsRepository {
+        override val settings = MutableStateFlow(initial)
+        override suspend fun update(transform: (com.innova.drive.core.model.AppSettings) -> com.innova.drive.core.model.AppSettings) { settings.value = transform(settings.value) }
+    }
+
+    private fun TestScope.session(
+        location: FakeLocation,
+        voice: FakeVoice,
+        routes: NavigationRepository = FakeRoutes(),
+        settings: FakeSettings = FakeSettings(),
+    ) = NavigationSessionImpl(
         location, routes, voice, TimeSource { testScheduler.currentTime }, backgroundScope,
-        RecentDestinations(ApplicationProvider.getApplicationContext()),
+        RecentDestinations(ApplicationProvider.getApplicationContext()), settings,
     )
 
     @Test fun startTracksPositionAndSpeaksFirstInstruction_stopEndsGps() = runTest {
@@ -141,6 +151,39 @@ class NavigationSessionImplTest {
         assertEquals(1, routes.requests.size)
         assertEquals(9, s.session.value!!.route.id)
         assertFalse(s.session.value!!.rerouting)
+    }
+
+    @Test fun voiceOffInSettingsStartsMuted() = runTest {
+        val voice = FakeVoice()
+        val s = session(FakeLocation(), voice, settings = FakeSettings(com.innova.drive.core.model.AppSettings(navVoiceGuidance = false)))
+        runCurrent()
+        s.start(dest, route)
+        runCurrent()
+        assertTrue(s.session.value!!.muted)
+        assertTrue(voice.spoken.isEmpty())
+    }
+
+    @Test fun addStopReroutesThroughItWithPreferences_andReachedStopIsDropped() = runTest {
+        val loc = FakeLocation()
+        val routes = FakeRoutes()
+        val prefs = FakeSettings(com.innova.drive.core.model.AppSettings(navAvoids = setOf(com.innova.drive.core.model.RouteAvoid.TOLL_ROADS)))
+        val s = session(loc, FakeVoice(), routes, prefs)
+        runCurrent()
+        s.start(dest, route)
+        runCurrent()
+        loc.send(pts[2])
+        runCurrent()
+        val stop = Destination("Örnek Durak", pts[5])
+        s.addStop(stop)
+        runCurrent()
+        val req = routes.requests.single()
+        assertEquals(listOf(pts[5]), req.waypoints)
+        assertEquals(setOf(com.innova.drive.core.model.RouteAvoid.TOLL_ROADS), req.avoids)
+        assertEquals(listOf(stop), s.session.value!!.stops)
+        // Reaching the stop drops it, so later reroutes no longer pass through it.
+        loc.send(pts[5])
+        runCurrent()
+        assertTrue(s.session.value!!.stops.isEmpty())
     }
 
     @Test fun muteStopsSpeech_andSilencesAnnouncements() = runTest {

@@ -43,7 +43,22 @@ data class AppSettings(
     val autoSaveParking: Boolean = true,
     /** On Android Auto connect: warn about estimated road-weather risk here and at saved Ev/İş places. */
     val preTripWeatherAlerts: Boolean = true,
+    // ---- Navigation (phone Ayarlar › Navigasyon)
+    val navAvoids: Set<RouteAvoid> = emptySet(),
+    val navRouteType: NavRouteType = NavRouteType.FAST,
+    val navVoiceGuidance: Boolean = true,
+    val navBuildings3d: Boolean = true,
+    val navMapTheme: NavMapTheme = NavMapTheme.AUTO,
 )
+
+/** Roads to avoid when routing (TomTom `avoids`). */
+enum class RouteAvoid(val tomtom: String) { TOLL_ROADS("tollRoads"), MOTORWAYS("motorways"), FERRIES("ferries"), UNPAVED("unpavedRoads"), TUNNELS("tunnels") }
+
+/** TomTom `routeType`: fastest, shorter, or fuel-efficient. */
+enum class NavRouteType(val tomtom: String) { FAST("fast"), SHORT("short"), EFFICIENT("efficient") }
+
+/** Map colours: follow the car/phone night mode, or always dark / light. */
+enum class NavMapTheme { AUTO, DARK, LIGHT }
 
 /** Keys for secrets kept encrypted with Android Keystore. Never logged. */
 enum class SecretKey { TOMTOM_API_KEY, YOUTUBE_API_KEY, SPOTIFY_CLIENT_ID }

@@ -74,6 +74,11 @@ import com.innova.drive.ui.car.state.CarSection
 import com.innova.drive.ui.car.state.CarStateHolders
 import com.innova.drive.ui.car.state.MediaTab
 import com.innova.drive.ui.car.state.NavScreenState
+import com.innova.drive.ui.car.state.StopPicker
+import com.innova.drive.core.navigation.rememberVoiceSearch
+import com.innova.drive.core.navigation.VoiceSearch
+import com.innova.drive.core.model.PlaceCategory
+import com.innova.drive.core.model.NavMapTheme
 import java.time.Duration
 import java.time.ZoneId
 
@@ -83,8 +88,8 @@ import java.time.ZoneId
  */
 internal val LocalCarMap = staticCompositionLocalOf<@Composable (MapModel, Modifier) -> Unit> {
     { model, modifier ->
-        // Head-unit night mode picks the night map; the VirtualDisplay needs the TextureView map.
-        val m = model.copy(dark = InnovaTheme.colors.isDark)
+        // Callers resolve day/night (Ayarlar › Navigasyon › Harita); the VirtualDisplay needs the TextureView map.
+        val m = model
         if (Build.FINGERPRINT == "robolectric") RouteSketch(m, modifier) else InnovaMap(
             m, onLongPress = {}, modifier = modifier, textureMode = true,
             carSurfaceGestures = true, capturesScroll = m.follow || m.routes.isNotEmpty(),
@@ -103,8 +108,11 @@ internal fun NavScreen(holders: CarStateHolders, playback: CarPlayback, nav: Car
     val active by state.active.collectAsState()
     val phase by state.phase.collectAsState()
     val key by state.keyConfigured.collectAsState()
+    val picker by state.stopPicker.collectAsState()
     val s = active
+    val pk = picker
     when {
+        pk != null -> StopPickerView(pk, state)
         s != null -> ActiveGuidance(s, state, holders, playback, nav)
         key == false -> NavMessage(stringResource(R.string.car_navi_key_title), stringResource(R.string.car_navi_key_body), onRetry = state::refresh)
         else -> when (val p = phase) {
@@ -154,6 +162,7 @@ private fun PickDestination(state: NavScreenState, holders: CarStateHolders) {
     val search by state.searchState.collectAsState()
     val favorites by state.favorites.collectAsState()
     val recents by state.recents.collectAsState()
+    val saved by state.savedPlaces.collectAsState()
     val here by state.here.collectAsState()
     val safety by holders.deps.safety.state.collectAsState()
     // Typing only while the car is not moving (driver distraction); favourites and recents always work.
@@ -167,16 +176,20 @@ private fun PickDestination(state: NavScreenState, holders: CarStateHolders) {
         val shortFrame = maxHeight < 420.dp
         Row(Modifier.fillMaxSize().padding(ScreenPadding), horizontalArrangement = Arrangement.spacedBy(GroupGap)) {
             Column(Modifier.weight(if (wide) 0.48f else 1f).fillMaxHeight()) {
-                CarSearchField(
-                    value = search.query,
-                    hint = stringResource(R.string.car_navi_search_hint),
-                    onClick = { if (canType) typing = true },
-                    enabled = canType,
-                    disabledHint = stringResource(R.string.car_navi_search_locked),
-                    active = typing,
-                    onClear = state::clearSearch,
-                    modifier = Modifier.testTag("navi_search"),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CarSearchField(
+                        value = search.query,
+                        hint = stringResource(R.string.car_navi_search_hint),
+                        onClick = { if (canType) typing = true },
+                        enabled = canType,
+                        disabledHint = stringResource(R.string.car_navi_search_locked),
+                        active = typing,
+                        onClear = state::clearSearch,
+                        modifier = Modifier.weight(1f).testTag("navi_search"),
+                    )
+                    Spacer(Modifier.width(InnovaTheme.spacing.s))
+                    VoiceSearchButton(state)
+                }
                 Spacer(Modifier.height(InnovaTheme.spacing.s))
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     val results = search.results
@@ -205,18 +218,22 @@ private fun PickDestination(state: NavScreenState, holders: CarStateHolders) {
                                     ListRow(workName, subtitle = f.address, leading = { Icon(InnovaIcons.Work, null, tint = InnovaTheme.colors.textSecondary) }, onClick = { state.planTo(Destination(workName, f.location, f.address)) }, modifier = Modifier.testTag("navi_work"))
                                 }
                             }
+                            if (saved.isNotEmpty()) item(key = "saved_label") { GroupLabel(stringResource(R.string.car_navi_saved)) }
+                            items(saved, key = { "saved" + it.id }) { p ->
+                                ListRow(p.name, subtitle = p.address, leading = { Icon(InnovaIcons.Bookmarked, null, tint = InnovaTheme.colors.textSecondary) }, onClick = { state.planTo(Destination(p.name, p.location, p.address)) }, modifier = Modifier.testTag("navi_saved_${p.id}"))
+                            }
                             if (recents.isNotEmpty()) item(key = "recents_label") { GroupLabel(stringResource(R.string.car_navi_recents)) }
                             items(recents, key = { "rec" + it.location.latitude + it.location.longitude }) { d ->
                                 ListRow(d.name, subtitle = d.address, leading = { Icon(InnovaIcons.History, null, tint = InnovaTheme.colors.textSecondary) }, onClick = { state.planTo(d) })
                             }
-                            if (favorites.isEmpty() && recents.isEmpty()) item { BlockLine(stringResource(R.string.car_navi_empty)) }
+                            if (favorites.isEmpty() && recents.isEmpty() && saved.isEmpty()) item { BlockLine(stringResource(R.string.car_navi_empty)) }
                         }
                     }
                 }
             }
             if (wide) {
                 Box(Modifier.weight(0.52f).fillMaxHeight().clip(RoundedCornerShape(InnovaTheme.shapes.small))) {
-                    LocalCarMap.current(MapModel(here, null, insets = MapInsets.PANEL_BESIDE), Modifier.fillMaxSize())
+                    LocalCarMap.current(state.look(MapModel(here, null, insets = MapInsets.PANEL_BESIDE)), Modifier.fillMaxSize())
                 }
             }
         }
@@ -244,13 +261,111 @@ private fun PickDestination(state: NavScreenState, holders: CarStateHolders) {
 
 // ---------------- Preview ----------------
 
+/** Map colours/buildings from Ayarlar › Navigasyon (AUTO follows the head unit's night mode). */
+@Composable
+private fun NavScreenState.look(model: MapModel): MapModel {
+    val st by settings.collectAsState()
+    val dark = when (st.navMapTheme) {
+        NavMapTheme.DARK -> true
+        NavMapTheme.LIGHT -> false
+        NavMapTheme.AUTO -> InnovaTheme.colors.isDark
+    }
+    return model.copy(dark = dark, buildings3d = st.navBuildings3d)
+}
+
+/** Microphone next to the search field: Turkish speech → search. Works while moving (no typing needed). */
+@Composable
+private fun VoiceSearchButton(state: NavScreenState, modifier: Modifier = Modifier) {
+    val voice = rememberVoiceSearch()
+    val toast = LocalCarToast.current
+    val permissionText = stringResource(R.string.car_navi_voice_permission)
+    val unavailableText = stringResource(R.string.car_navi_voice_unavailable)
+    val retryText = stringResource(R.string.car_navi_voice_retry)
+    androidx.compose.runtime.LaunchedEffect(voice.state) {
+        when (voice.state) {
+            VoiceSearch.State.NO_PERMISSION -> { toast(permissionText); voice.dismiss() }
+            VoiceSearch.State.UNAVAILABLE -> { toast(unavailableText); voice.dismiss() }
+            VoiceSearch.State.NOT_UNDERSTOOD, VoiceSearch.State.FAILED -> { toast(retryText); voice.dismiss() }
+            else -> Unit
+        }
+    }
+    val listening = voice.state == VoiceSearch.State.LISTENING
+    InnovaIconButton(
+        InnovaIcons.Mic,
+        stringResource(R.string.car_navi_voice),
+        onClick = { if (listening) voice.cancel() else voice.start { state.searchFor(it) } },
+        selected = listening,
+        tint = if (listening) InnovaTheme.colors.primary else InnovaTheme.colors.textPrimary,
+        modifier = modifier.testTag("navi_voice"),
+    )
+}
+
+private val StopCategories = listOf(
+    PlaceCategory.FUEL, PlaceCategory.PARKING, PlaceCategory.CAFE, PlaceCategory.RESTAURANT,
+    PlaceCategory.EV_CHARGING, PlaceCategory.PHARMACY, PlaceCategory.REST_AREA, PlaceCategory.SUPERMARKET,
+)
+
+/** "Durak ekle": categories, then the places near the route ahead; one tap adds the stop. */
+@Composable
+private fun StopPickerView(p: StopPicker, state: NavScreenState) {
+    Column(Modifier.fillMaxSize().padding(ScreenPadding).testTag("navi_stop_picker")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            InnovaIconButton(InnovaIcons.Back, stringResource(R.string.car_navi_back), onClick = { if (p.category != null) state.stopCategoryBack() else state.closeStopPicker() })
+            Spacer(Modifier.width(InnovaTheme.spacing.s))
+            Text(
+                p.category?.let { placeCategoryLabel(it) } ?: stringResource(R.string.car_navi_stop_title),
+                style = InnovaTheme.typography.title,
+                color = InnovaTheme.colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.height(InnovaTheme.spacing.s))
+        val cat = p.category
+        if (cat == null) {
+            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(200.dp),
+                horizontalArrangement = Arrangement.spacedBy(GroupGap),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(StopCategories.size) { i ->
+                    val c = StopCategories[i]
+                    com.innova.drive.core.design.components.Tile(
+                        placeCategoryIcon(c), placeCategoryLabel(c), onClick = { state.stopCategory(c) }, compact = true,
+                        modifier = Modifier.testTag("navi_stop_cat_${c.name}"),
+                    )
+                }
+            }
+        } else {
+            val list = p.places
+            LazyColumn(Modifier.fillMaxSize()) {
+                when {
+                    p.loading -> item { BlockLine(stringResource(R.string.car_navi_searching)) }
+                    list.isNullOrEmpty() && p.error != null -> item { BlockLine(stringResource(navErrorText(p.error))) }
+                    list.isNullOrEmpty() -> item { BlockLine(stringResource(R.string.car_navi_no_places)) }
+                    else -> items(list, key = { it.id }) { place ->
+                        ListRow(
+                            title = place.name,
+                            subtitle = place.address,
+                            trailingValue = distanceText(place.distanceMeters),
+                            leading = { Icon(placeCategoryIcon(place.category), null, tint = InnovaTheme.colors.textSecondary) },
+                            onClick = { state.addStop(Destination(place.name, place.location, place.address)) },
+                            modifier = Modifier.testTag("navi_stop_place_${place.id}"),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun RoutePreview(p: CarNavPhase.Preview, state: NavScreenState) {
     val here by state.here.collectAsState()
     val zone = remember { ZoneId.systemDefault() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 640.dp
-        val model = MapModel(here, null, p.plan.routes, p.selected, p.destination.location, insets = MapInsets.PANEL_BESIDE)
+        val model = state.look(MapModel(here, null, p.plan.routes, p.selected, p.destination.location, insets = MapInsets.PANEL_BESIDE, stops = p.stops.map { it.location }))
         val panel: @Composable (Modifier) -> Unit = { m ->
             Column(m.glassPanel().padding(InnovaTheme.spacing.l), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
                 Text(p.destination.name, style = InnovaTheme.typography.title, color = InnovaTheme.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -262,9 +377,18 @@ private fun RoutePreview(p: CarNavPhase.Preview, state: NavScreenState) {
                     if (r.tolls.isNotEmpty()) add(stringResource(R.string.car_navi_toll))
                 }
                 if (facts.isNotEmpty()) Text(facts.joinToString("  ·  "), style = InnovaTheme.typography.bodySmall, color = InnovaTheme.colors.textSecondary, maxLines = 2)
+                p.stops.forEachIndexed { i, st ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("navi_stop_$i")) {
+                        Icon(InnovaIcons.AddStop, null, tint = MapPalette.trafficSlow, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(st.name, style = InnovaTheme.typography.body, color = InnovaTheme.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        InnovaIconButton(InnovaIcons.Close, stringResource(R.string.car_navi_remove_stop), { state.removeStop(i) })
+                    }
+                }
                 Spacer(Modifier.weight(1f, fill = false))
                 Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m)) {
                     PrimaryButton(stringResource(R.string.car_navi_start), state::start, Modifier.weight(1f).testTag("navi_start"), icon = InnovaIcons.Navigate)
+                    InnovaIconButton(InnovaIcons.AddStop, stringResource(R.string.car_navi_add_stop), state::openStopPicker, modifier = Modifier.testTag("navi_add_stop"))
                     SecondaryButton(stringResource(R.string.car_navi_back), state::back)
                 }
             }
@@ -301,10 +425,13 @@ private fun RouteRow(index: Int, r: Route, selected: Boolean, onClick: () -> Uni
 @Composable
 private fun ActiveGuidance(s: NavSession, state: NavScreenState, holders: CarStateHolders, playback: CarPlayback, nav: CarNavState) {
     val p = s.progress
-    val model = MapModel(
-        s.position, s.headingDegrees, listOf(s.route), 0, s.destination.location,
-        follow = !s.arrived, insets = MapInsets.PANEL_BESIDE,
-        progressMeters = p?.alongMeters, nextManeuver = p?.next, distanceToNextMeters = p?.distanceToNextMeters, speedKmh = s.speedKmh,
+    val model = state.look(
+        MapModel(
+            s.position, s.headingDegrees, listOf(s.route), 0, s.destination.location,
+            follow = !s.arrived, insets = MapInsets.PANEL_BESIDE,
+            progressMeters = p?.alongMeters, nextManeuver = p?.next, distanceToNextMeters = p?.distanceToNextMeters, speedKmh = s.speedKmh,
+            stops = s.stops.map { it.location },
+        ),
     )
     val openMedia = { nav.open(CarSection.MEDIA) }
     BoxWithConstraints(Modifier.fillMaxSize().testTag("navi_active")) {
@@ -440,7 +567,11 @@ private fun EtaRow(s: NavSession, state: NavScreenState, modifier: Modifier) {
                     InnovaTheme.typography.bodySmall,
                     GuidanceColors.textSecondary,
                 )
+                s.stops.firstOrNull()?.let { st ->
+                    Text(stringResource(R.string.car_navi_stop_line, st.name), style = InnovaTheme.typography.bodySmall, color = MapPalette.trafficSlow, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("navi_next_stop"))
+                }
             }
+            InnovaIconButton(InnovaIcons.AddStop, stringResource(R.string.car_navi_add_stop), state::openStopPicker, modifier = Modifier.testTag("navi_add_stop"))
             InnovaIconButton(
                 if (s.muted) InnovaIcons.VolumeOff else InnovaIcons.VolumeOn,
                 stringResource(if (s.muted) R.string.car_navi_unmute else R.string.car_navi_mute),

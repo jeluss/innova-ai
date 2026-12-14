@@ -71,6 +71,18 @@ class FakeNavigationSession(initial: NavSession? = null, recentList: List<Destin
     override fun start(destination: Destination, route: Route) { session.value = NavSession(destination, route) }
     override fun stop() { session.value = null }
     override fun setMuted(muted: Boolean) { session.value = session.value?.copy(muted = muted) }
+    val addedStops = mutableListOf<Destination>()
+    override fun start(destination: Destination, route: Route, stops: List<Destination>) { session.value = NavSession(destination, route, stops = stops) }
+    override fun addStop(stop: Destination) { addedStops += stop; session.value = session.value?.copy(stops = session.value!!.stops + stop) }
+    override fun removeStop(index: Int) { session.value = session.value?.copy(stops = session.value!!.stops.filterIndexed { i, _ -> i != index }) }
+}
+
+class FakeSavedPlaces(initial: List<com.innova.drive.core.model.SavedPlace> = emptyList()) : com.innova.drive.core.model.SavedPlacesRepository {
+    override val places = MutableStateFlow(initial)
+    override suspend fun add(name: String, location: GeoPoint, address: String?) =
+        com.innova.drive.core.model.SavedPlace(places.value.size + 1L, name, location, address).also { places.value = places.value + it }
+    override suspend fun rename(id: Long, name: String) { places.value = places.value.map { if (it.id == id) it.copy(name = name) else it } }
+    override suspend fun remove(id: Long) { places.value = places.value.filterNot { it.id == id } }
 }
 
 class FakePlaceSearch(private val results: List<SearchResult> = emptyList()) : PlaceSearchRepository {

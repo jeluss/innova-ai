@@ -7,6 +7,7 @@ import com.innova.drive.core.model.GeoPoint
 import com.innova.drive.core.model.ParkedLocation
 import com.innova.drive.core.model.TripRepository
 import com.innova.drive.core.model.TripStats
+import com.innova.drive.core.model.TrackPoint
 import com.innova.drive.data.trip.db.ParkedDao
 import com.innova.drive.data.trip.db.ParkedEntity
 import com.innova.drive.data.trip.db.TripDao
@@ -59,6 +60,11 @@ class TripRepositoryImpl @Inject constructor(
     override suspend fun deleteHistory() {
         tripDao.deleteFinished()
     }
+
+    override suspend fun track(tripId: Long): List<TrackPoint> =
+        tripDao.points(tripId).mapNotNull { p ->
+            runCatching { TrackPoint(GeoPoint(p.latitude, p.longitude), p.timeMillis, p.speedKmh) }.getOrNull()
+        }
 }
 
 @Module

@@ -63,6 +63,8 @@ class CarUiDeps(
     val placeSearch: com.innova.drive.core.model.PlaceSearchRepository? = null,
     /** Only used to know whether a TomTom key is configured. */
     val secrets: com.innova.drive.core.model.SecretStore? = null,
+    /** Saved navigation places (phone Ayarlar › Navigasyon). */
+    val savedPlaces: com.innova.drive.core.model.SavedPlacesRepository? = null,
 ) {
     companion object {
         fun from(entryPoint: CarUiEntryPoint, bookmarks: BookmarkStore = InMemoryBookmarkStore()): CarUiDeps = CarUiDeps(
@@ -90,6 +92,7 @@ class CarUiDeps(
             navSession = entryPoint.navigationSession(),
             placeSearch = entryPoint.placeSearchRepository(),
             secrets = entryPoint.secretStore(),
+            savedPlaces = entryPoint.savedPlacesRepository(),
         )
     }
 }

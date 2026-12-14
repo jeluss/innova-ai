@@ -32,6 +32,21 @@ import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.components.color
 import com.innova.drive.core.design.components.AlertTone
 import com.innova.drive.core.design.components.FitLine
+import com.innova.drive.core.design.components.EmptyView
+import com.innova.drive.core.design.components.LoadingSkeleton
+import com.innova.drive.core.design.components.SegmentedTab
+import com.innova.drive.core.design.components.SegmentedTabs
+import com.innova.drive.core.design.components.ListRow
+import com.innova.drive.core.design.components.InnovaIconButton
+import com.innova.drive.core.navigation.MapModel
+import com.innova.drive.core.navigation.RouteSketch
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import com.innova.drive.core.design.components.PrimaryButton
 import com.innova.drive.core.design.components.SecondaryButton
 import com.innova.drive.core.design.icons.InnovaIcons
@@ -56,29 +71,124 @@ internal fun TripScreen(state: TripScreenState) {
     val parkedName = stringResource(R.string.car_trip_parked_name)
     val gutter = GroupGap
     val onRoute = { p: ParkedLocation -> navigate(NavigationTarget(parkedName, p.location)) }
-    BoxWithConstraints(Modifier.fillMaxSize().padding(ScreenPadding)) {
-        // Narrow windows (split screen, short units): one scrolling column so nothing is squeezed into a word per line.
-        if (maxWidth < 600.dp) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
-                TripStatGrid(trip, gutter)
-                HeadingCard(trip, compassSize = 72.dp)
-                BreakCard(breakStatus(trip, reminder))
-                ParkedCard(parked, save, onSave = state::saveParkedLocation, onRoute = onRoute)
+    val showHistory by state.showHistory.collectAsState()
+    val total by state.totalMeters.collectAsState()
+    Column(Modifier.fillMaxSize().padding(ScreenPadding)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SegmentedTabs(
+                listOf(SegmentedTab(false, stringResource(R.string.car_trip_tab_now)), SegmentedTab(true, stringResource(R.string.car_trip_tab_history))),
+                showHistory,
+                state::setShowHistory,
+                Modifier.weight(1f).testTag("trip_tabs"),
+            )
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.testTag("trip_total")) {
+                Text(stringResource(R.string.car_trip_total), style = InnovaTheme.typography.caption, color = InnovaTheme.colors.textSecondary, maxLines = 1)
+                FitLine(oneDecimal(total / 1000) + " " + stringResource(R.string.car_unit_km), InnovaTheme.typography.titleSmall, InnovaTheme.colors.textPrimary)
             }
+        }
+        Spacer(Modifier.height(InnovaTheme.spacing.s))
+        if (showHistory) {
+            TripHistory(state, Modifier.weight(1f))
         } else {
-            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gutter * 2)) {
-                Column(Modifier.weight(0.6f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
-                    TripStatGrid(trip, gutter)
-                    BreakCard(breakStatus(trip, reminder))
-                }
-                Column(Modifier.weight(0.4f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
-                    HeadingCard(trip)
-                    ParkedCard(parked, save, onSave = state::saveParkedLocation, onRoute = onRoute)
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                // Narrow windows (split screen, short units): one scrolling column so nothing is squeezed into a word per line.
+                if (maxWidth < 600.dp) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
+                        TripStatGrid(trip, gutter)
+                        HeadingCard(trip, compassSize = 72.dp)
+                        BreakCard(breakStatus(trip, reminder))
+                        ParkedCard(parked, save, onSave = state::saveParkedLocation, onRoute = onRoute)
+                    }
+                } else {
+                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gutter * 2)) {
+                        Column(Modifier.weight(0.6f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
+                            TripStatGrid(trip, gutter)
+                            BreakCard(breakStatus(trip, reminder))
+                        }
+                        Column(Modifier.weight(0.4f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
+                            HeadingCard(trip)
+                            ParkedCard(parked, save, onSave = state::saveParkedLocation, onRoute = onRoute)
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+/** Past trips (newest first); a tap shows the trip's recorded path and figures. */
+@Composable
+private fun TripHistory(state: TripScreenState, modifier: Modifier) {
+    val list by state.history.collectAsState()
+    val selected by state.selected.collectAsState()
+    val track by state.track.collectAsState()
+    val zone = LocalCarZone.current
+    val sel = selected
+    if (sel != null) {
+        BoxWithConstraints(modifier.fillMaxWidth().testTag("trip_detail")) {
+            val wide = maxWidth >= 600.dp
+            val sketch: @Composable (Modifier) -> Unit = { m ->
+                Box(m.clip(RoundedCornerShape(InnovaTheme.shapes.small))) {
+                    val pts = track
+                    if (pts == null) {
+                        LoadingSkeleton(rows = 2)
+                    } else {
+                        RouteSketch(MapModel(null, null, track = pts.map { it.point }), Modifier.fillMaxSize())
+                    }
+                }
+            }
+            val facts: @Composable (Modifier) -> Unit = { m ->
+                Column(m.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(GroupGap)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        InnovaIconButton(InnovaIcons.Back, stringResource(R.string.car_navi_back), state::closeTrip)
+                        Text(tripTitle(sel, zone), style = InnovaTheme.typography.title, color = InnovaTheme.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(GroupGap)) {
+                        BigStat(InnovaIcons.Distance, stringResource(R.string.car_trip_distance), oneDecimal(sel.distanceMeters / 1000), stringResource(R.string.car_unit_km), Modifier.weight(1f))
+                        BigStat(InnovaIcons.Timer, stringResource(R.string.car_trip_duration), durationText(sel.movingDuration), null, Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(GroupGap)) {
+                        BigStat(InnovaIcons.Speed, stringResource(R.string.car_trip_avg_speed), sel.averageSpeedKmh.roundToInt().toString(), stringResource(R.string.car_unit_kmh), Modifier.weight(1f))
+                        BigStat(InnovaIcons.Speed, stringResource(R.string.car_trip_max_speed), sel.maxSpeedKmh.roundToInt().toString(), stringResource(R.string.car_unit_kmh), Modifier.weight(1f))
+                    }
+                }
+            }
+            if (wide) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(GroupGap)) {
+                    facts(Modifier.weight(0.5f).fillMaxHeight())
+                    sketch(Modifier.weight(0.5f).fillMaxHeight())
+                }
+            } else {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(GroupGap)) {
+                    facts(Modifier.weight(0.6f).fillMaxWidth())
+                    sketch(Modifier.weight(0.4f).fillMaxWidth())
+                }
+            }
+        }
+        return
+    }
+    if (list.isEmpty()) {
+        Box(modifier.fillMaxWidth()) { EmptyView(stringResource(R.string.car_trip_history_empty), icon = InnovaIcons.Trip) }
+        return
+    }
+    LazyColumn(modifier.fillMaxWidth().testTag("trip_history")) {
+        items(list, key = { it.id }) { t ->
+            ListRow(
+                title = tripTitle(t, zone),
+                subtitle = durationText(t.movingDuration) + " · " + stringResource(R.string.car_trip_avg_short, t.averageSpeedKmh.roundToInt()) + " · " + stringResource(R.string.car_trip_max_short, t.maxSpeedKmh.roundToInt()),
+                trailingValue = oneDecimal(t.distanceMeters / 1000) + " " + stringResource(R.string.car_unit_km),
+                leading = { Icon(InnovaIcons.RouteMap, null, tint = InnovaTheme.colors.textSecondary) },
+                onClick = { state.openTrip(t) },
+                modifier = Modifier.testTag("trip_row_${t.id}"),
+            )
+        }
+    }
+}
+
+private val TripDateFormat: java.time.format.DateTimeFormatter =
+    java.time.format.DateTimeFormatter.ofPattern("d MMM, HH:mm", java.util.Locale.forLanguageTag("tr-TR"))
+
+private fun tripTitle(t: TripStats, zone: java.time.ZoneId): String = TripDateFormat.format(t.startedAt.atZone(zone))
 
 @Composable
 private fun TripStatGrid(t: TripStats?, gutter: androidx.compose.ui.unit.Dp) {
@@ -95,6 +205,9 @@ private fun TripStatGrid(t: TripStats?, gutter: androidx.compose.ui.unit.Dp) {
             BigStat(InnovaIcons.Timer, stringResource(R.string.car_trip_duration), durationText(t.movingDuration), null, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(gutter)) {
+            t.currentSpeedKmh?.let { v ->
+                BigStat(InnovaIcons.Speed, stringResource(R.string.car_trip_now_speed), v.roundToInt().toString(), stringResource(R.string.car_unit_kmh), Modifier.weight(1f).testTag("trip_speed_now"))
+            }
             BigStat(InnovaIcons.Speed, stringResource(R.string.car_trip_avg_speed), t.averageSpeedKmh.roundToInt().toString(), stringResource(R.string.car_unit_kmh), Modifier.weight(1f))
             BigStat(InnovaIcons.Speed, stringResource(R.string.car_trip_max_speed), t.maxSpeedKmh.roundToInt().toString(), stringResource(R.string.car_unit_kmh), Modifier.weight(1f))
         }

@@ -41,7 +41,12 @@ class CarStateHolders(private val scope: CoroutineScope, val deps: CarUiDeps) {
     val trafficMap by lazy { TrafficMapState(scope, deps.location, deps.favorites) }
     val browser by lazy { BrowserScreenState(scope, deps.bookmarks) }
     /** TomTom navigation (planning here, guidance in the shared session). */
-    val navigation by lazy { NavScreenState(scope, deps.navigation, deps.navSession, deps.placeSearch, deps.secrets, deps.location, deps.favorites) }
+    val navigation by lazy {
+        NavScreenState(
+            scope, deps.navigation, deps.navSession, deps.placeSearch, deps.secrets, deps.location, deps.favorites,
+            places = deps.places, settingsFlow = deps.settings.settings, savedPlacesRepo = deps.savedPlaces,
+        )
+    }
 
     /** Full-screen YouTube (m.youtube.com without address bar). Own session, no bookmarks; park-only like video. */
     val youtubeKiosk by lazy { BrowserScreenState(scope, InMemoryBookmarkStore(emptyList()), home = BrowserDefaults.YOUTUBE_HOME) }
