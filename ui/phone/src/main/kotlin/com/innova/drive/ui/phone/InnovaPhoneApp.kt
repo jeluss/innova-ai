@@ -42,6 +42,7 @@ import com.innova.drive.ui.phone.pharmacy.PharmacyRoute
 import com.innova.drive.ui.phone.home.HomeRoute
 import com.innova.drive.ui.phone.home.AllFeaturesRoute
 import com.innova.drive.ui.phone.home.WeatherRoute
+import com.innova.drive.ui.phone.navigation.NavigationRoute
 import com.innova.drive.ui.phone.fuel.FuelRoute
 import com.innova.drive.ui.phone.vehicle.MaintenanceRoute
 import com.innova.drive.ui.phone.vehicle.VehiclesRoute
@@ -76,6 +77,7 @@ object PhoneRoutes {
     const val FUEL = "home/fuel"
     const val WEATHER = "home/weather"
     const val ALL = "home/all"
+    const val NAV = "home/nav"
     const val KEYS = "settings/keys"
     const val SOURCES = "settings/sources"
     const val DIAGNOSTICS = "settings/diagnostics"
@@ -171,6 +173,7 @@ private fun PhoneMain(onOpenCarPreview: () -> Unit) {
             composable(PhoneRoutes.MAINTENANCE) { MaintenanceRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.FUEL) { FuelRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.WEATHER) { WeatherRoute(onBack = { nav.popBackStack() }) }
+            composable(PhoneRoutes.NAV) { NavigationRoute(onBack = { nav.popBackStack() }, onOpenKeys = { nav.go(PhoneRoutes.KEYS) }) }
             composable(PhoneRoutes.ALL) { AllFeaturesRoute(onBack = { nav.popBackStack() }, onNavigate = { nav.go(it) }) }
             composable(PhoneRoutes.SETTINGS) { SettingsRoute(onNavigate = { nav.go(it) }) }
             composable(PhoneRoutes.KEYS) { ApiKeysRoute(onBack = { nav.popBackStack() }) }

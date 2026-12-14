@@ -1,4 +1,5 @@
 [versions]
+maplibre = "13.7.1"
 agp = "8.13.2"
 kotlin = "2.2.21"
 ksp = "2.2.21-2.0.5"
@@ -37,6 +38,7 @@ robolectric = "4.16"
 mockk = "1.14.6"
 
 [libraries]
+maplibre-android = { group = "org.maplibre.gl", name = "android-sdk", version.ref = "maplibre" }
 android-gradlePlugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }
 kotlin-gradlePlugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
 compose-gradlePlugin = { group = "org.jetbrains.kotlin", name = "compose-compiler-gradle-plugin", version.ref = "kotlin" }

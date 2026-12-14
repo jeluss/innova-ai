@@ -257,6 +257,19 @@ Only `:ui:phone` changed (no core:design / ui:car edits).
 - ✅ New phone screens: Araçlarım, Bakım, Yakıt (average / nearest / cheapest / cost calculator), Hava, Yolculuk tabs.
 - 🟡 Not verified on a real phone yet.
 
+## Speed limit, parked video, TomTom navigation (2026-12-14)
+- ✅ Speed limit no longer flickers on the same road: `SpeedLimitStabilizer` (hold ≤ 60 s / 1 km, 2-sample hysteresis
+  for road changes, "—" for roads without data). 12 new tests. 🟡 not driven on a real road yet.
+- ✅ Parked-video lock: fixed session overlap wiping the speed signal, zero sample before the connection report,
+  reconnect without a new speed sample (listener re-registered), GPS multipath noise (speed accuracy). Safety policy
+  unchanged (car speed 0 for 30 s, movement relocks at once). Tanılama shows why video is locked. 6 new tests.
+  🟡 not verified in the car.
+- ✅ TomTom Orbis Routing v3 + quota guard + map HTTP client (`:data:traffic`), incidents moved to Orbis v2.
+- ✅/🟡 Phone navigation (`:ui:phone` navigation/): MapLibre map, destinations, route preview with alternatives,
+  guidance engine, Turkish TTS, rerouting, error states — logic and UI tested; **the GL map and TTS were not run on a
+  device**, no request with a real key was made. See docs/NAVIGATION.md.
+- ⬜ Android Auto navigation: assessed, not implemented (blocker in docs/NAVIGATION.md); Google Maps intents unchanged.
+
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work
    (Android Auto: :media/:car/:core:safety · Backend: core:network/settings/location + data:fuel/weather/traffic/places/trip/radio ·

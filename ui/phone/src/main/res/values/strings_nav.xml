@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- In-app navigation (TomTom) -->
+    <string name="phone_nav_title">Navigasyon</string>
+    <string name="phone_nav_where">Nereye?</string>
+    <string name="phone_nav_pick_hint">Haritada bir noktaya basılı tutarak da hedef seçebilirsin</string>
+    <string name="phone_nav_home">Ev</string>
+    <string name="phone_nav_work">İş</string>
+    <string name="phone_nav_parked">Park yeri</string>
+    <string name="phone_nav_pin">Seçilen konum</string>
+    <string name="phone_nav_cat_fuel">Akaryakıt</string>
+    <string name="phone_nav_cat_parking">Otopark</string>
+    <string name="phone_nav_cat_rest">Dinlenme</string>
+    <string name="phone_nav_cat_cafe">Kafe</string>
+    <string name="phone_nav_cat_restaurant">Restoran</string>
+    <string name="phone_nav_cat_ev">Şarj</string>
+    <string name="phone_nav_no_places">Yakında sonuç yok</string>
+    <string name="phone_nav_planning">Rota hesaplanıyor</string>
+    <string name="phone_nav_route_n">Rota %1$d</string>
+    <string name="phone_nav_fastest">En hızlı</string>
+    <string name="phone_nav_slower">+%1$s</string>
+    <string name="phone_nav_traffic_delay">Trafik %1$s</string>
+    <string name="phone_nav_no_delay">Trafik akıcı</string>
+    <string name="phone_nav_arrival">Varış %1$s</string>
+    <string name="phone_nav_toll">Ücretli yol</string>
+    <string name="phone_nav_fuel_cost">Yakıt ≈ %1$s</string>
+    <string name="phone_nav_fuel_cost_source">%1$s (Ort. %2$s, %3$s)</string>
+    <string name="phone_nav_incidents">%1$d trafik olayı</string>
+    <string name="phone_nav_start">Başlat</string>
+    <string name="phone_nav_stations">Rota üzerindeki istasyonlar</string>
+    <string name="phone_nav_stations_empty">Rota üzerinde istasyon bulunamadı</string>
+    <string name="phone_nav_stop">Bitir</string>
+    <string name="phone_nav_mute">Sesi kapat</string>
+    <string name="phone_nav_unmute">Sesi aç</string>
+    <string name="phone_nav_remaining">%1$s · %2$s</string>
+    <string name="phone_nav_then">Ardından: %1$s</string>
+    <string name="phone_nav_rerouting">Rota yeniden hesaplanıyor</string>
+    <string name="phone_nav_arrived">Vardınız</string>
+    <string name="phone_nav_close">Kapat</string>
+    <string name="phone_nav_retry">Tekrar dene</string>
+    <string name="phone_nav_google_maps">Google Maps ile aç</string>
+    <string name="phone_nav_open_keys">API anahtarları</string>
+    <string name="phone_nav_err_key">TomTom anahtarı gerekli</string>
+    <string name="phone_nav_err_key_body">Ayarlar › API anahtarları › TomTom alanına anahtarını gir. Google Maps ile yol tarifi her zaman kullanılabilir.</string>
+    <string name="phone_nav_err_key_invalid">TomTom anahtarı geçersiz</string>
+    <string name="phone_nav_err_no_route">Rota bulunamadı</string>
+    <string name="phone_nav_err_quota">Bu ayki ücretsiz TomTom kullanımı doldu</string>
+    <string name="phone_nav_err_network">Bağlantı yok</string>
+    <string name="phone_nav_err_location">Konum alınamadı</string>
+    <string name="phone_nav_err_generic">Rota alınamadı</string>
+    <string name="phone_nav_speed_limit_cd">Hız sınırı %1$d</string>
+    <string name="phone_nav_back">Geri</string>
+</resources>

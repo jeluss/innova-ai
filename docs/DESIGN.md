@@ -269,6 +269,15 @@ car root. Data-source licences: Ayarlar › Hakkında › Veri kaynakları.
   No route-station list (no data source for it).
 - Hava: sky card, feels-like/humidity/wind, hourly strip.
 
+### Navigation (phone, 2026-12-14)
+- Full-screen map, graphite canvas `#14161A`, water `#1B2633`, roads grey by class (motorway lightest), labels
+  `#C9CDD3` with graphite halo; TomTom's own traffic-flow colours are kept (green/orange/red read at a glance).
+- Route: amber `#FFB020` 7 dp over a dark amber casing; alternatives neutral grey; start white, destination amber,
+  car = white dot with amber ring. No gradients or glows over the map; panels are solid graphite (95 %) with a hairline.
+- Top: maneuver banner (icon, big distance, TomTom's Turkish text, "Ardından …") and the route speed-limit sign.
+  Bottom: one panel per phase — Nereye? (chips + nearby list), route options, ETA bar with mute and Bitir.
+- The home dashboard keeps the graphite/glass look; weather imagery stays on the weather screen.
+
 ## Performance (car)
 - Nothing per frame recomposes a screen. Ticking values are read where they are drawn: the progress line reads the
   position in its draw pass (`ThinProgressBar(progress: () -> Float)`), other apps' session position advances at

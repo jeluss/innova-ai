@@ -443,6 +443,86 @@ class PhoneScreenshotTest {
         capture("trip_stats")
     }
 
+
+    // ---------------- navigation (map drawn by RouteSketch: the GL map cannot run under Robolectric)
+
+    private fun nav(name: String, state: com.innova.drive.ui.phone.navigation.NavUiState) {
+        rule.setContent {
+            PhoneTestTheme { com.innova.drive.ui.phone.navigation.NavigationScreen(state, com.innova.drive.ui.phone.navigation.NavActions()) { com.innova.drive.ui.phone.navigation.RouteSketch(it) } }
+        }
+        capture(name)
+    }
+
+    private val navDest = com.innova.drive.core.model.Destination("Örnek Hedef", com.innova.drive.ui.phone.fakes.NavTestData.destination)
+
+    @Test fun nav_overview() = nav(
+        "nav_1_overview",
+        com.innova.drive.ui.phone.navigation.NavUiState(
+            here = com.innova.drive.ui.phone.fakes.NavTestData.origin, keyConfigured = true, parked = TestData.parked,
+            favorites = listOf(com.innova.drive.core.model.FavoriteLocation(1, com.innova.drive.core.model.FavoriteKind.HOME, "Ev", com.innova.drive.ui.phone.fakes.NavTestData.destination, null)),
+        ),
+    )
+
+    @Test fun nav_search() = nav(
+        "nav_2_search",
+        com.innova.drive.ui.phone.navigation.NavUiState(
+            here = com.innova.drive.ui.phone.fakes.NavTestData.origin, keyConfigured = true,
+            category = com.innova.drive.core.model.PlaceCategory.FUEL,
+            places = UiState.Ready(
+                TestData.stations.map { s -> com.innova.drive.core.model.Place(s.id, s.name, com.innova.drive.core.model.PlaceCategory.FUEL, s.location, s.distanceMeters, s.address, null, null, null) },
+                TestData.provenance,
+            ),
+        ),
+    )
+
+    @Test fun nav_alternatives() = nav(
+        "nav_3_alternatives",
+        com.innova.drive.ui.phone.navigation.NavUiState(
+            here = com.innova.drive.ui.phone.fakes.NavTestData.origin, keyConfigured = true,
+            phase = com.innova.drive.ui.phone.navigation.NavPhase.Preview(
+                navDest, com.innova.drive.ui.phone.fakes.NavTestData.plan, 0,
+                com.innova.drive.ui.phone.navigation.RouteExtras(fuelCost = java.math.BigDecimal("118")),
+            ),
+        ),
+    )
+
+    @Test fun nav_incidents() = nav(
+        "nav_4_traffic",
+        com.innova.drive.ui.phone.navigation.NavUiState(
+            here = com.innova.drive.ui.phone.fakes.NavTestData.origin, keyConfigured = true,
+            phase = com.innova.drive.ui.phone.navigation.NavPhase.Preview(
+                navDest, com.innova.drive.ui.phone.fakes.NavTestData.plan, 0,
+                com.innova.drive.ui.phone.navigation.RouteExtras(
+                    fuelCost = java.math.BigDecimal("118"), fuelType = FuelType.GASOLINE,
+                    stationsAlongRoute = UiState.Ready(TestData.stations, TestData.provenance),
+                ),
+            ),
+        ),
+    )
+
+    @Test fun nav_active() {
+        val r = com.innova.drive.ui.phone.fakes.NavTestData.main
+        val here = com.innova.drive.core.model.GeoPoint(41.0080, 29.0075)
+        val p = com.innova.drive.ui.phone.navigation.NavigationEngine.progress(r, here, 0, TestData.now.toEpochMilli())
+        nav(
+            "nav_5_active",
+            com.innova.drive.ui.phone.navigation.NavUiState(
+                here = here, keyConfigured = true,
+                phase = com.innova.drive.ui.phone.navigation.NavPhase.Active(navDest, r, p, rerouting = false),
+            ),
+        )
+    }
+
+    @Test fun nav_error() = nav(
+        "nav_6_error",
+        com.innova.drive.ui.phone.navigation.NavUiState(
+            here = com.innova.drive.ui.phone.fakes.NavTestData.origin, keyConfigured = true,
+            phase = com.innova.drive.ui.phone.navigation.NavPhase.Failed(navDest, com.innova.drive.core.model.AppError.NoNetwork),
+        ),
+    )
+
+    @Test fun nav_missing_key() = nav("nav_7_missing_key", com.innova.drive.ui.phone.navigation.NavUiState(keyConfigured = false))
+
     @Test fun trip_history() {
         val vm = TripViewModel(FakeTripRepository(), FakeSettingsRepository())
         rule.setContent { PhoneTestTheme { TripRoute(viewModel = vm) } }

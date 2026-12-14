@@ -1,0 +1,330 @@
+package com.innova.drive.ui.phone.navigation
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.innova.drive.core.location.LocationProvider
+import com.innova.drive.core.common.TomTomMapHttp
+import com.innova.drive.core.model.ApiService
+import com.innova.drive.core.model.AppError
+import com.innova.drive.core.model.DataResult
+import com.innova.drive.core.model.Destination
+import com.innova.drive.core.model.FavoriteLocation
+import com.innova.drive.core.model.FavoriteLocationRepository
+import com.innova.drive.core.model.FuelQuery
+import com.innova.drive.core.model.FuelRepository
+import com.innova.drive.core.model.FuelSort
+import com.innova.drive.core.model.FuelStation
+import com.innova.drive.core.model.FuelType
+import com.innova.drive.core.model.GeoPoint
+import com.innova.drive.core.model.NavigationRepository
+import com.innova.drive.core.model.ParkedLocation
+import com.innova.drive.core.model.Place
+import com.innova.drive.core.model.PlaceCategory
+import com.innova.drive.core.model.PlacesRepository
+import com.innova.drive.core.model.Route
+import com.innova.drive.core.model.RoutePlan
+import com.innova.drive.core.model.RouteRequest
+import com.innova.drive.core.model.SecretKey
+import com.innova.drive.core.model.SecretStore
+import com.innova.drive.core.model.SettingsRepository
+import com.innova.drive.core.model.TripRepository
+import com.innova.drive.core.model.UiState
+import com.innova.drive.core.model.VehicleRepository
+import com.innova.drive.ui.phone.common.safeCall
+import com.innova.drive.ui.phone.common.toUiState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.math.BigDecimal
+import java.math.RoundingMode
+import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** What the navigation screen is doing. */
+sealed interface NavPhase {
+    /** Map around the car; destination picker. */
+    data object Browse : NavPhase
+    data class Planning(val destination: Destination) : NavPhase
+    data class Preview(val destination: Destination, val plan: RoutePlan, val selected: Int, val extras: RouteExtras) : NavPhase {
+        val route: Route get() = plan.routes[selected.coerceIn(0, plan.routes.lastIndex)]
+    }
+    data class Active(val destination: Destination, val route: Route, val progress: RouteProgress?, val rerouting: Boolean) : NavPhase
+    data class Arrived(val destination: Destination) : NavPhase
+    data class Failed(val destination: Destination?, val error: AppError) : NavPhase
+}
+
+/** Real data around a route; every field null/empty when the source has nothing. */
+data class RouteExtras(
+    /** Fuel cost for the selected route: active vehicle consumption × length × average nearby price. */
+    val fuelCost: BigDecimal? = null,
+    val fuelType: FuelType? = null,
+    val averagePrice: BigDecimal? = null,
+    val priceSource: String? = null,
+    val stationsAlongRoute: UiState<List<FuelStation>>? = null,
+)
+
+data class NavUiState(
+    val phase: NavPhase = NavPhase.Browse,
+    val here: GeoPoint? = null,
+    val headingDegrees: Float? = null,
+    /** Null while unknown. */
+    val keyConfigured: Boolean? = null,
+    val favorites: List<FavoriteLocation> = emptyList(),
+    val parked: ParkedLocation? = null,
+    val category: PlaceCategory? = null,
+    val places: UiState<List<Place>>? = null,
+    val muted: Boolean = false,
+    val locationError: AppError? = null,
+)
+
+/**
+ * In-app navigation with TomTom routes. GPS: one fix for browsing/planning; high-accuracy updates only while guidance
+ * runs (stopped on [stop] and when the screen's ViewModel is cleared). Routes are calculated once per destination, on
+ * reroute (NavigationEngine rules) and never on plain GPS updates.
+ */
+@HiltViewModel
+class NavigationViewModel @Inject constructor(
+    private val navigation: NavigationRepository,
+    private val location: LocationProvider,
+    private val secrets: SecretStore,
+    private val favorites: FavoriteLocationRepository,
+    private val places: PlacesRepository,
+    private val trips: TripRepository,
+    private val fuel: FuelRepository,
+    private val vehicles: VehicleRepository,
+    private val settings: SettingsRepository,
+    private val voice: VoiceGuide,
+    /** HTTP client of the map (TomTom key header + tile budget), handed to [InnovaMap]. */
+    @TomTomMapHttp val mapHttp: okhttp3.OkHttpClient,
+) : ViewModel() {
+    private val _state = MutableStateFlow(NavUiState())
+    val state: StateFlow<NavUiState> = _state.asStateFlow()
+
+    private var guidance: Job? = null
+    private var planning: Job? = null
+    private var engine: NavigationEngine? = null
+
+    init {
+        viewModelScope.launch { favorites.favorites.catch { emit(emptyList()) }.collect { f -> _state.update { it.copy(favorites = f) } } }
+        viewModelScope.launch { trips.lastParkedLocation.catch { emit(null) }.collect { p -> _state.update { it.copy(parked = p) } } }
+        refreshKey()
+        locate()
+    }
+
+    fun refreshKey() {
+        viewModelScope.launch {
+            val ok = runCatching { secrets.get(SecretKey.TOMTOM_API_KEY)?.isNotBlank() == true }.getOrDefault(false)
+            _state.update { it.copy(keyConfigured = ok) }
+        }
+    }
+
+    fun locate() {
+        viewModelScope.launch {
+            when (val r = location.currentLocation(maxAgeMs = 60_000, timeoutMs = 10_000)) {
+                is DataResult.Success -> _state.update { it.copy(here = r.data.point, headingDegrees = r.data.bearingDegrees, locationError = null) }
+                is DataResult.Error -> _state.update { it.copy(locationError = r.error) }
+            }
+        }
+    }
+
+    fun showCategory(category: PlaceCategory?) {
+        _state.update { it.copy(category = category, places = if (category == null) null else UiState.Loading) }
+        val here = _state.value.here ?: return
+        if (category == null) return
+        viewModelScope.launch {
+            val r = safeCall { places.nearby(here, category, radiusMeters = 5_000) }.toUiState()
+            _state.update { if (it.category == category) it.copy(places = r) else it }
+        }
+    }
+
+    fun navigateTo(destination: Destination) {
+        val here = _state.value.here
+        if (_state.value.keyConfigured == false) {
+            _state.update { it.copy(phase = NavPhase.Failed(destination, AppError.MissingApiKey(ApiService.TOMTOM_TRAFFIC))) }
+            return
+        }
+        planning?.cancel()
+        _state.update { it.copy(phase = NavPhase.Planning(destination), category = null, places = null) }
+        planning = viewModelScope.launch {
+            val origin = here ?: (location.currentLocation(60_000, 10_000) as? DataResult.Success)?.data?.point?.also { p ->
+                _state.update { it.copy(here = p) }
+            }
+            if (origin == null) {
+                _state.update { it.copy(phase = NavPhase.Failed(destination, AppError.LocationUnavailable)) }
+                return@launch
+            }
+            when (val r = navigation.calculate(RouteRequest(origin, destination.location, _state.value.headingDegrees, alternatives = 2))) {
+                is DataResult.Success -> {
+                    _state.update { it.copy(phase = NavPhase.Preview(destination, r.data, 0, RouteExtras())) }
+                    loadExtras()
+                }
+                is DataResult.Error -> _state.update { it.copy(phase = NavPhase.Failed(destination, r.error)) }
+            }
+        }
+    }
+
+    fun selectRoute(index: Int) {
+        val p = _state.value.phase as? NavPhase.Preview ?: return
+        if (index !in p.plan.routes.indices || index == p.selected) return
+        _state.update { it.copy(phase = p.copy(selected = index, extras = p.extras.copy(fuelCost = null, stationsAlongRoute = null))) }
+        loadExtras()
+    }
+
+    /** Fuel cost from real inputs only: active vehicle's consumption and the average of nearby listed prices. */
+    private fun loadExtras() {
+        viewModelScope.launch {
+            val p = _state.value.phase as? NavPhase.Preview ?: return@launch
+            val vehicle = runCatching {
+                val list = vehicles.vehicles.first()
+                val id = vehicles.activeVehicleId.first()
+                list.firstOrNull { it.id == id } ?: list.firstOrNull()
+            }.getOrNull()
+            val type = vehicle?.fuelType ?: runCatching { settings.settings.first().defaultFuelType }.getOrDefault(FuelType.GASOLINE)
+            val origin = p.plan.request.origin
+            val stations = (safeCall { fuel.nearbyStations(FuelQuery(origin, 10_000, type, FuelSort.CHEAPEST)) } as? DataResult.Success)?.data.orEmpty()
+            val prices = stations.mapNotNull { it.priceFor(type) }
+            val avg = if (prices.isEmpty()) null else prices.fold(BigDecimal.ZERO) { a, x -> a + x.pricePerLiter }
+                .divide(BigDecimal(prices.size), 2, RoundingMode.HALF_UP)
+            val cost = fuelCostFor(p.route.lengthMeters, vehicle?.consumptionLPer100Km, avg)
+            _state.update { s ->
+                val cur = s.phase as? NavPhase.Preview ?: return@update s
+                if (cur.plan !== p.plan || cur.selected != p.selected) return@update s
+                s.copy(phase = cur.copy(extras = cur.extras.copy(fuelCost = cost, fuelType = type, averagePrice = avg, priceSource = prices.firstOrNull()?.sourceName)))
+            }
+        }
+    }
+
+    /** Stations within 2 km of up to four evenly spaced points of the selected route (on demand only). */
+    fun loadStationsAlongRoute() {
+        val p = _state.value.phase as? NavPhase.Preview ?: return
+        _state.update { it.copy(phase = p.copy(extras = p.extras.copy(stationsAlongRoute = UiState.Loading))) }
+        viewModelScope.launch {
+            val type = p.extras.fuelType ?: FuelType.GASOLINE
+            val points = samplePoints(p.route, count = 4)
+            val found = LinkedHashMap<String, FuelStation>()
+            var error: AppError? = null
+            var provenance: com.innova.drive.core.model.DataProvenance? = null
+            for (pt in points) {
+                when (val r = safeCall { fuel.nearbyStations(FuelQuery(pt, 2_000, type, FuelSort.NEAREST)) }) {
+                    is DataResult.Success -> { r.data.forEach { found.putIfAbsent(it.id, it) }; provenance = provenance ?: r.provenance }
+                    is DataResult.Error -> error = r.error
+                }
+            }
+            val prov = provenance
+            val result: UiState<List<FuelStation>> = when {
+                prov != null -> UiState.Ready(found.values.sortedBy { st -> alongRouteMeters(p.route, st.location) }, prov)
+                else -> UiState.Failed(error ?: AppError.NoData)
+            }
+            _state.update { s ->
+                val cur = s.phase as? NavPhase.Preview ?: return@update s
+                s.copy(phase = cur.copy(extras = cur.extras.copy(stationsAlongRoute = result)))
+            }
+        }
+    }
+
+    fun start() {
+        val p = _state.value.phase as? NavPhase.Preview ?: return
+        begin(p.destination, p.route)
+    }
+
+    private fun begin(destination: Destination, route: Route) {
+        guidance?.cancel()
+        val e = NavigationEngine(route, System.currentTimeMillis())
+        engine = e
+        _state.update { it.copy(phase = NavPhase.Active(destination, route, null, rerouting = false)) }
+        e.route.instructions.firstOrNull()?.let { first -> if (!_state.value.muted) first.message?.let(voice::speak) }
+        guidance = viewModelScope.launch {
+            location.locationUpdates(intervalMs = 1_000, highAccuracy = true).collect { r ->
+                val fix = (r as? DataResult.Success)?.data ?: return@collect
+                val eng = engine ?: return@collect
+                val u = eng.update(fix.point, fix.accuracyMeters, fix.speedKmh, System.currentTimeMillis())
+                _state.update { s ->
+                    val a = s.phase as? NavPhase.Active ?: return@update s
+                    s.copy(here = fix.point, headingDegrees = fix.bearingDegrees ?: s.headingDegrees, phase = a.copy(progress = u.progress))
+                }
+                if (!_state.value.muted) u.announcements.forEach { a -> spokenText(a)?.let(voice::speak) }
+                if (u.progress.arrived) {
+                    if (!_state.value.muted) voice.speak("Varış noktanıza ulaştınız")
+                    finish(NavPhase.Arrived(destination))
+                } else if (u.rerouteNeeded) {
+                    reroute(destination, fix.point, fix.bearingDegrees)
+                }
+            }
+        }
+    }
+
+    private fun reroute(destination: Destination, from: GeoPoint, heading: Float?) {
+        val a = _state.value.phase as? NavPhase.Active ?: return
+        if (a.rerouting) return
+        _state.update { it.copy(phase = a.copy(rerouting = true)) }
+        viewModelScope.launch {
+            when (val r = navigation.calculate(RouteRequest(from, destination.location, heading, alternatives = 0))) {
+                is DataResult.Success -> {
+                    val route = r.data.routes.first()
+                    engine = NavigationEngine(route, System.currentTimeMillis())
+                    _state.update { s ->
+                        val cur = s.phase as? NavPhase.Active ?: return@update s
+                        s.copy(phase = cur.copy(route = route, rerouting = false, progress = null))
+                    }
+                    if (!_state.value.muted) voice.speak("Rota yeniden hesaplandı")
+                }
+                // Keep guiding on the old route; the engine asks again after its minimum interval.
+                is DataResult.Error -> _state.update { s -> (s.phase as? NavPhase.Active)?.let { s.copy(phase = it.copy(rerouting = false)) } ?: s }
+            }
+        }
+    }
+
+    fun toggleMute() = _state.update { it.copy(muted = !it.muted) }
+
+    /** Stop guidance and return to the map. */
+    fun stop() = finish(NavPhase.Browse)
+
+    fun backToBrowse() {
+        planning?.cancel()
+        _state.update { it.copy(phase = NavPhase.Browse) }
+    }
+
+    private fun finish(next: NavPhase) {
+        guidance?.cancel()
+        guidance = null
+        engine = null
+        _state.update { it.copy(phase = next) }
+    }
+
+    override fun onCleared() {
+        guidance?.cancel()
+        voice.shutdown()
+    }
+
+    companion object {
+        /** Liters × price for [lengthMeters]; null without a consumption or a price. Pure. */
+        fun fuelCostFor(lengthMeters: Double, lPer100Km: Double?, price: BigDecimal?): BigDecimal? {
+            if (lPer100Km == null || price == null || lPer100Km <= 0 || lengthMeters <= 0) return null
+            val liters = lengthMeters / 1000.0 * lPer100Km / 100.0
+            return price.multiply(BigDecimal(liters)).setScale(0, RoundingMode.HALF_UP)
+        }
+
+        /** [count] points spread along [route] (not the ends). Pure. */
+        fun samplePoints(route: Route, count: Int): List<GeoPoint> {
+            val total = route.cumulativeMeters.last()
+            return (1..count).map { k ->
+                val target = total * k / (count + 1)
+                val i = route.cumulativeMeters.indexOfFirst { it >= target }.coerceAtLeast(0)
+                route.path[i]
+            }.distinct()
+        }
+
+        /** Approximate position of [p] along [route] (distance of the nearest path point). Pure. */
+        fun alongRouteMeters(route: Route, p: GeoPoint): Double {
+            var best = 0
+            var bestD = Double.MAX_VALUE
+            route.path.forEachIndexed { i, q -> val d = q.distanceTo(p); if (d < bestD) { bestD = d; best = i } }
+            return route.cumulativeMeters[best]
+        }
+    }
+}
