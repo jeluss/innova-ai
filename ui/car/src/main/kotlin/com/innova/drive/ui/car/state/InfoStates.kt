@@ -217,9 +217,23 @@ fun SpeedLimitReading.toSpeedSign(): SpeedSign? {
 class SpeedLimitState(
     private val repository: SpeedLimitRepository?,
     private val settings: Flow<AppSettings>,
+    /** When given, one stream is shared by every screen (the stabiliser and the last value survive screen changes). */
+    private val scope: kotlinx.coroutines.CoroutineScope? = null,
 ) {
+    /**
+     * Shared stream: Home, the status row and the dashboard all read the same value. Switching screens or layouts no
+     * longer restarts the lookup (which blanked the sign and dropped the confirmed value); the stream stops 30 s after
+     * the last screen showing it is gone.
+     */
+    private val shared: Flow<SpeedSign?> by lazy {
+        val s = scope ?: return@lazy raw()
+        raw().stateIn(s, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(30_000), null)
+    }
+
+    fun signs(): Flow<SpeedSign?> = shared
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun signs(): Flow<SpeedSign?> = settings
+    private fun raw(): Flow<SpeedSign?> = settings
         .map { it.speedLimitEnabled }
         .distinctUntilChanged()
         .flatMapLatest { enabled ->

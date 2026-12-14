@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,3 +71,23 @@ internal fun Stat(label: String, value: String, modifier: Modifier = Modifier, l
         }
     }
 }
+
+/**
+ * Largest [ratio] box that fits the incoming constraints both ways (full height on wide areas, full width on narrow
+ * ones such as Android Auto split screen). `fillMaxHeight().aspectRatio(r, true)` overflowed narrow areas.
+ */
+internal fun Modifier.fitAspect(ratio: Float): Modifier = this.then(
+    Modifier.layout { measurable, constraints ->
+        val maxW = constraints.maxWidth
+        val maxH = constraints.maxHeight
+        val (w, h) = when {
+            maxW == androidx.compose.ui.unit.Constraints.Infinity && maxH == androidx.compose.ui.unit.Constraints.Infinity -> 0 to 0
+            maxH == androidx.compose.ui.unit.Constraints.Infinity -> maxW to (maxW / ratio).toInt()
+            maxW == androidx.compose.ui.unit.Constraints.Infinity -> (maxH * ratio).toInt() to maxH
+            maxW / ratio <= maxH -> maxW to (maxW / ratio).toInt()
+            else -> (maxH * ratio).toInt() to maxH
+        }
+        val p = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+        layout(w, h) { p.place(0, 0) }
+    },
+)

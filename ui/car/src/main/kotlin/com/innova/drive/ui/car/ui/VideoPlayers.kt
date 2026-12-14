@@ -170,7 +170,7 @@ internal fun StreamVideoPlayer(
             // 16:9 picture centred in the area (letter-/pillar-boxed), never stretched.
             PlayerSurface(
                 player = player,
-                modifier = Modifier.fillMaxHeight().aspectRatio(16f / 9f, matchHeightConstraintsFirst = true),
+                modifier = Modifier.fitAspect(16f / 9f),
                 surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
             )
             if (buffering || errored) {

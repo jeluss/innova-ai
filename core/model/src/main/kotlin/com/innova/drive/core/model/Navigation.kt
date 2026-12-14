@@ -78,3 +78,67 @@ interface NavigationRepository {
     /** Local request counters for the TomTom products INNOVA uses (diagnostics / settings). */
     suspend fun quota(): List<QuotaStatus>
 }
+
+/** Where the car is on the route, from one GPS sample (computed by the navigation engine). */
+data class RouteProgress(
+    /** Index of the path segment start the car is on. */
+    val pathIndex: Int,
+    /** Distance travelled along the route (m). */
+    val alongMeters: Double,
+    /** Distance from the route line (m). */
+    val offRouteMeters: Double,
+    val remainingMeters: Double,
+    val remaining: Duration,
+    val arrival: Instant,
+    val next: RouteInstruction?,
+    val distanceToNextMeters: Double?,
+    /** Instruction after [next], for a "then …" hint. */
+    val then: RouteInstruction?,
+    val speedLimitKmh: Int?,
+    val arrived: Boolean,
+)
+
+/** A running guidance session, shared by the phone and the car screen. */
+data class NavSession(
+    val destination: Destination,
+    val route: Route,
+    val progress: RouteProgress? = null,
+    val rerouting: Boolean = false,
+    val muted: Boolean = false,
+    val arrived: Boolean = false,
+    /** Last known car position / heading while guiding. */
+    val position: GeoPoint? = null,
+    val headingDegrees: Float? = null,
+)
+
+/**
+ * The one turn-by-turn session of the app (phone and car show the same one). Starting needs a calculated [Route];
+ * GPS high-accuracy updates run only while a session is active; rerouting follows the engine's rules.
+ */
+interface NavigationSession {
+    /** Null when not navigating. */
+    val session: kotlinx.coroutines.flow.StateFlow<NavSession?>
+    /** Recently navigated destinations, newest first (stored on the phone). */
+    val recents: kotlinx.coroutines.flow.Flow<List<Destination>>
+    fun start(destination: Destination, route: Route)
+    fun stop()
+    fun setMuted(muted: Boolean)
+}
+
+/** One address / place from the address search. */
+data class SearchResult(
+    val id: String,
+    val name: String,
+    val address: String?,
+    val location: GeoPoint,
+    val distanceMeters: Double?,
+    val isPoi: Boolean,
+)
+
+/**
+ * Address and place search (TomTom Search, user's key). Missing key → [AppError.MissingApiKey]; local monthly budget
+ * used up → [AppError.RateLimited]. Blank or 1-character queries return an empty list without a request.
+ */
+interface PlaceSearchRepository {
+    suspend fun search(query: String, near: GeoPoint?): DataResult<List<SearchResult>>
+}

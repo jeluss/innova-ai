@@ -68,4 +68,12 @@ interface CarUiEntryPoint {
     fun earthquakeRepository(): EarthquakeRepository
     /** Bound by `:data:speedlimit`. */
     fun speedLimitRepository(): SpeedLimitRepository
+    /** Bound by `:data:traffic` (TomTom Routing v3). */
+    fun navigationRepository(): com.innova.drive.core.model.NavigationRepository
+    /** Bound by `:core:navigation`. */
+    fun navigationSession(): com.innova.drive.core.model.NavigationSession
+    /** Bound by `:data:traffic` (TomTom Search). */
+    fun placeSearchRepository(): com.innova.drive.core.model.PlaceSearchRepository
+    /** Bound by `:core:settings`. */
+    fun secretStore(): com.innova.drive.core.model.SecretStore
 }

@@ -55,6 +55,14 @@ class CarUiDeps(
     val speedLimit: SpeedLimitRepository? = null,
     /** Park-only browser bookmarks (stored locally on the phone). */
     val bookmarks: BookmarkStore = InMemoryBookmarkStore(),
+    /** TomTom routes (user key). Null → the navigation screen shows "unsupported". */
+    val navigation: com.innova.drive.core.model.NavigationRepository? = null,
+    /** The app-wide guidance session (shared with the phone). */
+    val navSession: com.innova.drive.core.model.NavigationSession? = null,
+    /** TomTom address search. */
+    val placeSearch: com.innova.drive.core.model.PlaceSearchRepository? = null,
+    /** Only used to know whether a TomTom key is configured. */
+    val secrets: com.innova.drive.core.model.SecretStore? = null,
 ) {
     companion object {
         fun from(entryPoint: CarUiEntryPoint, bookmarks: BookmarkStore = InMemoryBookmarkStore()): CarUiDeps = CarUiDeps(
@@ -78,6 +86,10 @@ class CarUiDeps(
             earthquakes = entryPoint.earthquakeRepository(),
             speedLimit = entryPoint.speedLimitRepository(),
             bookmarks = bookmarks,
+            navigation = entryPoint.navigationRepository(),
+            navSession = entryPoint.navigationSession(),
+            placeSearch = entryPoint.placeSearchRepository(),
+            secrets = entryPoint.secretStore(),
         )
     }
 }

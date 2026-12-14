@@ -102,7 +102,7 @@ class PhoneV5ScreensTest {
         rule.onNodeWithTag("weather_card").assertIsDisplayed()
         listOf("media", "fuel", "weather", "trip", "all").forEach { rule.onNodeWithTag("tile_$it").performClick() }
         rule.onNodeWithTag("tile_nav").performClick()
-        // Navigasyon opens the in-app TomTom navigation (Google Maps stays available inside it).
+        // Navigasyon opens the in-app TomTom navigation.
         assertEquals(listOf(HomeLinks.MEDIA, HomeLinks.FUEL, HomeLinks.WEATHER, HomeLinks.TRIP, HomeLinks.ALL, HomeLinks.NAV), opened)
         assertEquals(0, maps)
     }

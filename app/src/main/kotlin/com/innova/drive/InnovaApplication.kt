@@ -33,11 +33,15 @@ class InnovaApplication : Application() {
     @Inject lateinit var locationProvider: LocationProvider
     @Inject lateinit var safetyController: SafetyController
     @Inject lateinit var tripRepository: TripRepository
+    @Inject lateinit var autoTripRecorder: com.innova.drive.data.trip.AutoTripRecorder
+    /** TomTom map HTTP client (key header + monthly tile budget); handed to MapLibre lazily. */
+    @Inject @com.innova.drive.core.common.TomTomMapHttp lateinit var mapHttp: dagger.Lazy<okhttp3.OkHttpClient>
 
     override fun onCreate() {
         super.onCreate()
         // Feeds Android Auto connection state into SafetyController even when no car-app session is open.
         carConnectionMonitor.start()
+        com.innova.drive.core.navigation.InnovaMapSetup.install { mapHttp.get() }
         // Enables exactly one of the POI / surface car-app services according to the phone setting.
         carComponentSwitcher.bind(appScope, settingsRepository)
         // "Arabam nerede?": remember where the car is when Android Auto disconnects.
@@ -56,6 +60,8 @@ class InnovaApplication : Application() {
                 wasConnected = connected
             }
         }
+        // Trips start when the car moves and end after a long stop or when Android Auto disconnects (no manual start).
+        autoTripRecorder.start(appScope)
         // Post-event earthquake notifications follow the user's setting (on by default).
         appScope.launch {
             settingsRepository.settings.map { it.earthquakeAlertsEnabled }.distinctUntilChanged().collect {

@@ -15,6 +15,8 @@ enum class TomTomProduct(val freeMonthly: Int) {
     TRAFFIC_TILES(200_000),
     TRAFFIC_INCIDENTS(2_500),
     TRAFFIC_FLOW_SEGMENT(20_000),
+    /** Fuzzy search; no free amount found on the pricing page for Orbis Search, budgeted conservatively. */
+    SEARCH(2_500),
     /** Styles, sprites, fonts: no free amount published; counted, budgeted like non-tile map requests. */
     MAP_ASSETS(20_000),
 }

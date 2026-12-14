@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="car_nav_navigation">Navigasyon</string>
+    <string name="car_navi_search_hint">Adres veya yer ara</string>
+    <string name="car_navi_search_locked">Araç dururken yazılabilir</string>
+    <string name="car_navi_search_go">Ara</string>
+    <string name="car_navi_searching">Aranıyor</string>
+    <string name="car_navi_no_results">Sonuç bulunamadı</string>
+    <string name="car_navi_home">Ev</string>
+    <string name="car_navi_work">İş</string>
+    <string name="car_navi_recents">Son gidilenler</string>
+    <string name="car_navi_empty">Ev ve İş adreslerini telefonda kaydedebilirsin</string>
+    <string name="car_navi_planning">Rota hesaplanıyor</string>
+    <string name="car_navi_start">Başlat</string>
+    <string name="car_navi_back">Geri</string>
+    <string name="car_navi_retry">Tekrar dene</string>
+    <string name="car_navi_fastest">En hızlı</string>
+    <string name="car_navi_arrival">Varış %1$s</string>
+    <string name="car_navi_delay">Trafik %1$s</string>
+    <string name="car_navi_toll">Ücretli yol</string>
+    <string name="car_navi_then">Ardından: %1$s</string>
+    <string name="car_navi_rerouting">Rota yeniden hesaplanıyor</string>
+    <string name="car_navi_arrived">Vardınız</string>
+    <string name="car_navi_mute">Sesi kapat</string>
+    <string name="car_navi_unmute">Sesi aç</string>
+    <string name="car_navi_stop">Navigasyonu bitir</string>
+    <string name="car_navi_key_title">TomTom anahtarı gerekli</string>
+    <string name="car_navi_key_body">Telefonda Ayarlar › API anahtarları › TomTom alanına anahtarını gir.</string>
+    <string name="car_navi_key_invalid">TomTom anahtarı geçersiz</string>
+    <string name="car_navi_no_route">Rota bulunamadı</string>
+    <string name="car_navi_quota">Bu ayki ücretsiz TomTom kullanımı doldu</string>
+    <string name="car_navi_network">Bağlantı yok</string>
+    <string name="car_navi_location">Konum alınamadı</string>
+    <string name="car_navi_failed">Rota alınamadı</string>
+</resources>

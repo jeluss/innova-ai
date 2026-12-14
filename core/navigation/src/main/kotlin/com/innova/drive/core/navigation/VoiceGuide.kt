@@ -1,4 +1,4 @@
-package com.innova.drive.ui.phone.navigation
+package com.innova.drive.core.navigation
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
@@ -10,6 +10,8 @@ import kotlin.math.roundToInt
 /** Speaks guidance. Implementations must be cheap to call and never throw. */
 interface VoiceGuide {
     fun speak(text: String)
+    /** Stops the current phrase. */
+    fun stop() {}
     /** Releases the engine (navigation ended). */
     fun shutdown()
 }
@@ -34,6 +36,7 @@ fun spokenDistance(meters: Double): String = when {
 }
 
 /** Android TextToSpeech in Turkish; created lazily when the first phrase is spoken. */
+@javax.inject.Singleton
 class AndroidVoiceGuide @Inject constructor(@ApplicationContext private val context: Context) : VoiceGuide {
     private var tts: TextToSpeech? = null
     private var ready = false
@@ -53,6 +56,11 @@ class AndroidVoiceGuide @Inject constructor(@ApplicationContext private val cont
 
     private fun say(text: String) {
         runCatching { tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "innova-nav") }
+    }
+
+    override fun stop() {
+        runCatching { tts?.stop() }
+        pending.clear()
     }
 
     override fun shutdown() {

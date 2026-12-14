@@ -225,19 +225,14 @@ private fun RightColumn(fuel: UiState<BestFuel>, onRetryFuel: () -> Unit, favori
         val tileW = (maxWidth - gap * (cols - 1)) / cols
         val long = tileW >= 150.dp
         val wideCard = maxWidth >= 330.dp
-        val navTitle = stringResource(if (home != null) R.string.car_home_nav_home else R.string.car_home_nav_title)
-        val onNav = {
-            if (home != null) {
-                if (!navigator.navigate(NavigationTarget(home.label, home.location, home.address))) toast(noApp)
-            } else {
-                nav.open(CarSection.PLACES)
-            }
-        }
+        // INNOVA's own TomTom navigation: the card opens the destination picker (search, Ev/İş, recents).
+        val navTitle = stringResource(R.string.car_home_nav_title)
+        val onNav = { nav.open(CarSection.NAV) }
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
             if (layout.navCard) NavCard(
                 title = navTitle,
                 // The hint line only where it fits whole (narrow columns show the title alone).
-                subtitle = if (wideCard) stringResource(if (home != null) R.string.car_home_nav_maps else R.string.car_home_nav_pick) else null,
+                subtitle = if (wideCard) stringResource(R.string.car_home_nav_pick) else null,
                 onClick = onNav,
                 modifier = Modifier.fillMaxWidth().height(navH),
             )

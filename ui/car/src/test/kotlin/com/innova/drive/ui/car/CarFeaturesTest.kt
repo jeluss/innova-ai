@@ -66,11 +66,13 @@ class CarFeaturesTest {
 
     @Test
     fun pharmacy_onDuty_showsDutyBadge_noNarration_andNavigates() {
-        val targets = mutableListOf<NavigationTarget>()
+        val routes = com.innova.drive.ui.car.fakes.FakeNavigationRepository()
+        val nav = CarNavState(CarSection.PHARMACY)
         rule.setContent {
-            CompositionLocalProvider(LocalCarNavigator provides CarNavigator { targets += it; true }) {
-                TestCarApp(fakeDeps(), CarNavState(CarSection.PHARMACY))
-            }
+            TestCarApp(
+                fakeDeps(navigation = routes, navSession = com.innova.drive.ui.car.fakes.FakeNavigationSession(), secrets = com.innova.drive.ui.car.fakes.FakeSecrets()),
+                nav,
+            )
         }
         rule.waitForIdle()
         assertTrue(exists("Örnek İl • ", substring = true))
@@ -78,14 +80,16 @@ class CarFeaturesTest {
         // Licences live on the phone (Ayarlar › Hakkında › Veri kaynakları), never on the car screen.
         assertFalse(exists("CC BY", substring = true))
         assertFalse(exists("doğrula", substring = true))
-        rule.onNodeWithText("Örnek Eczanesi").performClick()
-        rule.waitForIdle()
-        assertEquals("Örnek Eczanesi", targets.single().name)
         // No coordinates from the source → no route, a notice instead (never a guessed location).
         rule.onNodeWithText("Deneme Eczanesi").performClick()
         rule.waitForIdle()
-        assertEquals(1, targets.size)
         assertTrue(exists("Bu eczanenin konumu yok"))
+        assertEquals(CarSection.PHARMACY, nav.section)
+        // "Yol tarifi" opens INNOVA's own TomTom navigation with a route to the pharmacy.
+        rule.onNodeWithText("Örnek Eczanesi").performClick()
+        rule.waitForIdle()
+        assertEquals(CarSection.NAV, nav.section)
+        assertEquals(1, routes.requests.size)
     }
 
     @Test

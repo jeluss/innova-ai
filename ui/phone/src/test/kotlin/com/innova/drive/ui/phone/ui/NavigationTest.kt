@@ -16,17 +16,17 @@ import com.innova.drive.core.model.GeoPoint
 import com.innova.drive.core.model.RouteInstruction
 import com.innova.drive.ui.phone.fakes.NavTestData
 import com.innova.drive.ui.phone.fakes.TestData
-import com.innova.drive.ui.phone.navigation.Announcement
+import com.innova.drive.core.navigation.Announcement
 import com.innova.drive.ui.phone.navigation.NavActions
 import com.innova.drive.ui.phone.navigation.NavPhase
 import com.innova.drive.ui.phone.navigation.NavUiState
-import com.innova.drive.ui.phone.navigation.NavigationEngine
+import com.innova.drive.core.navigation.NavigationEngine
 import com.innova.drive.ui.phone.navigation.NavigationScreen
 import com.innova.drive.ui.phone.navigation.NavigationViewModel
 import com.innova.drive.ui.phone.navigation.RouteExtras
-import com.innova.drive.ui.phone.navigation.RouteSketch
-import com.innova.drive.ui.phone.navigation.spokenDistance
-import com.innova.drive.ui.phone.navigation.spokenText
+import com.innova.drive.core.navigation.RouteSketch
+import com.innova.drive.core.navigation.spokenDistance
+import com.innova.drive.core.navigation.spokenText
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -127,15 +127,23 @@ class NavigationTest {
         rule.onNodeWithTag("nav_cat_fuel").assertIsDisplayed()
     }
 
-    @Test fun missingKeyShowsSettingsAndGoogleMaps() {
+    @Test fun missingKeyPointsToSettings() {
         var keys = 0
-        var maps = 0
-        show(NavUiState(keyConfigured = false), NavActions(onOpenKeys = { keys++ }, onGoogleMaps = { maps++ }))
+        show(NavUiState(keyConfigured = false), NavActions(onOpenKeys = { keys++ }))
         rule.onNodeWithText("TomTom anahtarı gerekli").assertIsDisplayed()
         rule.onNodeWithTag("nav_open_keys").performClick()
-        rule.onNodeWithTag("nav_google_maps").performClick()
         assertEquals(1, keys)
-        assertEquals(1, maps)
+    }
+
+    @Test fun addressSearchShowsResultsAndPicks() {
+        val picked = mutableListOf<com.innova.drive.core.model.SearchResult>()
+        val result = com.innova.drive.core.model.SearchResult("r1", "Örnek Caddesi 12", "Kadıköy, İstanbul", NavTestData.destination, 1_200.0, false)
+        show(
+            NavUiState(here = NavTestData.origin, keyConfigured = true, query = "örnek", results = com.innova.drive.core.model.UiState.Ready(listOf(result), TestData.provenance)),
+            NavActions(onPickResult = { picked += it }),
+        )
+        rule.onNodeWithTag("nav_result_r1").performClick()
+        assertEquals("r1", picked.single().id)
     }
 
     @Test fun previewShowsAlternativesAndStarts() {
@@ -167,7 +175,7 @@ class NavigationTest {
     @Test fun errorsHaveClearStates() {
         show(NavUiState(keyConfigured = true, phase = NavPhase.Failed(dest, AppError.RateLimited(null))))
         rule.onNodeWithText("Bu ayki ücretsiz TomTom kullanımı doldu").assertIsDisplayed()
-        rule.onNodeWithTag("nav_google_maps").assertIsDisplayed()
+        rule.onNodeWithTag("nav_retry").assertIsDisplayed()
     }
 
     @Test fun invalidKeyPointsToSettings() {

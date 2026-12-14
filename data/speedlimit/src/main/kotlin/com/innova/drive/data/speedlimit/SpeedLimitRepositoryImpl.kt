@@ -217,8 +217,9 @@ class SpeedLimitRepositoryImpl @Inject constructor(
         for (input in latest) {
             val started = time.nowMillis()
             when (input) {
-                is Input.Position -> send(stabilizer.accept(lookup(input.query), input.query, time.nowMillis()))
-                is Input.Failed -> send(stabilizer.accept(DataResult.Error(input.error), null, time.nowMillis()))
+                // Fix age is judged when the lookup starts: a slow tile download must not make the fix look stale.
+                is Input.Position -> send(stabilizer.accept(lookup(input.query), input.query, started))
+                is Input.Failed -> send(stabilizer.accept(DataResult.Error(input.error), null, started))
             }
             val wait = started + minIntervalMs - time.nowMillis()
             delay(wait.coerceIn(0, minIntervalMs))

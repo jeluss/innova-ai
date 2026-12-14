@@ -57,10 +57,9 @@ internal fun TripScreen(state: TripScreenState) {
         Column(Modifier.weight(0.6f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
             val t = trip
             if (t == null) {
+                // Trips start by themselves when the car moves (AutoTripRecorder); no manual start.
                 InfoBlock(InnovaIcons.Trip, stringResource(R.string.car_trip_none)) {
                     BlockLine(stringResource(R.string.car_trip_none_body))
-                    Spacer(Modifier.height(InnovaTheme.spacing.s))
-                    PrimaryButton(stringResource(R.string.car_trip_start), onClick = state::startTrip, icon = InnovaIcons.Play)
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(gutter)) {
@@ -73,9 +72,6 @@ internal fun TripScreen(state: TripScreenState) {
                 }
             }
             BreakCard(breakStatus(t, reminder))
-            if (t != null) {
-                SecondaryButton(stringResource(R.string.car_trip_stop), onClick = state::stopTrip, icon = InnovaIcons.Close)
-            }
         }
         Column(Modifier.weight(0.4f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
             HeadingCard(trip)

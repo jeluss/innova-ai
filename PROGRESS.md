@@ -271,7 +271,24 @@ Only `:ui:phone` changed (no core:design / ui:car edits).
 - ✅/🟡 Phone navigation (`:ui:phone` navigation/): MapLibre map, destinations, route preview with alternatives,
   guidance engine, Turkish TTS, rerouting, error states — logic and UI tested; **the GL map and TTS were not run on a
   device**, no request with a real key was made. See docs/NAVIGATION.md.
-- ⬜ Android Auto navigation: assessed, not implemented (blocker in docs/NAVIGATION.md); Google Maps intents unchanged.
+- ⬜ Android Auto navigation: assessed (see the next section for the car-screen implementation).
+
+## Car navigation, split screen, auto trips (2026-12-14, branch claude/car-nav-split)
+- ✅ Speed limit, 2nd round: one shared lookup per car UI (screen switches no longer restart it → no blank sign);
+  fix age measured from the start of the lookup (slow tile downloads made fresh fixes look stale). 🟡 not driven.
+- ✅ Car rail: "Navigasyon" added, "Yolculuk" back (priority after Medya; short screens get "Tümü" for the rest).
+- ✅ Own navigation on the car screen (user: no Google Maps): `:core:navigation` (shared session, engine, voice,
+  MapLibre map), TomTom Search address search (phone + car), car pick / preview / guidance screens with map + media side by
+  side, stacked layout for narrow/split windows, guidance chip on other screens. Every "Yol tarifi" (phone + car)
+  opens it. 🟡 map inside the car VirtualDisplay, TTS and a real TomTom key not verified on a device.
+- ✅ Trips record automatically: start when the car moves (AA connected), end after 3 min standing or on disconnect;
+  manual start/stop removed from the car screen. 🟡 not driven.
+- ✅ Media controls: one media bar for INNOVA's player and external sessions (Spotify) on every screen, also on short
+  screens. Split screen: car UI state survives surface recreation (`CarUiRetainer`).
+- ✅ YouTube / browser fit: 16:9 boxes fit narrow windows (`fitAspect`), wide viewport, HTML5 full-screen video,
+  kiosk controls in a side column instead of over the page. 🟡 not seen on the CN7.
+- Tests: CarNavTest (behaviour + screenshots), TomTomSearchTest, NavigationSessionImplTest, AutoTripRecorderTest,
+  NavigationViewModelTest.
 
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work

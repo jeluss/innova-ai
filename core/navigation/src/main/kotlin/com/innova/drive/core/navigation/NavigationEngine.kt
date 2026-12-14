@@ -1,32 +1,14 @@
-package com.innova.drive.ui.phone.navigation
+package com.innova.drive.core.navigation
 
 import com.innova.drive.core.model.GeoPoint
 import com.innova.drive.core.model.Route
 import com.innova.drive.core.model.RouteInstruction
+import com.innova.drive.core.model.RouteProgress
 import java.time.Duration
 import java.time.Instant
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
-
-/** Where the car is on the route, from one GPS sample. Pure ([NavigationEngine.progress]). */
-data class RouteProgress(
-    /** Index of the path segment start the car is on. */
-    val pathIndex: Int,
-    /** Distance travelled along the route (m). */
-    val alongMeters: Double,
-    /** Distance from the route line (m). */
-    val offRouteMeters: Double,
-    val remainingMeters: Double,
-    val remaining: Duration,
-    val arrival: Instant,
-    val next: RouteInstruction?,
-    val distanceToNextMeters: Double?,
-    /** Instruction after [next], for a "then …" hint. */
-    val then: RouteInstruction?,
-    val speedLimitKmh: Int?,
-    val arrived: Boolean,
-)
 
 /** A spoken announcement for [instruction] at [band]. */
 data class Announcement(val instruction: RouteInstruction, val band: Int, val distanceMeters: Double)

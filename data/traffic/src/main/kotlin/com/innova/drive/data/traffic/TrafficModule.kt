@@ -25,6 +25,7 @@ import okhttp3.OkHttpClient
 abstract class TrafficModule {
     @Binds @Singleton abstract fun trafficRepository(impl: TrafficRepositoryImpl): TrafficRepository
     @Binds @Singleton abstract fun navigationRepository(impl: NavigationRepositoryImpl): NavigationRepository
+    @Binds @Singleton abstract fun placeSearch(impl: TomTomPlaceSearchRepository): com.innova.drive.core.model.PlaceSearchRepository
 
     companion object {
         /** No HTTP disk cache: request URLs carry the user's key and must not be persisted by OkHttp. */
@@ -35,6 +36,11 @@ abstract class TrafficModule {
         @Provides @Singleton
         fun tomTomRoutingClient(okHttp: OkHttpClient, json: Json): TomTomRoutingClient =
             TomTomRoutingClient(okHttp.newBuilder().cache(null).build(), json)
+
+        /** Search sends the key as a query parameter: no HTTP disk cache on this client. */
+        @Provides @Singleton
+        fun tomTomSearchClient(okHttp: OkHttpClient, json: Json): TomTomSearchClient =
+            TomTomSearchClient(okHttp.newBuilder().cache(null).build(), json)
 
         @Provides @Singleton
         fun tomTomQuota(@ApplicationContext context: Context, json: Json, time: TimeSource): TomTomQuota =

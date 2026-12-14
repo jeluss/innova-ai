@@ -448,7 +448,7 @@ class PhoneScreenshotTest {
 
     private fun nav(name: String, state: com.innova.drive.ui.phone.navigation.NavUiState) {
         rule.setContent {
-            PhoneTestTheme { com.innova.drive.ui.phone.navigation.NavigationScreen(state, com.innova.drive.ui.phone.navigation.NavActions()) { com.innova.drive.ui.phone.navigation.RouteSketch(it) } }
+            PhoneTestTheme { com.innova.drive.ui.phone.navigation.NavigationScreen(state, com.innova.drive.ui.phone.navigation.NavActions()) { com.innova.drive.core.navigation.RouteSketch(it) } }
         }
         capture(name)
     }
@@ -503,7 +503,7 @@ class PhoneScreenshotTest {
     @Test fun nav_active() {
         val r = com.innova.drive.ui.phone.fakes.NavTestData.main
         val here = com.innova.drive.core.model.GeoPoint(41.0080, 29.0075)
-        val p = com.innova.drive.ui.phone.navigation.NavigationEngine.progress(r, here, 0, TestData.now.toEpochMilli())
+        val p = com.innova.drive.core.navigation.NavigationEngine.progress(r, here, 0, TestData.now.toEpochMilli())
         nav(
             "nav_5_active",
             com.innova.drive.ui.phone.navigation.NavUiState(
@@ -522,6 +522,20 @@ class PhoneScreenshotTest {
     )
 
     @Test fun nav_missing_key() = nav("nav_7_missing_key", com.innova.drive.ui.phone.navigation.NavUiState(keyConfigured = false))
+
+    @Test fun nav_address_search() = nav(
+        "nav_8_address_search",
+        com.innova.drive.ui.phone.navigation.NavUiState(
+            here = com.innova.drive.ui.phone.fakes.NavTestData.origin, keyConfigured = true, query = "örnek cad",
+            results = UiState.Ready(
+                listOf(
+                    com.innova.drive.core.model.SearchResult("a", "Örnek Caddesi", "Kadıköy, İstanbul", com.innova.drive.ui.phone.fakes.NavTestData.destination, 2_400.0, false),
+                    com.innova.drive.core.model.SearchResult("b", "Test Çarşısı", "Örnek Caddesi 4, Kadıköy", com.innova.drive.ui.phone.fakes.NavTestData.destination, 2_600.0, true),
+                ),
+                TestData.provenance,
+            ),
+        ),
+    )
 
     @Test fun trip_history() {
         val vm = TripViewModel(FakeTripRepository(), FakeSettingsRepository())

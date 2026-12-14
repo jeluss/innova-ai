@@ -78,6 +78,18 @@ object PhoneRoutes {
     const val WEATHER = "home/weather"
     const val ALL = "home/all"
     const val NAV = "home/nav"
+    const val ARG_LAT = "lat"
+    const val ARG_LON = "lon"
+    const val ARG_NAME = "name"
+    const val ARG_ADDR = "addr"
+    /** [NAV] with an optional destination to plan at once (fuel, pharmacy, saved places). */
+    const val NAV_TO = "home/nav?$ARG_LAT={$ARG_LAT}&$ARG_LON={$ARG_LON}&$ARG_NAME={$ARG_NAME}&$ARG_ADDR={$ARG_ADDR}"
+
+    fun navTo(d: com.innova.drive.core.model.Destination): String {
+        fun e(v: String) = android.net.Uri.encode(v)
+        val base = String.format(java.util.Locale.US, "home/nav?$ARG_LAT=%.6f&$ARG_LON=%.6f", d.location.latitude, d.location.longitude)
+        return base + "&$ARG_NAME=" + e(d.name) + (d.address?.let { "&$ARG_ADDR=" + e(it) } ?: "")
+    }
     const val KEYS = "settings/keys"
     const val SOURCES = "settings/sources"
     const val DIAGNOSTICS = "settings/diagnostics"
@@ -153,7 +165,8 @@ private fun PhoneMain(onOpenCarPreview: () -> Unit) {
     val exit: ExitTransition = if (motion.enabled) fadeOut(tween(motion.short)) else ExitTransition.None
     val chrome = remember { PhoneChrome() }
 
-    CompositionLocalProvider(LocalPhoneChrome provides chrome) {
+    val inAppNavigate: (com.innova.drive.core.model.Destination?) -> Unit = remember(nav) { { d -> nav.go(if (d == null) PhoneRoutes.NAV else PhoneRoutes.navTo(d)) } }
+    CompositionLocalProvider(LocalPhoneChrome provides chrome, com.innova.drive.ui.phone.common.LocalInAppNavigate provides inAppNavigate) {
     Column(Modifier.fillMaxSize()) {
         NavHost(
             navController = nav,
@@ -173,7 +186,12 @@ private fun PhoneMain(onOpenCarPreview: () -> Unit) {
             composable(PhoneRoutes.MAINTENANCE) { MaintenanceRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.FUEL) { FuelRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.WEATHER) { WeatherRoute(onBack = { nav.popBackStack() }) }
-            composable(PhoneRoutes.NAV) { NavigationRoute(onBack = { nav.popBackStack() }, onOpenKeys = { nav.go(PhoneRoutes.KEYS) }) }
+            composable(
+                PhoneRoutes.NAV_TO,
+                arguments = listOf(PhoneRoutes.ARG_LAT, PhoneRoutes.ARG_LON, PhoneRoutes.ARG_NAME, PhoneRoutes.ARG_ADDR).map { a ->
+                    navArgument(a) { type = NavType.StringType; nullable = true; defaultValue = null }
+                },
+            ) { NavigationRoute(onBack = { nav.popBackStack() }, onOpenKeys = { nav.go(PhoneRoutes.KEYS) }) }
             composable(PhoneRoutes.ALL) { AllFeaturesRoute(onBack = { nav.popBackStack() }, onNavigate = { nav.go(it) }) }
             composable(PhoneRoutes.SETTINGS) { SettingsRoute(onNavigate = { nav.go(it) }) }
             composable(PhoneRoutes.KEYS) { ApiKeysRoute(onBack = { nav.popBackStack() }) }

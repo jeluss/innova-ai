@@ -112,7 +112,7 @@ private fun LocalVideoPane(state: LocalMediaScreenState, item: LocalMediaItem, s
                         startPositionMs = s,
                         onStart = playback::pause,
                         onPosition = { pos -> state.savePosition(item.uri, pos) },
-                        modifier = Modifier.fillMaxHeight().aspectRatio(16f / 9f, matchHeightConstraintsFirst = true),
+                        modifier = Modifier.fitAspect(16f / 9f),
                     )
                 }
             }

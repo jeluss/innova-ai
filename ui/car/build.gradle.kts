@@ -6,6 +6,8 @@ plugins {
 dependencies {
     api(project(":core:design"))
     implementation(project(":core:common"))
+    // Shared guidance session UI pieces + MapLibre/TomTom map (same map as the phone).
+    implementation(project(":core:navigation"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     // No compile dependency on :media — the car UI talks to InnovaMediaService only through a

@@ -21,7 +21,7 @@ dependencyResolutionManagement {
 rootProject.name = "INNOVA-Drive"
 
 include(":app")
-include(":core:model", ":core:common", ":core:design", ":core:network", ":core:settings", ":core:location", ":core:safety")
+include(":core:model", ":core:common", ":core:design", ":core:network", ":core:settings", ":core:location", ":core:safety", ":core:navigation")
 include(":data:radio", ":data:fuel", ":data:weather", ":data:traffic", ":data:places", ":data:trip")
 include(":data:tv", ":data:youtube", ":data:spotify", ":data:localmedia")
 include(":media")

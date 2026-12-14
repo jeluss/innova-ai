@@ -220,6 +220,7 @@ internal fun rememberNavigateAction(): (NavigationTarget) -> Unit {
 @Composable
 internal fun sectionIcon(section: CarSection) = when (section) {
     CarSection.HOME -> InnovaIcons.Home
+    CarSection.NAV -> InnovaIcons.Navigate
     CarSection.MEDIA -> InnovaIcons.Media
     CarSection.FUEL -> InnovaIcons.Fuel
     CarSection.TRIP -> InnovaIcons.Trip
@@ -235,6 +236,7 @@ internal fun sectionIcon(section: CarSection) = when (section) {
 internal fun sectionLabel(section: CarSection): String = stringResource(
     when (section) {
         CarSection.HOME -> R.string.car_nav_home
+        CarSection.NAV -> R.string.car_nav_navigation
         CarSection.MEDIA -> R.string.car_nav_media
         CarSection.FUEL -> R.string.car_nav_fuel
         CarSection.TRIP -> R.string.car_nav_trip
@@ -296,12 +298,18 @@ internal fun CarFrame(
     val spotifyStack by holders.spotify.browseStack.collectAsState()
 
     val kioskBack = remember { KioskBack() }
+    val navPhase by holders.navigation.phase.collectAsState()
+    val kioskFullscreen by holders.youtubeKiosk.fullscreen.collectAsState()
+    val browserFullscreen by holders.browser.fullscreen.collectAsState()
+    val navSearch by holders.navigation.searchState.collectAsState()
 
     // One level up inside the current section; null at a section root. Immersive states are left first.
     val subBack: (() -> Unit)? = when (nav.section) {
         CarSection.HOME -> if (nav.allAppsOpen) { { nav.allAppsOpen = false } } else null
         CarSection.MEDIA -> when {
+            nav.youtubeKiosk && kioskFullscreen -> { { holders.youtubeKiosk.exitFullscreen() } }
             nav.youtubeKiosk -> { { if (kioskBack.canGoBack) kioskBack.goBack() else nav.youtubeKiosk = false } }
+            nav.mediaTab == MediaTab.BROWSER && browserFullscreen -> { { holders.browser.exitFullscreen() } }
             nav.tvFullscreen && nav.mediaTab == MediaTab.TV -> { { nav.tvFullscreen = false } }
             nav.nowPlayingOpen -> { { nav.nowPlayingOpen = false } }
             nav.mediaTab == MediaTab.YOUTUBE && ytSelected != null -> { { holders.youtube.closePlayer() } }
@@ -310,10 +318,23 @@ internal fun CarFrame(
             else -> null
         }
         CarSection.PLACES -> if (placesCategory != null) { { holders.places.back() } } else null
+        CarSection.NAV -> if (navPhase != com.innova.drive.ui.car.state.CarNavPhase.Pick || navSearch.results != null) {
+            { if (navPhase != com.innova.drive.ui.car.state.CarNavPhase.Pick) holders.navigation.back() else holders.navigation.clearSearch() }
+        } else null
         else -> null
     }
 
+    // "Yol tarifi" anywhere in the car UI opens INNOVA's own TomTom navigation (route preview), not another app.
+    val ownNavigator = remember(holders, nav) {
+        com.innova.drive.ui.car.CarNavigator { t ->
+            holders.navigation.planTo(com.innova.drive.core.model.Destination(t.name, t.location, t.address))
+            nav.open(CarSection.NAV)
+            true
+        }
+    }
+    val navSession by holders.navigation.active.collectAsState()
     CompositionLocalProvider(
+        com.innova.drive.ui.car.LocalCarNavigator provides ownNavigator,
         LocalCarToast provides { msg: String -> toast = msg },
         LocalDisplayTarget provides displayTarget,
         LocalCarClock provides nowState,
@@ -486,6 +507,8 @@ internal fun CarFrame(
                             // moves up here.
                             speedSign = if (compactTier && onHome) holders else null,
                             endInset = reserve.statusEnd,
+                            // Guiding while another screen is open: next turn in the status row, tap → map.
+                            navChip = navSession?.takeIf { nav.section != CarSection.NAV }?.let { ns -> { NavChip(ns, onClick = { nav.open(CarSection.NAV) }) } },
                         )
                     }
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = reserve.contentTop)) {
@@ -525,11 +548,12 @@ internal fun CarFrame(
                             }
                         }
                     }
-                    // Short panels (800×480 / CN7 class) give the height to the content: the Home hero, the playing
-                    // row in media lists and the steering-wheel keys carry playback there.
-                    val roomForMini = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 560
-                    val showMini = !immersive && roomForMini && hasMedia && when (nav.section) {
-                        CarSection.HOME -> false
+                    // Media bar on non-media screens for whatever plays (our radio/music or Spotify & co.). Short
+                    // frames (800×480 / split screen) get a slimmer bar; the navigation screen has its own media panel.
+                    val anyMedia = rememberHasAnyMedia(playback, holders.externalMedia)
+                    val barHeight = if (frameHeight >= 520.dp) 84.dp else 60.dp
+                    val showMini = !immersive && anyMedia && frameHeight >= 300.dp && when (nav.section) {
+                        CarSection.HOME, CarSection.NAV -> false
                         CarSection.MEDIA -> !nav.nowPlayingOpen && (nav.mediaTab == MediaTab.RADIO || nav.mediaTab == MediaTab.LOCAL)
                         else -> true
                     }
@@ -538,10 +562,15 @@ internal fun CarFrame(
                         enter = if (motion.enabled) fadeIn(tween(motion.medium)) + slideInVertically(tween(motion.medium)) { it / 2 } else EnterTransition.None,
                         exit = if (motion.enabled) fadeOut(tween(motion.short)) + slideOutVertically(tween(motion.short)) { it / 2 } else ExitTransition.None,
                     ) {
-                        MiniPlayer(
+                        MediaBar(
                             playback = playback,
-                            onOpen = { nav.openNowPlaying() },
-                            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
+                            external = holders.externalMedia,
+                            onOpen = {
+                                // Our own item → Now Playing; another app's session → its tab (Spotify).
+                                if (playback.state.value.hasMedia) nav.openNowPlaying() else { nav.open(CarSection.MEDIA); nav.mediaTab = MediaTab.SPOTIFY }
+                            },
+                            height = barHeight,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                         )
                     }
                 }
@@ -595,6 +624,7 @@ private fun FrameStatusBar(
     temperatureC: Int?,
     speedSign: CarStateHolders?,
     endInset: Dp,
+    navChip: (@Composable () -> Unit)? = null,
 ) {
     val zone = LocalCarZone.current
     InnovaStatusBar(
@@ -605,7 +635,14 @@ private fun FrameStatusBar(
         onBack = onBack,
         connectivity = connectivity,
         temperatureC = temperatureC,
-        accessory = speedSign?.let { holders -> { StatusSpeedSign(holders) } },
+        accessory = if (speedSign == null && navChip == null) null else {
+            {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    navChip?.invoke()
+                    speedSign?.let { StatusSpeedSign(it) }
+                }
+            }
+        },
         endInset = endInset,
     )
 }
@@ -629,6 +666,7 @@ private fun PaddingValues.calculateRight(dir: LayoutDirection): Dp =
 private fun SectionContent(section: CarSection, holders: CarStateHolders, nav: CarNavState, playback: CarPlayback, onRequestExit: () -> Unit) {
     when (section) {
         CarSection.HOME -> HomeScreen(holders, playback, nav)
+        CarSection.NAV -> NavScreen(holders, playback, nav)
         CarSection.MEDIA -> MediaHubScreen(holders, playback, nav)
         CarSection.FUEL -> FuelScreen(holders.fuel)
         CarSection.TRIP -> TripScreen(holders.trip)

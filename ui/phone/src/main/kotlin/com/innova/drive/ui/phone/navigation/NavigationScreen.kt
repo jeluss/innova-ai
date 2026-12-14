@@ -59,11 +59,14 @@ import com.innova.drive.core.model.AppError
 import com.innova.drive.core.model.Destination
 import com.innova.drive.core.model.FavoriteKind
 import com.innova.drive.core.model.GeoPoint
-import com.innova.drive.core.model.NavigationTarget
 import com.innova.drive.core.model.PlaceCategory
 import com.innova.drive.core.model.Route
 import com.innova.drive.core.model.UiState
-import com.innova.drive.core.common.NavigationIntents
+import com.innova.drive.core.navigation.InnovaMap
+import com.innova.drive.core.navigation.MapModel
+import com.innova.drive.core.navigation.MapPalette
+import com.innova.drive.core.navigation.RouteSketch
+import com.innova.drive.core.navigation.maneuverIcon
 import com.innova.drive.ui.phone.R
 import com.innova.drive.ui.phone.common.LocalPhoneZone
 import com.innova.drive.ui.phone.common.distanceText
@@ -79,7 +82,6 @@ import com.innova.drive.ui.phone.components.PrimaryButton
 import com.innova.drive.ui.phone.components.QuietButton
 import com.innova.drive.ui.phone.components.SecondaryButton
 import java.time.Duration
-import okhttp3.OkHttpClient
 
 /** Callbacks of the navigation screen (one object keeps the composable signature small). */
 class NavActions(
@@ -93,7 +95,8 @@ class NavActions(
     val onBackToBrowse: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onOpenKeys: () -> Unit = {},
-    val onGoogleMaps: (Destination?) -> Unit = {},
+    val onQuery: (String) -> Unit = {},
+    val onPickResult: (com.innova.drive.core.model.SearchResult) -> Unit = {},
     val onClose: () -> Unit = {},
 )
 
@@ -118,13 +121,11 @@ fun NavigationRoute(onBack: () -> Unit, onOpenKeys: () -> Unit, viewModel: Navig
                 (state.phase as? NavPhase.Failed)?.destination?.let(viewModel::navigateTo) ?: viewModel.backToBrowse()
             },
             onOpenKeys = onOpenKeys,
-            onGoogleMaps = { d ->
-                if (d != null) NavigationIntents.launch(context, NavigationTarget(d.name, d.location, d.address))
-                else com.innova.drive.ui.phone.common.PhoneIntents.openMaps(context)
-            },
+            onQuery = viewModel::setQuery,
+            onPickResult = viewModel::pick,
             onClose = onBack,
         ),
-        map = { model -> InnovaMap(model, viewModel.mapHttp, onLongPress = { p -> viewModel.navigateTo(Destination(pinName, p)) }, Modifier.fillMaxSize()) },
+        map = { model -> InnovaMap(model, onLongPress = { p -> viewModel.navigateTo(Destination(pinName, p)) }, Modifier.fillMaxSize()) },
     )
 }
 
@@ -209,10 +210,34 @@ private fun TopBar(phase: NavPhase, actions: NavActions) {
 @Composable
 private fun BrowsePanel(state: NavUiState, actions: NavActions) {
     val colors = InnovaTheme.colors
-    Text(stringResource(R.string.phone_nav_where), style = PhoneTheme.typography.title.copy(fontWeight = FontWeight.SemiBold), color = Color.White)
-    Spacer(Modifier.height(10.dp))
     if (state.keyConfigured == false) {
-        KeyMissing(actions, null)
+        Text(stringResource(R.string.phone_nav_where), style = PhoneTheme.typography.title.copy(fontWeight = FontWeight.SemiBold), color = Color.White)
+        Spacer(Modifier.height(10.dp))
+        KeyMissing(actions)
+        return
+    }
+    com.innova.drive.ui.phone.components.InnovaTextField(
+        value = state.query,
+        onValueChange = actions.onQuery,
+        label = stringResource(R.string.phone_nav_where),
+        placeholder = stringResource(R.string.phone_nav_search_hint),
+        testTag = "nav_search",
+    )
+    Spacer(Modifier.height(10.dp))
+    state.results?.let { res ->
+        when (res) {
+            UiState.Loading -> InlineLoading()
+            is UiState.Failed -> Text(stringResource(R.string.phone_nav_err_search), color = colors.textSecondary, style = PhoneTheme.typography.bodySmall)
+            is UiState.Ready -> if (res.data.isEmpty()) {
+                Text(stringResource(R.string.phone_nav_no_results), color = colors.textSecondary, style = PhoneTheme.typography.bodySmall)
+            } else {
+                Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                    res.data.forEach { r ->
+                        ListLine(r.name, listOfNotNull(r.distanceMeters?.let { distanceText(it) }, r.address).joinToString(" · "), "nav_result_${r.id}") { actions.onPickResult(r) }
+                    }
+                }
+            }
+        }
         return
     }
     val home = state.favorites.firstOrNull { it.kind == FavoriteKind.HOME }
@@ -228,6 +253,12 @@ private fun BrowsePanel(state: NavUiState, actions: NavActions) {
             Chip(icon, stringResource(label), "nav_cat_${cat.name.lowercase()}", selected = state.category == cat) {
                 actions.onCategory(if (state.category == cat) null else cat)
             }
+        }
+    }
+    if (state.recents.isNotEmpty() && state.places == null) {
+        Spacer(Modifier.height(8.dp))
+        Column(Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState())) {
+            state.recents.take(5).forEachIndexed { i, d -> ListLine(d.name, d.address, "nav_recent_$i") { actions.onPick(d) } }
         }
     }
     state.places?.let { places ->
@@ -432,16 +463,6 @@ private fun SpeedSign(kmh: Int) {
     ) { Text(kmh.toString(), color = Color.Black, style = PhoneTheme.typography.title.copy(fontWeight = FontWeight.Bold)) }
 }
 
-fun maneuverIcon(m: String?): ImageVector = when (m?.lowercase()) {
-    null -> Icons.Filled.Straight
-    "turnleft", "sharpleft", "keepleft", "exitleft", "rampleft" -> Icons.Filled.TurnLeft
-    "turnright", "sharpright", "keepright", "exitright", "rampright" -> Icons.Filled.TurnRight
-    "bearleft", "slightleft" -> Icons.Filled.TurnSlightLeft
-    "bearright", "slightright" -> Icons.Filled.TurnSlightRight
-    "uturnleft", "uturnright", "makeuturn", "uturn" -> Icons.Filled.UTurnLeft
-    "arrive", "arriveleft", "arriveright", "waypointreached" -> Icons.Filled.Flag
-    else -> if (m.startsWith("roundabout")) Icons.Filled.RoundaboutRight else Icons.Filled.Straight
-}
 
 @Composable
 private fun ActivePanel(a: NavPhase.Active, muted: Boolean, actions: NavActions) {
@@ -489,20 +510,17 @@ private fun ArrivedPanel(d: Destination, actions: NavActions) {
 }
 
 @Composable
-private fun KeyMissing(actions: NavActions, destination: Destination?) {
+private fun KeyMissing(actions: NavActions) {
     Text(stringResource(R.string.phone_nav_err_key), color = Color.White, style = PhoneTheme.typography.body.copy(fontWeight = FontWeight.Medium))
     Text(stringResource(R.string.phone_nav_err_key_body), color = InnovaTheme.colors.textSecondary, style = PhoneTheme.typography.bodySmall)
     Spacer(Modifier.height(10.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        PrimaryButton(stringResource(R.string.phone_nav_open_keys), actions.onOpenKeys, Modifier.weight(1f).testTag("nav_open_keys"))
-        SecondaryButton(stringResource(R.string.phone_nav_google_maps), { actions.onGoogleMaps(destination) }, Modifier.weight(1f).testTag("nav_google_maps"))
-    }
+    PrimaryButton(stringResource(R.string.phone_nav_open_keys), actions.onOpenKeys, Modifier.fillMaxWidth().testTag("nav_open_keys"))
 }
 
 @Composable
 private fun FailedPanel(f: NavPhase.Failed, actions: NavActions) {
     when (val e = f.error) {
-        is AppError.MissingApiKey -> KeyMissing(actions, f.destination)
+        is AppError.MissingApiKey -> KeyMissing(actions)
         else -> {
             val title = when (e) {
                 is AppError.InvalidApiKey -> R.string.phone_nav_err_key_invalid
@@ -521,7 +539,7 @@ private fun FailedPanel(f: NavPhase.Failed, actions: NavActions) {
                 } else {
                     PrimaryButton(stringResource(R.string.phone_nav_retry), actions.onRetry, Modifier.weight(1f).testTag("nav_retry"))
                 }
-                SecondaryButton(stringResource(R.string.phone_nav_google_maps), { actions.onGoogleMaps(f.destination) }, Modifier.weight(1f).testTag("nav_google_maps"))
+                SecondaryButton(stringResource(R.string.phone_nav_back), actions.onBackToBrowse, Modifier.weight(1f).testTag("nav_error_back"))
             }
         }
     }

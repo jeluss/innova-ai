@@ -22,8 +22,7 @@ dependencies {
     implementation(libs.youtube.player)
     implementation(libs.androidx.documentfile)
     // In-app navigation map: MapLibre Native (BSD-2-Clause) rendering TomTom Orbis vector tiles.
-    implementation(libs.maplibre.android)
-    implementation(libs.okhttp)
+    implementation(project(":core:navigation"))
     implementation(project(":core:location"))
 
     testImplementation(libs.compose.ui.test.manifest)

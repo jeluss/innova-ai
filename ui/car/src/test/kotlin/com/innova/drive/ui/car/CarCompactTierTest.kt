@@ -78,7 +78,7 @@ class CarCompactTierTest {
         val five = CarSection.railLayout(5)
         assertEquals(4, five.sections.size)
         assertTrue(five.more)
-        assertEquals(listOf(CarSection.HOME, CarSection.MEDIA, CarSection.FUEL, CarSection.SETTINGS), five.sections)
+        assertEquals(listOf(CarSection.HOME, CarSection.NAV, CarSection.MEDIA, CarSection.TRIP), five.sections)
         val tiny = CarSection.railLayout(1)
         assertEquals(listOf(CarSection.HOME), tiny.sections)
         assertTrue(tiny.more)

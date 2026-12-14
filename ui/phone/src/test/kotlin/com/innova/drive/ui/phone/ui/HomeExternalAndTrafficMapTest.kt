@@ -128,7 +128,7 @@ class HomeExternalAndTrafficMapTest {
         traffic(TrafficUiState(loaded = true, center = TestData.here, located = true))
         assertTrue(tagExists("phone_traffic_map"))
         assertTrue(tagExists("waze_map_webview"))
-        // Google Maps action is kept below the map.
+        // The "show on map" action is kept below the map.
         rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("traffic_show_map"))
     }
 

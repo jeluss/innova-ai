@@ -248,6 +248,7 @@ private fun YouTubePlayerPane(state: YouTubeScreenState, video: YouTubeVideo, sa
         VideoGate(safety, Modifier.weight(1f).fillMaxWidth()) {
             val s = start
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                // 16:9 box that fits both ways: full height on wide screens, full width on narrow ones (split screen).
                 when {
                     error -> EmptyView(stringResource(R.string.car_yt_error), icon = InnovaIcons.Error)
                     s != null -> YouTubeVideoPlayer(
@@ -256,7 +257,7 @@ private fun YouTubePlayerPane(state: YouTubeScreenState, video: YouTubeVideo, sa
                         onStart = playback::pause,
                         onProgress = { sec -> state.onProgress(video, sec) },
                         onError = { error = true },
-                        modifier = Modifier.fillMaxHeight().aspectRatio(16f / 9f, matchHeightConstraintsFirst = true),
+                        modifier = Modifier.fitAspect(16f / 9f),
                     )
                 }
             }

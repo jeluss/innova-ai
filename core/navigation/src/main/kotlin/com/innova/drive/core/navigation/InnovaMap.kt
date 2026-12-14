@@ -1,4 +1,4 @@
-package com.innova.drive.ui.phone.navigation
+package com.innova.drive.core.navigation
 
 import android.content.Context
 import androidx.compose.foundation.Canvas
@@ -38,6 +38,7 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.Style
 import org.maplibre.android.module.http.HttpRequestUtil
 import org.maplibre.android.style.expressions.Expression
@@ -64,7 +65,18 @@ data class MapModel(
     val destination: GeoPoint? = null,
     /** True during guidance: camera follows the car, tilted and rotated with the heading. */
     val follow: Boolean = false,
+    /** Parts of the map covered by panels (fractions of width/height) so routes are framed in the free area. */
+    val insets: MapInsets = MapInsets.PHONE,
 )
+
+data class MapInsets(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    companion object {
+        /** Phone: top bar + bottom panel. */
+        val PHONE = MapInsets(0.10f, 0.16f, 0.10f, 0.45f)
+        /** Car / split screen: the map has its own area beside the panel. */
+        val PANEL_BESIDE = MapInsets(0.08f, 0.12f, 0.08f, 0.12f)
+    }
+}
 
 /** INNOVA night palette for the map (docs/DESIGN.md › Navigation). */
 object MapPalette {
@@ -88,16 +100,25 @@ object MapPalette {
 const val TOMTOM_STYLE_URL = "https://api.tomtom.com/maps/orbis/assets/styles/0.*/style?apiVersion=1" +
     "&map=basic_street-dark-driving&trafficFlow=flow_relative-dark&trafficIncidents=incidents_dark"
 
-/** One-time MapLibre setup with the TomTom map HTTP client (key header + monthly tile budget). */
+/**
+ * MapLibre setup. The app registers the TomTom map HTTP client (key header + monthly tile budget) at start with
+ * [install]; MapLibre itself is initialised lazily when the first map is created.
+ */
 object InnovaMapSetup {
+    @Volatile private var http: (() -> OkHttpClient)? = null
     @Volatile private var done = false
 
-    fun ensure(context: Context, http: OkHttpClient) {
+    /** Cheap; call from Application.onCreate. */
+    fun install(provider: () -> OkHttpClient) {
+        http = provider
+    }
+
+    fun ensure(context: Context) {
         if (done) return
         synchronized(this) {
             if (done) return
             MapLibre.getInstance(context.applicationContext)
-            HttpRequestUtil.setOkHttpClient(http)
+            http?.invoke()?.let { HttpRequestUtil.setOkHttpClient(it) }
             done = true
         }
     }
@@ -106,18 +127,25 @@ object InnovaMapSetup {
 /**
  * The navigation map: MapLibre Native rendering TomTom Orbis vector tiles, restyled to the INNOVA graphite palette.
  * The style is loaded once per view; route/marker changes only update GeoJSON sources (no tile reloads on recomposition).
- * The view follows the lifecycle (start/stop/destroy) so no surface or observer leaks.
+ * The view follows the lifecycle (start/stop/destroy) so no surface or observer leaks. Uses a TextureView so Compose
+ * overlays, clipping and the car-screen VirtualDisplay compose correctly. A failed style load shows [onError].
  */
 @Composable
-fun InnovaMap(model: MapModel, http: OkHttpClient, onLongPress: (GeoPoint) -> Unit, modifier: Modifier = Modifier) {
+fun InnovaMap(
+    model: MapModel,
+    onLongPress: (GeoPoint) -> Unit,
+    modifier: Modifier = Modifier,
+    onError: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val currentLongPress by rememberUpdatedState(onLongPress)
+    val currentError by rememberUpdatedState(onError)
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     val mapView = remember {
-        InnovaMapSetup.ensure(context, http)
-        MapView(context).also { it.onCreate(null) }
+        InnovaMapSetup.ensure(context)
+        MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(true)).also { it.onCreate(null) }
     }
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, e ->
@@ -130,34 +158,42 @@ fun InnovaMap(model: MapModel, http: OkHttpClient, onLongPress: (GeoPoint) -> Un
             }
         }
         lifecycle.addObserver(observer)
+        // Already started (e.g. composed into a running Presentation): bring the view up to the current state.
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) mapView.onStart()
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mapView.onResume()
+        val failListener = MapView.OnDidFailLoadingMapListener { currentError?.invoke() }
+        mapView.addOnDidFailLoadingMapListener(failListener)
         mapView.getMapAsync { m ->
             map = m
             m.uiSettings.isCompassEnabled = false
             m.uiSettings.isLogoEnabled = false
             m.uiSettings.isAttributionEnabled = true
+            m.uiSettings.isRotateGesturesEnabled = true
             m.addOnMapLongClickListener { p -> currentLongPress(GeoPoint(p.latitude, p.longitude)); true }
             m.setStyle(Style.Builder().fromUri(TOMTOM_STYLE_URL)) { s ->
-                restyle(s)
-                addOverlay(s)
+                runCatching { restyle(s) }
+                runCatching { addOverlay(s) }
                 style = s
             }
         }
         onDispose {
             lifecycle.removeObserver(observer)
+            mapView.removeOnDidFailLoadingMapListener(failListener)
             style = null
             map = null
-            mapView.onStop()
-            mapView.onDestroy()
+            runCatching { mapView.onPause() }
+            runCatching { mapView.onStop() }
+            runCatching { mapView.onDestroy() }
         }
     }
     LaunchedEffect(style, model.routes, model.selected, model.destination, model.here) {
         val s = style ?: return@LaunchedEffect
-        updateOverlay(s, model)
+        runCatching { updateOverlay(s, model) }
     }
     LaunchedEffect(map, style, model.follow, model.here, model.headingDegrees, model.routes, model.selected) {
         val m = map ?: return@LaunchedEffect
         if (style == null) return@LaunchedEffect
-        moveCamera(m, model)
+        runCatching { moveCamera(m, model) }
     }
     AndroidView(factory = { mapView }, modifier = modifier.testTag("innova_map"))
 }
@@ -283,7 +319,7 @@ private fun moveCamera(map: MapLibreMap, model: MapModel) {
                     .zoom(16.5)
                     .tilt(50.0)
                     .bearing((model.headingDegrees ?: map.cameraPosition.bearing.toFloat()).toDouble())
-                    .padding(0.0, 360.0, 0.0, 0.0)
+                    .padding(0.0, map.height * (if (model.insets.bottom > 0.3f) 0.35 else 0.2), 0.0, 0.0)
                     .build(),
             ),
             900,
@@ -292,7 +328,16 @@ private fun moveCamera(map: MapLibreMap, model: MapModel) {
             val r = model.routes[model.selected.coerceIn(0, model.routes.lastIndex)]
             val b = LatLngBounds.Builder()
             r.path.forEach { b.include(LatLng(it.latitude, it.longitude)) }
-            runCatching { map.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 120, 260, 120, 520), 700) }
+            // Padding relative to the view so small car / split-screen windows still fit the route.
+            val w = map.width.toInt().coerceAtLeast(1)
+            val h = map.height.toInt().coerceAtLeast(1)
+            runCatching {
+                val i = model.insets
+                map.animateCamera(
+                    CameraUpdateFactory.newLatLngBounds(b.build(), (w * i.left).toInt(), (h * i.top).toInt(), (w * i.right).toInt(), (h * i.bottom).toInt()),
+                    700,
+                )
+            }
         }
         here != null -> map.animateCamera(
             CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(here.latitude, here.longitude)).zoom(14.5).tilt(0.0).bearing(0.0).build()),

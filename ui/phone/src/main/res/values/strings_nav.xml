@@ -41,7 +41,7 @@
     <string name="phone_nav_google_maps">Google Maps ile aç</string>
     <string name="phone_nav_open_keys">API anahtarları</string>
     <string name="phone_nav_err_key">TomTom anahtarı gerekli</string>
-    <string name="phone_nav_err_key_body">Ayarlar › API anahtarları › TomTom alanına anahtarını gir. Google Maps ile yol tarifi her zaman kullanılabilir.</string>
+    <string name="phone_nav_err_key_body">Ayarlar › API anahtarları › TomTom alanına anahtarını gir.</string>
     <string name="phone_nav_err_key_invalid">TomTom anahtarı geçersiz</string>
     <string name="phone_nav_err_no_route">Rota bulunamadı</string>
     <string name="phone_nav_err_quota">Bu ayki ücretsiz TomTom kullanımı doldu</string>
@@ -50,4 +50,7 @@
     <string name="phone_nav_err_generic">Rota alınamadı</string>
     <string name="phone_nav_speed_limit_cd">Hız sınırı %1$d</string>
     <string name="phone_nav_back">Geri</string>
+    <string name="phone_nav_search_hint">Adres veya yer ara</string>
+    <string name="phone_nav_no_results">Sonuç bulunamadı</string>
+    <string name="phone_nav_err_search">Arama yapılamadı</string>
 </resources>

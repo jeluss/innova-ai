@@ -1,9 +1,9 @@
 package com.innova.drive.ui.phone.navigation
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.innova.drive.core.location.LocationProvider
-import com.innova.drive.core.common.TomTomMapHttp
 import com.innova.drive.core.model.ApiService
 import com.innova.drive.core.model.AppError
 import com.innova.drive.core.model.DataResult
@@ -17,6 +17,11 @@ import com.innova.drive.core.model.FuelStation
 import com.innova.drive.core.model.FuelType
 import com.innova.drive.core.model.GeoPoint
 import com.innova.drive.core.model.NavigationRepository
+import com.innova.drive.core.model.NavigationSession
+import com.innova.drive.core.model.PlaceSearchRepository
+import com.innova.drive.core.model.RouteProgress
+import com.innova.drive.core.model.SearchResult
+import kotlinx.coroutines.delay
 import com.innova.drive.core.model.ParkedLocation
 import com.innova.drive.core.model.Place
 import com.innova.drive.core.model.PlaceCategory
@@ -45,7 +50,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** What the navigation screen is doing. */
+/** What the navigation screen is doing. (RouteProgress comes from the shared session.) */
 sealed interface NavPhase {
     /** Map around the car; destination picker. */
     data object Browse : NavPhase
@@ -80,6 +85,10 @@ data class NavUiState(
     val places: UiState<List<Place>>? = null,
     val muted: Boolean = false,
     val locationError: AppError? = null,
+    val query: String = "",
+    /** Address search results; null when nothing was searched. */
+    val results: UiState<List<SearchResult>>? = null,
+    val recents: List<Destination> = emptyList(),
 )
 
 /**
@@ -98,22 +107,73 @@ class NavigationViewModel @Inject constructor(
     private val fuel: FuelRepository,
     private val vehicles: VehicleRepository,
     private val settings: SettingsRepository,
-    private val voice: VoiceGuide,
-    /** HTTP client of the map (TomTom key header + tile budget), handed to [InnovaMap]. */
-    @TomTomMapHttp val mapHttp: okhttp3.OkHttpClient,
+    private val session: NavigationSession,
+    private val search: PlaceSearchRepository,
+    private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
     private val _state = MutableStateFlow(NavUiState())
     val state: StateFlow<NavUiState> = _state.asStateFlow()
 
-    private var guidance: Job? = null
     private var planning: Job? = null
-    private var engine: NavigationEngine? = null
+    private var searching: Job? = null
 
     init {
         viewModelScope.launch { favorites.favorites.catch { emit(emptyList()) }.collect { f -> _state.update { it.copy(favorites = f) } } }
         viewModelScope.launch { trips.lastParkedLocation.catch { emit(null) }.collect { p -> _state.update { it.copy(parked = p) } } }
+        viewModelScope.launch { session.recents.catch { emit(emptyList()) }.collect { r -> _state.update { it.copy(recents = r) } } }
+        // Guidance lives in the app-wide session (the car screen shows the same one).
+        viewModelScope.launch {
+            session.session.collect { ns ->
+                _state.update { s ->
+                    when {
+                        ns != null && ns.arrived -> s.copy(phase = NavPhase.Arrived(ns.destination), muted = ns.muted)
+                        ns != null -> s.copy(
+                            phase = NavPhase.Active(ns.destination, ns.route, ns.progress, ns.rerouting),
+                            muted = ns.muted,
+                            here = ns.position ?: s.here,
+                            headingDegrees = ns.headingDegrees ?: s.headingDegrees,
+                        )
+                        s.phase is NavPhase.Active -> s.copy(phase = NavPhase.Browse)
+                        else -> s
+                    }
+                }
+            }
+        }
         refreshKey()
         locate()
+        consumeRouteArgs()
+    }
+
+    /** A destination handed over by another screen ("Yol tarifi") is planned once, not again after rotation. */
+    private fun consumeRouteArgs() {
+        if (savedState.get<Boolean>(KEY_CONSUMED) == true) return
+        val lat = savedState.get<String>("lat")?.toDoubleOrNull() ?: return
+        val lon = savedState.get<String>("lon")?.toDoubleOrNull() ?: return
+        val point = runCatching { GeoPoint(lat, lon) }.getOrNull() ?: return
+        savedState[KEY_CONSUMED] = true
+        if (session.session.value != null) return
+        navigateTo(Destination(savedState.get<String>("name")?.ifBlank { null } ?: "Hedef", point, savedState.get<String>("addr")?.ifBlank { null }))
+    }
+
+    /** Address / place search (debounced; TomTom Search). */
+    fun setQuery(text: String) {
+        _state.update { it.copy(query = text) }
+        searching?.cancel()
+        if (text.trim().length < 3) {
+            _state.update { it.copy(results = null) }
+            return
+        }
+        searching = viewModelScope.launch {
+            delay(SEARCH_DEBOUNCE_MS)
+            _state.update { it.copy(results = UiState.Loading) }
+            val r = search.search(text, _state.value.here).toUiState()
+            _state.update { if (it.query == text) it.copy(results = r) else it }
+        }
+    }
+
+    fun pick(result: SearchResult) {
+        _state.update { it.copy(query = "", results = null) }
+        navigateTo(Destination(result.name, result.location, result.address))
     }
 
     fun refreshKey() {
@@ -229,79 +289,31 @@ class NavigationViewModel @Inject constructor(
 
     fun start() {
         val p = _state.value.phase as? NavPhase.Preview ?: return
-        begin(p.destination, p.route)
+        session.start(p.destination, p.route)
     }
 
-    private fun begin(destination: Destination, route: Route) {
-        guidance?.cancel()
-        val e = NavigationEngine(route, System.currentTimeMillis())
-        engine = e
-        _state.update { it.copy(phase = NavPhase.Active(destination, route, null, rerouting = false)) }
-        e.route.instructions.firstOrNull()?.let { first -> if (!_state.value.muted) first.message?.let(voice::speak) }
-        guidance = viewModelScope.launch {
-            location.locationUpdates(intervalMs = 1_000, highAccuracy = true).collect { r ->
-                val fix = (r as? DataResult.Success)?.data ?: return@collect
-                val eng = engine ?: return@collect
-                val u = eng.update(fix.point, fix.accuracyMeters, fix.speedKmh, System.currentTimeMillis())
-                _state.update { s ->
-                    val a = s.phase as? NavPhase.Active ?: return@update s
-                    s.copy(here = fix.point, headingDegrees = fix.bearingDegrees ?: s.headingDegrees, phase = a.copy(progress = u.progress))
-                }
-                if (!_state.value.muted) u.announcements.forEach { a -> spokenText(a)?.let(voice::speak) }
-                if (u.progress.arrived) {
-                    if (!_state.value.muted) voice.speak("Varış noktanıza ulaştınız")
-                    finish(NavPhase.Arrived(destination))
-                } else if (u.rerouteNeeded) {
-                    reroute(destination, fix.point, fix.bearingDegrees)
-                }
-            }
-        }
+    fun toggleMute() {
+        val muted = !_state.value.muted
+        _state.update { it.copy(muted = muted) }
+        session.setMuted(muted)
     }
-
-    private fun reroute(destination: Destination, from: GeoPoint, heading: Float?) {
-        val a = _state.value.phase as? NavPhase.Active ?: return
-        if (a.rerouting) return
-        _state.update { it.copy(phase = a.copy(rerouting = true)) }
-        viewModelScope.launch {
-            when (val r = navigation.calculate(RouteRequest(from, destination.location, heading, alternatives = 0))) {
-                is DataResult.Success -> {
-                    val route = r.data.routes.first()
-                    engine = NavigationEngine(route, System.currentTimeMillis())
-                    _state.update { s ->
-                        val cur = s.phase as? NavPhase.Active ?: return@update s
-                        s.copy(phase = cur.copy(route = route, rerouting = false, progress = null))
-                    }
-                    if (!_state.value.muted) voice.speak("Rota yeniden hesaplandı")
-                }
-                // Keep guiding on the old route; the engine asks again after its minimum interval.
-                is DataResult.Error -> _state.update { s -> (s.phase as? NavPhase.Active)?.let { s.copy(phase = it.copy(rerouting = false)) } ?: s }
-            }
-        }
-    }
-
-    fun toggleMute() = _state.update { it.copy(muted = !it.muted) }
 
     /** Stop guidance and return to the map. */
-    fun stop() = finish(NavPhase.Browse)
-
-    fun backToBrowse() {
-        planning?.cancel()
+    fun stop() {
+        session.stop()
         _state.update { it.copy(phase = NavPhase.Browse) }
     }
 
-    private fun finish(next: NavPhase) {
-        guidance?.cancel()
-        guidance = null
-        engine = null
-        _state.update { it.copy(phase = next) }
-    }
-
-    override fun onCleared() {
-        guidance?.cancel()
-        voice.shutdown()
+    fun backToBrowse() {
+        planning?.cancel()
+        if (_state.value.phase is NavPhase.Arrived) session.stop()
+        _state.update { it.copy(phase = NavPhase.Browse) }
     }
 
     companion object {
+        const val SEARCH_DEBOUNCE_MS = 700L
+        private const val KEY_CONSUMED = "nav_args_consumed"
+
         /** Liters × price for [lengthMeters]; null without a consumption or a price. Pure. */
         fun fuelCostFor(lengthMeters: Double, lPer100Km: Double?, price: BigDecimal?): BigDecimal? {
             if (lPer100Km == null || price == null || lPer100Km <= 0 || lengthMeters <= 0) return null

@@ -1,6 +1,9 @@
 package com.innova.drive.core.design.icons
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Work
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -146,6 +149,10 @@ object InnovaIcons {
     val Chevron: ImageVector get() = Icons.AutoMirrored.Outlined.KeyboardArrowRight
     val Search: ImageVector get() = Icons.Outlined.Search
     val Close: ImageVector get() = Icons.Outlined.Close
+    val Work: ImageVector get() = Icons.Outlined.Work
+    val History: ImageVector get() = Icons.Outlined.History
+    val VolumeOn: ImageVector get() = Icons.AutoMirrored.Outlined.VolumeUp
+    val VolumeOff: ImageVector get() = Icons.AutoMirrored.Outlined.VolumeOff
     val Refresh: ImageVector get() = Icons.Outlined.Refresh
     val Lock: ImageVector get() = Icons.Outlined.Lock
     val Key: ImageVector get() = Icons.Outlined.Key

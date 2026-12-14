@@ -1,0 +1,230 @@
+package com.innova.drive.ui.car
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.innova.drive.core.model.ExternalPlayback
+import com.innova.drive.core.model.FavoriteKind
+import com.innova.drive.core.model.FavoriteLocation
+import com.innova.drive.core.model.MediaSessionAccess
+import com.innova.drive.core.model.NavSession
+import com.innova.drive.core.model.SearchResult
+import com.innova.drive.core.navigation.NavigationEngine
+import com.innova.drive.ui.car.fakes.CarNavData
+import com.innova.drive.ui.car.fakes.FakeExternalMedia
+import com.innova.drive.ui.car.fakes.FakeFavorites
+import com.innova.drive.ui.car.fakes.FakeNavigationRepository
+import com.innova.drive.ui.car.fakes.FakeNavigationSession
+import com.innova.drive.ui.car.fakes.FakePlaceSearch
+import com.innova.drive.ui.car.fakes.FakePlayback
+import com.innova.drive.ui.car.fakes.FakeSafetyController
+import com.innova.drive.ui.car.fakes.FakeSecrets
+import com.innova.drive.ui.car.fakes.SafetyStates
+import com.innova.drive.ui.car.fakes.TestData
+import com.innova.drive.ui.car.fakes.fakeDeps
+import com.innova.drive.ui.car.fakes.samplePlaying
+import com.innova.drive.ui.car.state.CarNavPhase
+import com.innova.drive.ui.car.state.CarNavState
+import com.innova.drive.ui.car.state.CarSection
+import com.innova.drive.ui.car.state.MediaTab
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** INNOVA navigation on the car screen + split-screen sizes (Android Auto gives the app a narrower window). */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w1280dp-h720dp-land-mdpi")
+class CarNavTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private fun capture(name: String) {
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.waitForIdle()
+        val view = rule.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        rule.runOnUiThread { view.draw(Canvas(bitmap)) }
+        val dir = File("build/screenshots").apply { mkdirs() }
+        File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private val spotify = ExternalPlayback(
+        packageName = "com.spotify.music", appName = "Spotify", title = "Gece Yolu (Akustik)", artist = "Örnek Sanatçı",
+        album = "Örnek Albüm", durationMs = 214_000, positionMs = 61_000, isPlaying = true, canPlayPause = true,
+        canSkipNext = true, canSkipPrevious = true, artworkKey = null,
+    )
+
+    private fun activeSession(): NavSession {
+        val p = NavigationEngine.progress(CarNavData.main, CarNavData.main.path[1], 0, CarNavData.now.toEpochMilli())
+        return NavSession(CarNavData.dest, CarNavData.main, p, position = CarNavData.main.path[1], headingDegrees = 40f)
+    }
+
+    private fun show(
+        nav: CarNavState,
+        session: FakeNavigationSession = FakeNavigationSession(),
+        search: FakePlaceSearch = FakePlaceSearch(),
+        routes: FakeNavigationRepository = FakeNavigationRepository(),
+        secrets: FakeSecrets = FakeSecrets(),
+        external: FakeExternalMedia = FakeExternalMedia(),
+        playing: Boolean = false,
+        moving: Boolean = false,
+        favorites: FakeFavorites = FakeFavorites(listOf(FavoriteLocation(1, FavoriteKind.HOME, "Ev", CarNavData.destination, "Örnek Mahallesi"))),
+    ) {
+        rule.setContent {
+            TestCarApp(
+                fakeDeps(
+                    navigation = routes, navSession = session, placeSearch = search, secrets = secrets, external = external,
+                    favorites = favorites, safety = FakeSafetyController(if (moving) SafetyStates.moving else SafetyStates.parked),
+                ),
+                nav,
+                if (playing) FakePlayback(samplePlaying()) else FakePlayback(),
+            )
+        }
+    }
+
+    // ---------------- behaviour
+
+    @Test fun railHasNavigationAndTrip() {
+        show(CarNavState(CarSection.HOME))
+        rule.onNodeWithContentDescription("Navigasyon").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Yolculuk").assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "w914dp-h411dp-land-mdpi") fun railKeepsTripOnShortScreens() {
+        show(CarNavState(CarSection.HOME))
+        rule.onNodeWithContentDescription("Yolculuk").assertIsDisplayed()
+    }
+
+    @Test fun searchPlansAndStartsSharedSession() {
+        val session = FakeNavigationSession()
+        val search = FakePlaceSearch(listOf(SearchResult("a", "Örnek Caddesi", "Kadıköy", CarNavData.destination, 2_000.0, false)))
+        val routes = FakeNavigationRepository()
+        val nav = CarNavState(CarSection.NAV)
+        show(nav, session, search, routes)
+        rule.onNodeWithTag("navi_search").performClick()
+        "örnek".forEach { c -> rule.onNodeWithText(c.toString(), useUnmergedTree = true).performClick() }
+        rule.onNodeWithText("Ara", useUnmergedTree = true).performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("örnek"), search.queries)
+        rule.onNodeWithTag("navi_result_a").performClick()
+        rule.waitForIdle()
+        assertEquals(1, routes.requests.size)
+        rule.onNodeWithTag("navi_route_1").assertIsDisplayed()
+        rule.onNodeWithTag("navi_start").performClick()
+        rule.waitForIdle()
+        assertNotNull(session.session.value)
+        rule.onNodeWithTag("navi_active").assertIsDisplayed()
+    }
+
+    @Test fun keyboardLockedWhileMovingButFavoritesWork() {
+        val routes = FakeNavigationRepository()
+        show(CarNavState(CarSection.NAV), routes = routes, moving = true)
+        rule.onNodeWithText("Araç dururken yazılabilir", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag("navi_home").performClick()
+        rule.waitForIdle()
+        assertEquals(1, routes.requests.size)
+    }
+
+    @Test fun missingKeyShowsSettingsHint() {
+        show(CarNavState(CarSection.NAV), secrets = FakeSecrets(null))
+        rule.onNodeWithText("TomTom anahtarı gerekli").assertIsDisplayed()
+    }
+
+    @Test fun navChipOnOtherScreensWhileGuiding() {
+        val nav = CarNavState(CarSection.WEATHER)
+        show(nav, session = FakeNavigationSession(activeSession()))
+        rule.onNodeWithTag("navi_chip").performClick()
+        assertEquals(CarSection.NAV, nav.section)
+    }
+
+    @Test fun spotifyControlsInMediaBarOutsideMediaTab() {
+        val ext = FakeExternalMedia(MediaSessionAccess.GRANTED, spotify)
+        show(CarNavState(CarSection.FUEL), external = ext)
+        rule.onNodeWithTag("media_bar_external").assertIsDisplayed()
+    }
+
+    @Test fun guidancePanelHasMediaAndStop() {
+        val session = FakeNavigationSession(activeSession())
+        show(CarNavState(CarSection.NAV), session = session, playing = true)
+        rule.onNodeWithTag("navi_maneuver").assertIsDisplayed()
+        rule.onNodeWithTag("media_bar_own").assertIsDisplayed()
+        rule.onNodeWithTag("navi_stop").performClick()
+        assertTrue(session.session.value == null)
+    }
+
+    // ---------------- screenshots
+
+    @Test fun shot_pick_1280() {
+        show(CarNavState(CarSection.NAV), session = FakeNavigationSession(recentList = listOf(CarNavData.dest)))
+        capture("navi_pick_1280x720")
+    }
+
+    @Test fun shot_preview_1280() {
+        val nav = CarNavState(CarSection.NAV)
+        show(nav)
+        rule.runOnUiThread { } // composition ready
+        rule.onNodeWithTag("navi_home").performClick()
+        rule.waitForIdle()
+        capture("navi_preview_1280x720")
+    }
+
+    @Test fun shot_active_1280() {
+        show(CarNavState(CarSection.NAV), session = FakeNavigationSession(activeSession()), external = FakeExternalMedia(MediaSessionAccess.GRANTED, spotify))
+        capture("navi_active_1280x720")
+    }
+
+    @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun shot_active_800() {
+        show(CarNavState(CarSection.NAV), session = FakeNavigationSession(activeSession()), playing = true)
+        capture("navi_active_800x480")
+    }
+
+    /** Android Auto split screen on a wide unit: the app gets roughly 2/3 of the width. */
+    @Test @Config(qualifiers = "w560dp-h480dp-land-mdpi") fun shot_active_split() {
+        show(CarNavState(CarSection.NAV), session = FakeNavigationSession(activeSession()), playing = true)
+        capture("navi_active_split_560x480")
+    }
+
+    @Test @Config(qualifiers = "w560dp-h480dp-land-mdpi") fun shot_home_split() {
+        show(CarNavState(CarSection.HOME), playing = true)
+        capture("split_home_560x480")
+    }
+
+    @Test @Config(qualifiers = "w560dp-h480dp-land-mdpi") fun shot_media_split() {
+        show(CarNavState(CarSection.MEDIA, MediaTab.RADIO), playing = true)
+        capture("split_media_560x480")
+    }
+
+    @Test @Config(qualifiers = "w560dp-h480dp-land-mdpi") fun shot_trip_split() {
+        show(CarNavState(CarSection.TRIP), playing = true)
+        capture("split_trip_560x480")
+    }
+
+    @Test @Config(qualifiers = "w914dp-h411dp-land-mdpi") fun shot_fuel_with_spotify_bar() {
+        show(CarNavState(CarSection.FUEL), external = FakeExternalMedia(MediaSessionAccess.GRANTED, spotify))
+        capture("fuel_spotify_bar_914x411")
+    }
+
+    @Test fun shot_failed_quota() {
+        val routes = FakeNavigationRepository(com.innova.drive.core.model.DataResult.Error(com.innova.drive.core.model.AppError.RateLimited(null)))
+        show(CarNavState(CarSection.NAV), routes = routes)
+        rule.onNodeWithTag("navi_home").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Bu ayki ücretsiz TomTom kullanımı doldu").assertIsDisplayed()
+        capture("navi_error_1280x720")
+        CarNavPhase.Pick.hashCode()
+    }
+}

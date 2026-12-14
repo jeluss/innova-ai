@@ -282,11 +282,16 @@ fun fakeDeps(
     earthquakes: FakeEarthquakeRepository = FakeEarthquakeRepository(),
     speedLimit: FakeSpeedLimitRepository = FakeSpeedLimitRepository(),
     bookmarks: com.innova.drive.ui.car.state.BookmarkStore = com.innova.drive.ui.car.state.InMemoryBookmarkStore(),
+    navigation: com.innova.drive.core.model.NavigationRepository? = null,
+    navSession: com.innova.drive.core.model.NavigationSession? = null,
+    placeSearch: com.innova.drive.core.model.PlaceSearchRepository? = null,
+    secrets: com.innova.drive.core.model.SecretStore? = null,
 ) = CarUiDeps(
     settings = settings, safety = safety, fuel = fuel, weather = weather, traffic = traffic, places = places,
     trip = trip, radio = radio, tv = tv, youtube = youtube, spotify = spotify, localMedia = local,
     location = location, network = MutableStateFlow(network), favorites = favorites, externalMedia = external,
     pharmacy = pharmacy, earthquakes = earthquakes, speedLimit = speedLimit, bookmarks = bookmarks,
+    navigation = navigation, navSession = navSession, placeSearch = placeSearch, secrets = secrets,
 )
 
 class FakeExternalMedia(

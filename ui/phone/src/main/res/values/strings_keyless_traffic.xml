@@ -3,13 +3,13 @@
 <resources>
     <!-- Traffic card / screen -->
     <string name="phone_traffic_title">Trafik</string>
-    <string name="phone_traffic_show_map">Trafiği Google Maps\'te göster</string>
+    <string name="phone_traffic_show_map">Trafiği haritada göster</string>
     <string name="phone_traffic_to_home">Eve trafik durumu</string>
     <string name="phone_traffic_to_work">İşe trafik durumu</string>
-    <string name="phone_traffic_route_hint">Google Maps rotayı canlı trafikle ve varış süresiyle açar</string>
+    <string name="phone_traffic_route_hint">Canlı trafikli rota ve varış süresi</string>
     <string name="phone_traffic_no_places">Ev ve iş konumunu kaydedin.</string>
     <string name="phone_traffic_set_places">Ev ve iş konumunu kaydet</string>
-    <string name="phone_traffic_maps_failed">Google Maps açılamadı.</string>
+    <string name="phone_traffic_maps_failed">Harita açılamadı.</string>
     <string name="phone_traffic_live_map_failed">Harita yüklenemedi</string>
     <string name="phone_traffic_home_target">Ev</string>
     <string name="phone_traffic_work_target">İş</string>
