@@ -257,6 +257,9 @@ Only `:ui:phone` changed (no core:design / ui:car edits).
 - ✅ New phone screens: Araçlarım, Bakım, Yakıt (average / nearest / cheapest / cost calculator), Hava, Yolculuk tabs.
 - 🟡 Not verified on a real phone yet.
 
+## Repository sync (2026-12-14)
+- ✅ Merged the PR base into the v5 branch; kept both data-module ownership rows in `ARCHITECTURE.md`.
+
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work
    (Android Auto: :media/:car/:core:safety · Backend: core:network/settings/location + data:fuel/weather/traffic/places/trip/radio ·

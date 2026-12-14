@@ -40,3 +40,20 @@ still appears, rerun with `--max-workers=2`.
 Agent definitions: `.claude/agents/`. Orchestrator owns `:core:model`, `:core:common`, settings.gradle.kts,
 and merges. Agents work in separate worktrees on disjoint modules (see ownership table in ARCHITECTURE.md)
 and must leave their modules compiling with tests passing. QA reviews every merged module independently.
+
+Steps: (1) orchestrator analyses the task and loads the matching skill(s) · (2) splits it into module-disjoint work
+items, each with owner or LEASE, branch `claude/<agent>-<topic>` and acceptance tests · (3) specialists work in separate
+worktrees · (4) each runs its own module tests · (5) `qa-security-engineer` (+ `android-architecture-reviewer` for
+contract/graph changes) reviews independently · (6) orchestrator merges one branch at a time and resolves integration ·
+(7) `./gradlew :app:assembleDebug testDebugUnitTest --max-workers=2` (+ `release-auditor` before a distributed APK) ·
+(8) PROGRESS.md updated. Shared architecture files (`:core:model`, `:core:common`, Gradle/build-logic, manifests,
+ARCHITECTURE/CLAUDE/DESIGN docs) are never edited by two branches at once — the orchestrator serialises them.
+
+## Claude Code environment
+- Skills: `.claude/skills/` (architecture, AA development/compliance, Kotlin, Compose, automotive UX, TDD, debugging,
+  API integration, performance, release audit). Path-scoped rules: `.claude/rules/`.
+- Hooks (`.claude/hooks/`, wired in `.claude/settings.json`): protected/secret file guard, release/secret/force-push
+  command guard, per-file Kotlin rule check (no Gradle), one end-of-task reminder for module tests + PROGRESS.md.
+  Opt-ins: `INNOVA_HOOK_AUTOTEST=1`, `INNOVA_ALLOW_SHARED_EDITS=1` (orchestrator session).
+- Current library docs: Context7 MCP (user-scope, see `docs/claude/ENVIRONMENT.md`). Setup, plugins and security notes:
+  `docs/claude/ENVIRONMENT.md`.
