@@ -26,6 +26,7 @@ import com.innova.drive.core.design.components.SegmentedTab
 import com.innova.drive.core.design.components.SegmentedTabs
 import com.innova.drive.core.design.components.SwitchRow
 import com.innova.drive.core.design.icons.InnovaIcons
+import com.innova.drive.core.design.components.AccentPicker
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.FuelType
 import com.innova.drive.core.model.ThemeMode
@@ -74,6 +75,10 @@ internal fun SettingsScreen(state: SettingsScreenState, onRequestExit: () -> Uni
         } else {
             theme(Modifier.fillMaxWidth())
             fuel(Modifier.fillMaxWidth())
+        }
+        Column {
+            GroupLabel(stringResource(R.string.car_settings_accent))
+            AccentPicker(selected = s.accentColor, onSelect = state::setAccent)
         }
         Column {
             SwitchRow(

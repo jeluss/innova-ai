@@ -3,12 +3,16 @@ package com.innova.drive.core.model
 import java.math.BigDecimal
 
 enum class ThemeMode { AUTO, DARK, LIGHT }
+
+/** User-selectable accent colour of the UI (selection bars, active icons, progress, the one call to action). */
+enum class AccentColor { AMBER, PURPLE, BLUE, RED, YELLOW, GREEN }
 enum class AlertFrequency { OFF, IMPORTANT_ONLY, NORMAL }
 enum class MediaSource { RADIO, LOCAL, SPOTIFY, TV, YOUTUBE }
 
 data class AppSettings(
     val languageTag: String = "tr",
     val themeMode: ThemeMode = ThemeMode.AUTO,
+    val accentColor: AccentColor = AccentColor.AMBER,
     val defaultFuelType: FuelType = FuelType.GASOLINE,
     val fuelSort: FuelSort = FuelSort.NEAREST,
     val preferredBrands: Set<String> = emptySet(),

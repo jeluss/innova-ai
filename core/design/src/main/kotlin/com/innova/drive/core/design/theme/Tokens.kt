@@ -5,13 +5,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.innova.drive.core.model.AccentColor
 
 /**
  * INNOVA design tokens. The ONLY place colors, radii, spacing and touch sizes are defined.
  * Every module must read these through [InnovaTheme]; hard-coded colors are not allowed.
  *
  * v4 palette (DESIGN.md "v4 — open, engineered"): neutral graphite greys with no blue cast, white text in three
- * steps, ONE accent — signal amber — used sparingly (selection bars, active icons, progress, the single call to
+ * steps, ONE accent — signal amber by default, user-selectable via [withAccent] — used sparingly (selection bars, active icons, progress, the single call to
  * action), and red for warnings only. Amber is the colour of instrument-cluster illumination, stays legible in
  * sunlight on a dark panel and never collides with the blue of Google Maps running next to us in Android Auto.
  *
@@ -102,6 +103,36 @@ val LightInnovaColors = InnovaColors(
     focusFill = Color(0x12000000),
     surfaceHighlight = Color.Transparent,
 )
+
+/**
+ * User-selectable accent ([AccentColor], Ayarlar → Görünüm → Vurgu rengi). Amber is the default; each alternative
+ * replaces only `primary` / `primaryMuted` / `onPrimary`, so greys, status colours (warning/danger stay red) and the
+ * neutral focus ring are identical across accents. Every value passes the same WCAG AA checks as amber
+ * (`TokensContrastTest`): ≥ 4.5:1 on every resting surface, `onPrimary` on `primary`, and `primary` on `primaryMuted`.
+ * Light-palette accents are deepened (e.g. yellow → dark ochre) to stay readable on the light background.
+ */
+@Immutable
+data class AccentTokens(val dark: Color, val light: Color)
+
+val AccentPalettes: Map<AccentColor, AccentTokens> = mapOf(
+    AccentColor.AMBER to AccentTokens(dark = Color(0xFFFF9E2C), light = Color(0xFF9A5200)),
+    AccentColor.PURPLE to AccentTokens(dark = Color(0xFFB794FF), light = Color(0xFF6A3FC0)),
+    AccentColor.BLUE to AccentTokens(dark = Color(0xFF5AAEFF), light = Color(0xFF0B5CB0)),
+    AccentColor.RED to AccentTokens(dark = Color(0xFFFF6B7D), light = Color(0xFFB4243A)),
+    AccentColor.YELLOW to AccentTokens(dark = Color(0xFFFFD23F), light = Color(0xFF735A00)),
+    AccentColor.GREEN to AccentTokens(dark = Color(0xFF4FD27F), light = Color(0xFF1B7339)),
+)
+
+/** The accent colour for [accent] in the dark or light palette (also used to draw the swatches in the picker). */
+fun accentColorFor(accent: AccentColor, dark: Boolean): Color =
+    AccentPalettes.getValue(accent).let { if (dark) it.dark else it.light }
+
+/** This palette with [accent] as its accent. `primaryMuted` keeps the palette's tint alpha (14 % dark / 12 % light). */
+fun InnovaColors.withAccent(accent: AccentColor): InnovaColors {
+    if (accent == AccentColor.AMBER) return this
+    val c = accentColorFor(accent, isDark)
+    return copy(primary = c, primaryMuted = c.copy(alpha = primaryMuted.alpha))
+}
 
 /**
  * Corner radii: 8 / 12 / 16 dp only. v4 uses [small] (8 dp) for controls, rows, artwork and the one elevated

@@ -1,5 +1,7 @@
 package com.innova.drive.ui.phone.ui
 
+import androidx.compose.ui.test.assertIsSelected
+import com.innova.drive.core.model.AccentColor
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -183,6 +185,21 @@ class PhoneScreensTest {
             rule.onNodeWithTag(tag).performClick()
             rule.waitForIdle()
             assertEquals(tag, !before, read(repo.state.value))
+        }
+    }
+
+    @Test
+    fun settings_accentPickerWritesThrough() {
+        val repo = FakeSettingsRepository(AppSettings(onboardingCompleted = true))
+        val vm = SettingsViewModel(repo, FakeEnvironment(), FakeStepStore())
+        rule.setContent { PhoneTestTheme { SettingsRoute(onNavigate = {}, viewModel = vm) } }
+        for (accent in listOf(AccentColor.PURPLE, AccentColor.BLUE, AccentColor.RED, AccentColor.YELLOW, AccentColor.GREEN, AccentColor.AMBER)) {
+            val tag = "accent_${accent.name.lowercase()}"
+            rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag(tag))
+            rule.onNodeWithTag(tag).performClick()
+            rule.waitForIdle()
+            assertEquals(accent, repo.state.value.accentColor)
+            rule.onNodeWithTag(tag).assertIsSelected()
         }
     }
 

@@ -222,6 +222,18 @@ Only `:ui:phone` changed (no core:design / ui:car edits).
 - ✅ 35 phone screenshots regenerated (`PhoneScreenshotTest`) → `docs/screenshots/phone/`; 180 `:ui:phone` tests green.
 - ✅ Re-rendered after merging the car palette (graphite + amber); full suite 1146 tests green.
 
+## Accent colour (2026-12-13)
+- ✅ `AppSettings.accentColor` (`AccentColor`: AMBER default, PURPLE, BLUE, RED, YELLOW, GREEN) persisted as
+  `accent_color` in DataStore; unknown values fall back to amber.
+- ✅ `:core:design`: `AccentPalettes` + `InnovaColors.withAccent()` (only primary/primaryMuted change), `InnovaTheme(accent=)`,
+  shared `AccentPicker` (round swatches, check mark, `minTouch` hit boxes, focusable, radio semantics).
+- ✅ Picker in phone Ayarlar → Görünüm ve dil → "Vurgu rengi" and car Ayarlar → "Vurgu rengi"; phone app and car UI
+  follow the choice live. (YouTube share activity still uses amber.)
+- ✅ Tests: every accent × dark/light passes WCAG AA (`TokensContrastTest`), settings round-trip, phone picker
+  write-through; `:core:design` 17, `:core:settings` 12, `:ui:car` 334, `:ui:phone` 189 green.
+- ✅ Screenshots: `docs/screenshots/car/*accent*`, `docs/screenshots/phone/*accent*`, settings re-rendered.
+- 🟡 Not verified on a real phone / car.
+
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work
    (Android Auto: :media/:car/:core:safety · Backend: core:network/settings/location + data:fuel/weather/traffic/places/trip/radio ·

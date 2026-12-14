@@ -31,6 +31,7 @@ import androidx.navigation.compose.rememberNavController
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaSurface
 import com.innova.drive.core.design.theme.InnovaTheme
+import com.innova.drive.core.model.AccentColor
 import com.innova.drive.core.model.ThemeMode
 import com.innova.drive.ui.phone.components.BottomItem
 import com.innova.drive.ui.phone.components.PhoneBottomBar
@@ -105,6 +106,7 @@ fun InnovaPhoneApp(onOpenCarPreview: () -> Unit) {
     val s = settings
     InnovaTheme(
         themeMode = s?.themeMode ?: ThemeMode.AUTO,
+        accent = s?.accentColor ?: AccentColor.AMBER,
         surface = InnovaSurface.PHONE,
         reduceMotion = s?.reduceAnimations ?: false,
     ) {

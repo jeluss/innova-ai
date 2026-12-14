@@ -41,6 +41,8 @@ import com.innova.drive.ui.phone.components.SegmentedTab
 import com.innova.drive.ui.phone.components.SegmentedTabs
 import com.innova.drive.core.design.components.SwitchRow
 import com.innova.drive.core.design.icons.InnovaIcons
+import com.innova.drive.core.design.components.AccentPicker
+import com.innova.drive.core.design.components.accentColorLabel
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.AlertFrequency
 import com.innova.drive.core.model.AppSettings
@@ -138,6 +140,10 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
                         selected = s.themeMode,
                         onSelect = vm::setTheme,
                     )
+                }
+                GroupDivider()
+                ControlBlock(InnovaIcons.Accent, stringResource(R.string.phone_settings_accent), accentColorLabel(s.accentColor)) {
+                    AccentPicker(selected = s.accentColor, onSelect = vm::setAccent)
                 }
                 GroupDivider()
                 PhoneSwitchRow(

@@ -247,6 +247,7 @@
 
     <!-- Settings -->
     <string name="car_settings_theme">Tema</string>
+    <string name="car_settings_accent">Vurgu rengi</string>
     <string name="car_settings_theme_auto">Otomatik</string>
     <string name="car_settings_theme_dark">Koyu</string>
     <string name="car_settings_theme_light">Açık</string>

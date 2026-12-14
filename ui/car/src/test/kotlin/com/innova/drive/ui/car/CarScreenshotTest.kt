@@ -1,5 +1,8 @@
 package com.innova.drive.ui.car
 
+import com.innova.drive.ui.car.fakes.FakeSettingsRepository
+import com.innova.drive.core.model.AppSettings
+import com.innova.drive.core.model.AccentColor
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
@@ -67,12 +70,13 @@ class CarScreenshotTest {
         external: FakeExternalMedia = FakeExternalMedia(),
         favorites: FakeFavorites = FakeFavorites(),
         reserved: Boolean = false,
+        settings: AppSettings = AppSettings(),
     ) {
         val speed = if (sign) FakeSpeedLimitRepository(DataResult.Success(InfoTestData.reading(50), TestData.provenance)) else FakeSpeedLimitRepository()
         val safety = FakeSafetyController(if (parked) SafetyStates.parked else SafetyStates.moving)
         rule.setContent {
             TestCarApp(
-                fakeDeps(safety = safety, speedLimit = speed, external = external, favorites = favorites),
+                fakeDeps(settings = FakeSettingsRepository(settings), safety = safety, speedLimit = speed, external = external, favorites = favorites),
                 nav,
                 if (playing) FakePlayback(samplePlaying()) else FakePlayback(),
                 showStatusClock = !reserved,
@@ -196,6 +200,20 @@ class CarScreenshotTest {
         show(CarNavState(CarSection.SETTINGS))
         capture(name)
     }
+
+    /** Same home / settings screens with a user accent colour (Ayarlar → Vurgu rengi). */
+    private fun accent(name: String, section: CarSection, accent: AccentColor) {
+        show(CarNavState(section), sign = section == CarSection.HOME, settings = AppSettings(accentColor = accent))
+        capture(name)
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeAccentPurple_1280x720() = accent("home_accent_purple_1280x720", CarSection.HOME, AccentColor.PURPLE)
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeAccentBlue_1280x720() = accent("home_accent_blue_1280x720", CarSection.HOME, AccentColor.BLUE)
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeAccentRed_1280x720() = accent("home_accent_red_1280x720", CarSection.HOME, AccentColor.RED)
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeAccentYellow_1280x720() = accent("home_accent_yellow_1280x720", CarSection.HOME, AccentColor.YELLOW)
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeAccentGreen_1280x720() = accent("home_accent_green_1280x720", CarSection.HOME, AccentColor.GREEN)
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun settingsAccentBlue_1280x720() = accent("settings_accent_blue_1280x720", CarSection.SETTINGS, AccentColor.BLUE)
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun settingsAccentPurple_800x390() = accent("settings_accent_purple_800x390", CarSection.SETTINGS, AccentColor.PURPLE)
 
     private fun section(name: String, section: CarSection) {
         show(CarNavState(section))
