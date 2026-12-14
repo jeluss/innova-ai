@@ -11,3 +11,7 @@ captures/
 release-signing.properties
 /screenshots/tmp/
 .claude/worktrees/
+
+# Claude Code: per-developer settings and hook state (never committed)
+.claude/settings.local.json
+.claude/state/
