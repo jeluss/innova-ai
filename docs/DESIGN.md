@@ -252,6 +252,23 @@ reach the screen.
 Not a copy of the car UI. Portrait, settings-centric. Same tokens, phone sizes. "Araç ekranı önizleme" hosts the
 car root. Data-source licences: Ayarlar › Hakkında › Veri kaynakları.
 
+### Phone v5 (2026-12-14, user reference "alttaki telefon ekranları")
+- Dark theme = glass: `InnovaGlass(isDark)` + `CarBackdrop(wave = false)` behind every screen; screens and the top
+  bar are transparent, content sits on `phoneCard()` (18 dp, glass fill + stroke; selected = accent border).
+  Light theme keeps the flat v4 look.
+- Bottom nav: Ana Sayfa · Araç · Yolculuk · Ayarlar (Medya opens from the home tile).
+- Ana Sayfa: brand header, sky weather card (`WeatherScene` + `WeatherGlyph`, Y/D from the next 24 h),
+  3×2 `GlassTileGrid` Medya · Navigasyon · Yakıt · Hava · Yolculuk · Tümü, then car status, parked car, now playing,
+  fuel card, traffic. "Tümü" holds every other feature (Araçlarım, Bakım, HGS/OGS, YouTube, TV, Eczane, Deprem…).
+- Araç: vehicle cards (active = accent border + check), add/edit dialog, Bakım summary row → Bakım list
+  ("5.000 km kaldı", "122 gün kaldı", "Gecikti"), add/edit with kind defaults, "Bugün yapıldı". Stored on the phone
+  (`:data:vehicle`, JSON file); nothing is invented — without odometer/interval the row says so.
+- Yolculuk: Özet (ring = this month vs last month, Sürüş Süresi, Ort. Hız, Mon–Sun bars) · Geçmiş · İstatistik.
+- Yakıt: average price for the active vehicle's fuel type (from nearby stations that list a price), En Yakın /
+  En Ucuz lists (tap → Maps), Yakıt Maliyeti Hesapla (vehicle consumption + average price prefilled).
+  No route-station list (no data source for it).
+- Hava: sky card, feels-like/humidity/wind, hourly strip.
+
 ## Performance (car)
 - Nothing per frame recomposes a screen. Ticking values are read where they are drawn: the progress line reads the
   position in its draw pass (`ThinProgressBar(progress: () -> Float)`), other apps' session position advances at

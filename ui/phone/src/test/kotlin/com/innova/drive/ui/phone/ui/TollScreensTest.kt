@@ -207,9 +207,9 @@ class TollScreensTest {
     // ---------------- entry points
 
     @Test
-    fun home_tollTileOpensTollScreen() {
+    fun allFeatures_tollTileOpensTollScreen() {
         val opened = mutableListOf<String>()
-        rule.setContent { PhoneTestTheme { HomeScreen(HomeUiState(), TestData.samplePlaying(), {}, {}, {}, {}, {}, {}, { opened += it }) } }
+        rule.setContent { PhoneTestTheme { com.innova.drive.ui.phone.home.AllFeaturesScreen(onBack = {}, onNavigate = { opened += it }) } }
         rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("tile_toll"))
         rule.onNodeWithTag("tile_toll").performClick()
         assertEquals(listOf(HomeLinks.TOLL), opened)

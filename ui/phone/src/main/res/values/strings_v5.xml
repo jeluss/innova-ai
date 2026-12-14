@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v5 phone redesign (2026-12-14) -->
+    <string name="phone_brand_tagline">Akıllı Sürüş Asistanı</string>
+    <string name="phone_tab_vehicle">Araç</string>
+    <string name="phone_error_save">Kaydedilemedi, tekrar dene</string>
+    <string name="phone_invalid_number">Geçerli bir sayı gir</string>
+
+    <!-- Home -->
+    <string name="phone_home_tile_media">Medya</string>
+    <string name="phone_home_tile_nav">Navigasyon</string>
+    <string name="phone_home_tile_fuel">Yakıt</string>
+    <string name="phone_home_tile_weather">Hava</string>
+    <string name="phone_home_tile_trip">Yolculuk</string>
+    <string name="phone_home_tile_all">Tümü</string>
+    <string name="phone_home_nav_failed">Harita uygulaması açılamadı</string>
+    <string name="phone_all_title">Tüm uygulamalar</string>
+    <string name="phone_all_vehicles">Araçlarım</string>
+    <string name="phone_all_maintenance">Bakım</string>
+    <string name="phone_weather_hilo">Y: %1$s · D: %2$s</string>
+
+    <!-- Vehicles -->
+    <string name="phone_vehicles_title">Araçlarım</string>
+    <string name="phone_vehicles_empty">Henüz araç eklenmedi</string>
+    <string name="phone_vehicles_empty_body">Aracını ekle; bakım hatırlatmaları ve yakıt hesabı ona göre çalışsın.</string>
+    <string name="phone_vehicle_add">Yeni Araç Ekle</string>
+    <string name="phone_vehicle_edit">Aracı düzenle</string>
+    <string name="phone_vehicle_new">Yeni araç</string>
+    <string name="phone_vehicle_name">Araç adı</string>
+    <string name="phone_vehicle_name_hint">Örn. Elantra</string>
+    <string name="phone_vehicle_year">Model yılı</string>
+    <string name="phone_vehicle_engine">Motor</string>
+    <string name="phone_vehicle_engine_hint">Örn. 1.6 MPI</string>
+    <string name="phone_vehicle_fuel">Yakıt türü</string>
+    <string name="phone_vehicle_km">Kilometre</string>
+    <string name="phone_vehicle_consumption">Ortalama tüketim (L/100 km)</string>
+    <string name="phone_vehicle_name_required">Araç adı gerekli</string>
+    <string name="phone_vehicle_km_value">%1$s km</string>
+    <string name="phone_vehicle_selected">Seçili araç</string>
+    <string name="phone_vehicle_edit_cd">%1$s düzenle</string>
+
+    <!-- Maintenance -->
+    <string name="phone_maint_title">Bakım</string>
+    <string name="phone_maint_add">Bakım Kaydı Ekle</string>
+    <string name="phone_maint_edit">Bakım kaydı</string>
+    <string name="phone_maint_empty">Bakım kaydı yok</string>
+    <string name="phone_maint_empty_body">Yağ değişimi, periyodik bakım ve muayene tarihlerini ekle; ne kadar kaldığını burada gör.</string>
+    <string name="phone_maint_no_vehicle">Önce bir araç ekle</string>
+    <string name="phone_maint_kind_oil">Motor Yağı Değişimi</string>
+    <string name="phone_maint_kind_periodic">Periyodik Bakım</string>
+    <string name="phone_maint_kind_inspection">Muayene</string>
+    <string name="phone_maint_kind_insurance">Sigorta</string>
+    <string name="phone_maint_kind_tires">Lastik Değişimi</string>
+    <string name="phone_maint_kind_other">Diğer</string>
+    <string name="phone_maint_title_field">Başlık</string>
+    <string name="phone_maint_last_date">Son yapıldığı tarih (GG.AA.YYYY)</string>
+    <string name="phone_maint_last_km">Son yapıldığı km</string>
+    <string name="phone_maint_interval_km">Aralık (km)</string>
+    <string name="phone_maint_interval_months">Aralık (ay)</string>
+    <string name="phone_maint_due_date">Son tarih (GG.AA.YYYY)</string>
+    <string name="phone_maint_invalid_date">Tarih GG.AA.YYYY biçiminde olmalı</string>
+    <string name="phone_maint_km_left">%1$s km kaldı</string>
+    <string name="phone_maint_days_left">%1$d gün kaldı</string>
+    <string name="phone_maint_both_left">%1$s km · %2$d gün kaldı</string>
+    <string name="phone_maint_overdue">Gecikti</string>
+    <string name="phone_maint_last">Son: %1$s</string>
+    <string name="phone_maint_done">Bugün yapıldı</string>
+    <string name="phone_maint_need_km">Kalan km için aracın kilometresini gir</string>
+    <string name="phone_maint_next">Sıradaki: %1$s · %2$s</string>
+
+    <!-- Fuel -->
+    <string name="phone_fuel_title">Yakıt</string>
+    <string name="phone_fuel_average">%1$s (Ortalama)</string>
+    <string name="phone_fuel_average_from">%1$d istasyondan</string>
+    <string name="phone_fuel_nearest">En Yakın İstasyonlar</string>
+    <string name="phone_fuel_cheapest">En Ucuz İstasyonlar</string>
+    <string name="phone_fuel_cost">Yakıt Maliyeti Hesapla</string>
+    <string name="phone_fuel_cost_distance">Mesafe (km)</string>
+    <string name="phone_fuel_cost_consumption">Tüketim (L/100 km)</string>
+    <string name="phone_fuel_cost_price">Litre fiyatı (₺)</string>
+    <string name="phone_fuel_cost_result">%1$s L · %2$s</string>
+    <string name="phone_fuel_cost_hint">Mesafe, tüketim ve fiyatı gir</string>
+    <string name="phone_fuel_no_price">Fiyat yok</string>
+    <string name="phone_fuel_route">Yol tarifi</string>
+
+    <!-- Weather -->
+    <string name="phone_weather_title">Hava Durumu</string>
+    <string name="phone_weather_hourly">Saatlik</string>
+    <string name="phone_weather_feels">Hissedilen %1$s</string>
+    <string name="phone_weather_humidity">Nem %%%1$d</string>
+    <string name="phone_weather_wind">Rüzgâr %1$s km/sa</string>
+
+    <!-- Trips -->
+    <string name="phone_trips_title">Yolculuklar</string>
+    <string name="phone_trips_tab_summary">Özet</string>
+    <string name="phone_trips_tab_history">Geçmiş</string>
+    <string name="phone_trips_tab_stats">İstatistik</string>
+    <string name="phone_trips_this_month">Bu Ay</string>
+    <string name="phone_trips_last_month">Geçen ay %1$s</string>
+    <string name="phone_trips_drive_time">Sürüş Süresi</string>
+    <string name="phone_trips_avg_speed">Ort. Hız</string>
+    <string name="phone_trips_this_week">Bu hafta</string>
+    <string name="phone_trips_total_trips">Yolculuk</string>
+    <string name="phone_trips_total_km">Toplam mesafe</string>
+    <string name="phone_trips_total_time">Toplam süre</string>
+    <string name="phone_trips_max_speed">En yüksek hız</string>
+    <string name="phone_trips_fuel_cost">Yakıt gideri</string>
+    <string name="phone_trips_count">%1$d</string>
+</resources>

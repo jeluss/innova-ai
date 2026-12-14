@@ -22,7 +22,13 @@ fun PhoneTestTheme(themeMode: ThemeMode = ThemeMode.DARK, accent: AccentColor = 
     TimeZone.setDefault(TimeZone.getTimeZone(TestData.zone))
     CompositionLocalProvider(LocalPhoneZone provides TestData.zone, LocalPhoneClock provides Clock.fixed(TestData.now, TestData.zone)) {
         InnovaTheme(themeMode = themeMode, accent = accent) {
-            Box(Modifier.fillMaxSize().background(InnovaTheme.colors.background)) { content() }
+            val glass = InnovaTheme.colors.isDark
+            com.innova.drive.core.design.components.InnovaGlass(glass) {
+                Box(Modifier.fillMaxSize().background(InnovaTheme.colors.background)) {
+                    if (glass) com.innova.drive.core.design.components.CarBackdrop(Modifier.fillMaxSize(), wave = false)
+                    content()
+                }
+            }
         }
     }
 }

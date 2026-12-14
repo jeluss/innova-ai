@@ -40,6 +40,14 @@ import com.innova.drive.ui.phone.diagnostics.DiagnosticsRoute
 import com.innova.drive.ui.phone.earthquake.EarthquakeRoute
 import com.innova.drive.ui.phone.pharmacy.PharmacyRoute
 import com.innova.drive.ui.phone.home.HomeRoute
+import com.innova.drive.ui.phone.home.AllFeaturesRoute
+import com.innova.drive.ui.phone.home.WeatherRoute
+import com.innova.drive.ui.phone.fuel.FuelRoute
+import com.innova.drive.ui.phone.vehicle.MaintenanceRoute
+import com.innova.drive.ui.phone.vehicle.VehiclesRoute
+import com.innova.drive.ui.phone.components.BrandSplash
+import com.innova.drive.core.design.components.CarBackdrop
+import com.innova.drive.core.design.components.InnovaGlass
 import com.innova.drive.ui.phone.keys.ApiKeysRoute
 import com.innova.drive.ui.phone.media.MediaHubRoute
 import com.innova.drive.ui.phone.media.rememberPhonePlayback
@@ -63,6 +71,11 @@ object PhoneRoutes {
     const val MEDIA = "media"
     const val TRIP = "trip"
     const val SETTINGS = "settings"
+    const val VEHICLE = "vehicle"
+    const val MAINTENANCE = "vehicle/maintenance"
+    const val FUEL = "home/fuel"
+    const val WEATHER = "home/weather"
+    const val ALL = "home/all"
     const val KEYS = "settings/keys"
     const val SOURCES = "settings/sources"
     const val DIAGNOSTICS = "settings/diagnostics"
@@ -81,12 +94,13 @@ object PhoneRoutes {
     fun tollRoute(id: String?): String =
         if (id == null) "home/toll/route" else "home/toll/route?${TollRouteViewModel.ARG_ID}=${android.net.Uri.encode(id)}"
 
-    val tabs = listOf(HOME, MEDIA, TRIP, SETTINGS)
+    val tabs = listOf(HOME, VEHICLE, TRIP, SETTINGS)
 
     /** Which bottom tab a (possibly nested) route belongs to. */
     fun tabOf(route: String?): String? = when {
         route == null -> null
-        route.startsWith(MEDIA) -> MEDIA
+        route.startsWith(MEDIA) -> HOME
+        route.startsWith(VEHICLE) -> VEHICLE
         route.startsWith(SETTINGS) -> SETTINGS
         route.startsWith(TRIP) -> TRIP
         route.startsWith(HOME) -> HOME
@@ -110,12 +124,17 @@ fun InnovaPhoneApp(onOpenCarPreview: () -> Unit) {
         surface = InnovaSurface.PHONE,
         reduceMotion = s?.reduceAnimations ?: false,
     ) {
-        Box(Modifier.fillMaxSize().background(InnovaTheme.colors.background)) {
-            when {
-                // Settings not read yet: keep the plain background (the splash screen covers this moment).
-                s == null -> Unit
-                !s.onboardingCompleted -> OnboardingRoute()
-                else -> PhoneMain(onOpenCarPreview)
+        val glass = InnovaTheme.colors.isDark
+        InnovaGlass(glass) {
+            Box(Modifier.fillMaxSize().background(InnovaTheme.colors.background)) {
+                // v5: accent-tinted night backdrop behind every screen (screens are transparent in glass mode).
+                if (glass) CarBackdrop(Modifier.fillMaxSize(), wave = false)
+                when {
+                    // Settings not read yet: brand splash (the system splash usually still covers this moment).
+                    s == null -> BrandSplash(stringResource(R.string.phone_brand_tagline), Modifier.fillMaxSize())
+                    !s.onboardingCompleted -> OnboardingRoute()
+                    else -> PhoneMain(onOpenCarPreview)
+                }
             }
         }
     }
@@ -148,6 +167,11 @@ private fun PhoneMain(onOpenCarPreview: () -> Unit) {
             }
             composable(PhoneRoutes.MEDIA) { MediaHubRoute(playback, onNavigate = { nav.go(it) }) }
             composable(PhoneRoutes.TRIP) { TripRoute() }
+            composable(PhoneRoutes.VEHICLE) { VehiclesRoute(onOpenMaintenance = { nav.go(PhoneRoutes.MAINTENANCE) }) }
+            composable(PhoneRoutes.MAINTENANCE) { MaintenanceRoute(onBack = { nav.popBackStack() }) }
+            composable(PhoneRoutes.FUEL) { FuelRoute(onBack = { nav.popBackStack() }) }
+            composable(PhoneRoutes.WEATHER) { WeatherRoute(onBack = { nav.popBackStack() }) }
+            composable(PhoneRoutes.ALL) { AllFeaturesRoute(onBack = { nav.popBackStack() }, onNavigate = { nav.go(it) }) }
             composable(PhoneRoutes.SETTINGS) { SettingsRoute(onNavigate = { nav.go(it) }) }
             composable(PhoneRoutes.KEYS) { ApiKeysRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.SOURCES) { MediaSourcesRoute(onBack = { nav.popBackStack() }) }
@@ -169,7 +193,7 @@ private fun PhoneMain(onOpenCarPreview: () -> Unit) {
         if (!chrome.immersive) PhoneBottomBar(
             items = listOf(
                 BottomItem(PhoneRoutes.HOME, stringResource(R.string.phone_tab_home), InnovaIcons.Home),
-                BottomItem(PhoneRoutes.MEDIA, stringResource(R.string.phone_tab_media), InnovaIcons.Media),
+                BottomItem(PhoneRoutes.VEHICLE, stringResource(R.string.phone_tab_vehicle), InnovaIcons.Car),
                 BottomItem(PhoneRoutes.TRIP, stringResource(R.string.phone_tab_trip), InnovaIcons.Trip),
                 BottomItem(PhoneRoutes.SETTINGS, stringResource(R.string.phone_tab_settings), InnovaIcons.Settings),
             ),

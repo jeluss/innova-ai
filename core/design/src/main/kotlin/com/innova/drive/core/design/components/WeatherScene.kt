@@ -248,9 +248,10 @@ fun WeatherScene(kind: SceneKind, modifier: Modifier = Modifier, landscape: Bool
  * bloom of the accent in the opposite corner. Static.
  */
 @Composable
-fun CarBackdrop(modifier: Modifier = Modifier) {
+fun CarBackdrop(modifier: Modifier = Modifier, wave: Boolean = true) {
     val accent = InnovaTheme.colors.primary
     val g = glassStyle
+    val showWave = wave
     Box(
         modifier.testTag("car_backdrop").drawWithCache {
             val base = Brush.verticalGradient(listOf(g.backdropTop, g.backdropBottom))
@@ -273,10 +274,12 @@ fun CarBackdrop(modifier: Modifier = Modifier) {
                 drawRect(base)
                 drawRect(light)
                 drawRect(bloom)
-                drawPath(wave, glow, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 36.dp.toPx(), cap = StrokeCap.Round))
-                drawPath(wave, glow, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round))
-                drawPath(wave, line, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round))
-                drawPath(wave2, line, alpha = 0.35f, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round))
+                if (showWave) {
+                    drawPath(wave, glow, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 36.dp.toPx(), cap = StrokeCap.Round))
+                    drawPath(wave, glow, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round))
+                    drawPath(wave, line, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round))
+                    drawPath(wave2, line, alpha = 0.35f, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round))
+                }
             }
         },
     )

@@ -1,6 +1,12 @@
 package com.innova.drive.ui.phone.home
 
 import com.innova.drive.ui.phone.components.QuietButton
+import com.innova.drive.core.design.components.innovaClickable
+import com.innova.drive.ui.phone.components.GlassTile
+import com.innova.drive.ui.phone.components.GlassTileGrid
+import com.innova.drive.ui.phone.components.PhoneCardShape
+import com.innova.drive.ui.phone.components.PhoneWeatherCard
+import com.innova.drive.ui.phone.components.phoneCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
@@ -126,6 +132,7 @@ fun HomeRoute(
         onWalkToCar = { p -> PhoneIntents.walkTo(context, p.location.latitude, p.location.longitude, p.note ?: parkedLabel) },
         onOpenYouTube = { MediaIntents.openYouTubeHome(context) != MediaIntents.YouTubeOpen.FAILED },
         external = external,
+        onOpenMaps = { PhoneIntents.openMaps(context) },
         externalControls = ExternalControls(
             onPlayPause = externalViewModel::playPause,
             onPrevious = externalViewModel::previous,
@@ -158,6 +165,11 @@ object HomeLinks {
     const val EARTHQUAKES = "home/earthquakes"
     const val TOLL = "home/toll"
     const val TV = "media/tv"
+    const val FUEL = "home/fuel"
+    const val WEATHER = "home/weather"
+    const val ALL = "home/all"
+    const val VEHICLE = "vehicle"
+    const val MAINTENANCE = "vehicle/maintenance"
 }
 
 /**
@@ -185,19 +197,42 @@ fun HomeScreen(
     /** Other apps' media session (Spotify, …): shown when INNOVA's own player is not playing. */
     external: ExternalNowPlaying = ExternalNowPlaying(),
     externalControls: ExternalControls = ExternalControls(),
+    /** Opens the map app (Navigasyon tile); false when none could be opened. */
+    onOpenMaps: () -> Boolean = { true },
 ) {
-    var youTubeFailed by rememberSaveable { mutableStateOf(false) }
-    val videoAllowed = state.safety?.videoAllowedOn(DisplayTarget.PHONE) ?: true
     PhoneScreen(
         title = stringResource(R.string.phone_tab_home),
         header = { HomeHeader(state) },
     ) {
-        item(key = "car") { CarStatus(state, onOpenCarPreview, onOpenCompat = { onNavigate(HomeLinks.COMPAT) }, Modifier.enterMotion(0)) }
+        item(key = "weather") {
+            HomeWeather(state.weather, onRefresh, onGrantLocation, onOpen = { onNavigate(HomeLinks.WEATHER) }, Modifier.padding(top = InnovaTheme.spacing.s).enterMotion(0))
+        }
+        item(key = "main_tiles") {
+            GlassTileGrid(
+                listOf(
+                    GlassTile("media", InnovaIcons.Media, stringResource(R.string.phone_home_tile_media), accent = true) { onNavigate(HomeLinks.MEDIA) },
+                    GlassTile("nav", InnovaIcons.Navigate, stringResource(R.string.phone_home_tile_nav), accent = true) { onOpenMaps() },
+                    GlassTile("fuel", InnovaIcons.Fuel, stringResource(R.string.phone_home_tile_fuel), accent = true) { onNavigate(HomeLinks.FUEL) },
+                    GlassTile("weather", InnovaIcons.Weather, stringResource(R.string.phone_home_tile_weather), accent = true) { onNavigate(HomeLinks.WEATHER) },
+                    GlassTile("trip", InnovaIcons.Trip, stringResource(R.string.phone_home_tile_trip), accent = true) { onNavigate(HomeLinks.TRIP) },
+                    GlassTile("all", InnovaIcons.AllApps, stringResource(R.string.phone_home_tile_all), accent = true) { onNavigate(HomeLinks.ALL) },
+                ),
+                Modifier.padding(top = InnovaTheme.spacing.m).enterMotion(1),
+            )
+        }
+        item(key = "car") {
+            CarStatus(
+                state,
+                onOpenCarPreview,
+                onOpenCompat = { onNavigate(HomeLinks.COMPAT) },
+                Modifier.padding(top = InnovaTheme.spacing.m).phoneCard().padding(horizontal = InnovaTheme.spacing.l, vertical = InnovaTheme.spacing.s).enterMotion(1),
+            )
+        }
         state.parked?.let { parked ->
             item(key = "parked") { ParkedCarCard(parked, onWalkToCar, Modifier.enterMotion(1)) }
         }
         item(key = "np") {
-            Column(Modifier.enterMotion(1)) {
+            Column(Modifier.enterMotion(2)) {
                 SectionTitle(stringResource(R.string.phone_np_title))
                 Spacer(Modifier.height(InnovaTheme.spacing.xs))
                 // Our player while it plays, else what Spotify (or another app) is playing, else idle.
@@ -222,35 +257,102 @@ fun HomeScreen(
         }
         item(key = "road_header") {
             SectionTitle(
-                stringResource(R.string.phone_home_on_the_road),
+                stringResource(R.string.phone_home_fuel),
                 trailing = { InnovaIconButton(InnovaIcons.Refresh, stringResource(R.string.phone_refresh), onRefresh, Modifier.testTag("home_refresh"), tint = InnovaTheme.colors.textSecondary, iconSize = InnovaTheme.sizes.iconSmall) },
             )
         }
         item(key = "road") {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).enterMotion(2)) {
-                FuelSummary(state.fuel, onRefresh, onGrantLocation, Modifier.weight(1f))
-                VerticalHairline(Modifier.padding(horizontal = InnovaTheme.spacing.l))
-                WeatherSummary(state.weather, onRefresh, onGrantLocation, Modifier.weight(1f))
-            }
+            FuelSummary(
+                state.fuel,
+                onRefresh,
+                onGrantLocation,
+                Modifier
+                    .fillMaxWidth()
+                    .phoneCard()
+                    .innovaClickable(shape = PhoneCardShape) { onNavigate(HomeLinks.FUEL) }
+                    .padding(InnovaTheme.spacing.l)
+                    .enterMotion(2),
+            )
         }
         item(key = "traffic") { traffic() }
-        item(key = "tiles_header") { SectionTitle(stringResource(R.string.phone_home_features)) }
+    }
+}
+
+/**
+ * Weather at the top of home: the sky card when ready (tap → weather screen); loading or the error card otherwise.
+ */
+@Composable
+private fun HomeWeather(state: UiState<WeatherReport>, onRetry: () -> Unit, onGrantLocation: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) = Column(modifier) {
+    Box(Modifier.fillMaxWidth().testTag("home_weather_card")) {
+        when (state) {
+            UiState.Loading -> Column(Modifier.fillMaxWidth().phoneCard().padding(InnovaTheme.spacing.l)) { InlineLoading() }
+            is UiState.Failed -> Column(Modifier.fillMaxWidth().phoneCard().padding(InnovaTheme.spacing.l)) { CardError(state.error, onRetry, onGrantLocation) }
+            is UiState.Ready -> {
+                val w = state.data
+                val hourly = w.hourly
+                val hi = hourly.take(24).maxOfOrNull { it.temperatureC }
+                val lo = hourly.take(24).minOfOrNull { it.temperatureC }
+                PhoneWeatherCard(
+                    scene = sceneOf(w),
+                    condition = w.current.condition,
+                    isDay = w.current.isDay,
+                    temperature = stringResource(R.string.phone_temp_c, w.current.temperatureC.roundToInt()),
+                    conditionLabel = weatherLabel(w.current.condition),
+                    place = w.placeName,
+                    onClick = onOpen,
+                    detail = if (hi != null && lo != null) stringResource(
+                        R.string.phone_weather_hilo,
+                        stringResource(R.string.phone_temp_c, hi.roundToInt()),
+                        stringResource(R.string.phone_temp_c, lo.roundToInt()),
+                    ) else null,
+                )
+            }
+        }
+    }
+    if (state is UiState.Ready && state.data.risk.icing >= RoadRiskLevel.MODERATE) {
+        StatusPill(stringResource(R.string.phone_home_icing_risk), AlertTone.WARNING, Modifier.padding(top = InnovaTheme.spacing.s))
+    }
+}
+
+@Composable
+fun AllFeaturesRoute(onBack: () -> Unit, onNavigate: (String) -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    AllFeaturesScreen(
+        onBack = onBack,
+        onNavigate = onNavigate,
+        videoAllowed = state.safety?.videoAllowedOn(DisplayTarget.PHONE) ?: true,
+        onOpenYouTube = { MediaIntents.openYouTubeHome(context) != MediaIntents.YouTubeOpen.FAILED },
+    )
+}
+
+/** Everything else the phone app offers ("Tümü"), as a glass tile grid. */
+@Composable
+fun AllFeaturesScreen(
+    onBack: () -> Unit,
+    onNavigate: (String) -> Unit,
+    videoAllowed: Boolean = true,
+    onOpenYouTube: () -> Boolean = { true },
+) {
+    var youTubeFailed by rememberSaveable { mutableStateOf(false) }
+    PhoneScreen(title = stringResource(R.string.phone_all_title), onBack = onBack) {
         item(key = "tiles") {
-            Column {
-                QuickTileGrid(
+            Column(Modifier.padding(top = InnovaTheme.spacing.s)) {
+                GlassTileGrid(
                     listOf(
-                        QuickTileSpec("youtube", InnovaIcons.YouTube, stringResource(R.string.phone_feat_youtube), locked = !videoAllowed) {
-                            youTubeFailed = !onOpenYouTube()
-                        },
-                        QuickTileSpec("tv", InnovaIcons.LiveTv, stringResource(R.string.phone_feat_tv)) { onNavigate(HomeLinks.TV) },
-                        QuickTileSpec("pharmacy", InnovaIcons.Pharmacy, stringResource(R.string.phone_feat_pharmacy)) { onNavigate(HomeLinks.PHARMACY) },
-                        QuickTileSpec("earthquakes", PhoneIcons.Earthquake, stringResource(R.string.phone_feat_quake)) { onNavigate(HomeLinks.EARTHQUAKES) },
-                        QuickTileSpec("toll", PhoneIcons.Toll, stringResource(R.string.phone_feat_toll)) { onNavigate(HomeLinks.TOLL) },
-                        QuickTileSpec("trip", InnovaIcons.Trip, stringResource(R.string.phone_feat_trip)) { onNavigate(HomeLinks.TRIP) },
-                        QuickTileSpec("sources", PhoneIcons.VideoLibrary, stringResource(R.string.phone_feat_sources)) { onNavigate(HomeLinks.SOURCES) },
-                        QuickTileSpec("diagnostics", PhoneIcons.Diagnostics, stringResource(R.string.phone_feat_diagnostics)) { onNavigate(HomeLinks.DIAGNOSTICS) },
+                        GlassTile("vehicles", InnovaIcons.Car, stringResource(R.string.phone_all_vehicles)) { onNavigate(HomeLinks.VEHICLE) },
+                        GlassTile("maintenance", PhoneIcons.Maintenance, stringResource(R.string.phone_all_maintenance)) { onNavigate(HomeLinks.MAINTENANCE) },
+                        GlassTile("fuel", InnovaIcons.Fuel, stringResource(R.string.phone_home_tile_fuel)) { onNavigate(HomeLinks.FUEL) },
+                        GlassTile("weather", InnovaIcons.Weather, stringResource(R.string.phone_home_tile_weather)) { onNavigate(HomeLinks.WEATHER) },
+                        GlassTile("trip", InnovaIcons.Trip, stringResource(R.string.phone_feat_trip)) { onNavigate(HomeLinks.TRIP) },
+                        GlassTile("toll", PhoneIcons.Toll, stringResource(R.string.phone_feat_toll)) { onNavigate(HomeLinks.TOLL) },
+                        GlassTile("youtube", InnovaIcons.YouTube, stringResource(R.string.phone_feat_youtube), locked = !videoAllowed) { youTubeFailed = !onOpenYouTube() },
+                        GlassTile("tv", InnovaIcons.LiveTv, stringResource(R.string.phone_feat_tv)) { onNavigate(HomeLinks.TV) },
+                        GlassTile("pharmacy", InnovaIcons.Pharmacy, stringResource(R.string.phone_feat_pharmacy)) { onNavigate(HomeLinks.PHARMACY) },
+                        GlassTile("earthquakes", PhoneIcons.Earthquake, stringResource(R.string.phone_feat_quake)) { onNavigate(HomeLinks.EARTHQUAKES) },
+                        GlassTile("sources", PhoneIcons.VideoLibrary, stringResource(R.string.phone_feat_sources)) { onNavigate(HomeLinks.SOURCES) },
+                        GlassTile("diagnostics", PhoneIcons.Diagnostics, stringResource(R.string.phone_feat_diagnostics)) { onNavigate(HomeLinks.DIAGNOSTICS) },
                     ),
-                    tileModifier = { Modifier.testTag("tile_${it.key}") },
                 )
                 if (youTubeFailed) {
                     Spacer(Modifier.height(InnovaTheme.spacing.m))
@@ -432,8 +534,7 @@ private fun ParkedCarCard(parked: ParkedLocation, onWalk: (ParkedLocation) -> Bo
     val zone = LocalPhoneZone.current
     val now = LocalPhoneClock.current.instant()
     var failed by rememberSaveable { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth().padding(top = InnovaTheme.spacing.s).testTag("home_parked_card")) {
-        PhoneHairline()
+    Column(modifier.fillMaxWidth().padding(top = InnovaTheme.spacing.m).phoneCard().padding(horizontal = InnovaTheme.spacing.l).testTag("home_parked_card")) {
         Row(Modifier.padding(top = InnovaTheme.spacing.l), verticalAlignment = Alignment.Top) {
             RowIcon(PhoneIcons.Parking, tint = colors.textSecondary)
             Spacer(Modifier.width(InnovaTheme.spacing.l))
@@ -470,6 +571,5 @@ private fun ParkedCarCard(parked: ParkedLocation, onWalk: (ParkedLocation) -> Bo
             }
         }
         Spacer(Modifier.height(InnovaTheme.spacing.s))
-        PhoneHairline()
     }
 }

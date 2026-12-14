@@ -250,6 +250,13 @@ Only `:ui:phone` changed (no core:design / ui:car edits).
   every tested size incl. CN7 (914×411, 700×480). Tests: `:ui:car` 343, `:ui:phone` 189, `:core:design` 19.
 - 🟡 Not verified on the real car (watch for stutter on the CN7; backdrop and scene are static to keep it cheap).
 
+## Phone v5 redesign (2026-12-14)
+- ✅ Glass phone theme after the user's reference (dark), new bottom nav (Ana Sayfa · Araç · Yolculuk · Ayarlar),
+  brand splash, home sky weather card + 3×2 tiles, "Tümü" screen.
+- ✅ New `:data:vehicle` (Backend): vehicles + maintenance in a JSON file on the phone (`VehicleStore`, 6 tests).
+- ✅ New phone screens: Araçlarım, Bakım, Yakıt (average / nearest / cheapest / cost calculator), Hava, Yolculuk tabs.
+- 🟡 Not verified on a real phone yet.
+
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work
    (Android Auto: :media/:car/:core:safety · Backend: core:network/settings/location + data:fuel/weather/traffic/places/trip/radio ·

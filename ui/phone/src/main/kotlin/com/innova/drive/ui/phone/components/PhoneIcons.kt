@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.AltRoute
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Toll
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.Add
@@ -87,6 +88,7 @@ object PhoneIcons {
     val Walk: ImageVector get() = Icons.AutoMirrored.Outlined.DirectionsWalk
     val Parking: ImageVector get() = Icons.Outlined.LocalParking
     val Toll: ImageVector get() = Icons.Outlined.Toll
+    val Maintenance: ImageVector get() = Icons.Outlined.Build
     val Motorway: ImageVector get() = Icons.Outlined.Route
     val SavedRoute: ImageVector get() = Icons.Outlined.AltRoute
     val Edit: ImageVector get() = Icons.Outlined.Edit

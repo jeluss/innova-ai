@@ -40,6 +40,7 @@ Google Maps is never re-implemented. Destinations are sent with `google.navigati
 | `:core:location` | Backend | Location provider (fused, fallback LocationManager), permission state. |
 | `:core:safety` | Android Auto | `SafetyController` implementation. |
 | `:data:fuel/weather/traffic/places/trip/radio` | Backend | Repositories + Room/cache. |
+| `:data:vehicle` | Backend | User's vehicles + maintenance records (JSON file on the phone). |
 | `:data:tv/youtube/spotify/localmedia` | Multimedia | IPTV/M3U/XMLTV, YouTube Data API, Spotify App Remote, SAF media. |
 | `:media` | Android Auto (service) / Multimedia (player details) | Media3 `MediaLibraryService`, ExoPlayer, browse tree. |
 | `:car` | Android Auto | Car App services, template screens, surface host. |
