@@ -25,8 +25,10 @@ Sideloaded builds: AA "Unknown sources" enables the media tier only; it does not
 (developer.android.com/training/cars/testing). Tiers 2/3 appear on a real car only when installed from Google Play
 (internal test track / internal app sharing). Documented in COMPATIBILITY.md.
 
-Google Maps is never re-implemented. Destinations are sent with `google.navigation:` intents (phone) or
-`CarContext.ACTION_NAVIGATE` with `geo:` URI (car). We never claim to read Maps' active route.
+Google Maps is never re-implemented or controlled. Destinations are sent with `google.navigation:` intents (phone) or
+`CarContext.ACTION_NAVIGATE` with `geo:` URI (car), and this path always stays available. We never claim to read
+Maps' active route. Since 2026-12-14 the phone also has INNOVA's own navigation on TomTom Orbis (user key, MapLibre
+map, docs/NAVIGATION.md); on the car screen INNOVA navigation is not offered until it is verified in a real car.
 
 ## 2. Modules and ownership
 
@@ -41,13 +43,19 @@ Google Maps is never re-implemented. Destinations are sent with `google.navigati
 | `:core:safety` | Android Auto | `SafetyController` implementation. |
 | `:data:fuel/weather/traffic/places/trip/radio` | Backend | Repositories + Room/cache. |
 | `:data:vehicle` | Backend | User's vehicles + maintenance records (JSON file on the phone). |
+| `:data:pharmacy/earthquake/speedlimit/toll` | Backend | Repositories + cache; `tools/toll/` generates `toll_tariffs.json`. |
 | `:data:tv/youtube/spotify/localmedia` | Multimedia | IPTV/M3U/XMLTV, YouTube Data API, Spotify App Remote, SAF media. |
-| `:media` | Android Auto (service) / Multimedia (player details) | Media3 `MediaLibraryService`, ExoPlayer, browse tree. |
+| `:media` | Android Auto (service) / Multimedia (player details) | Media3 `MediaLibraryService`, ExoPlayer, browse tree. File split: Multimedia owns `ResilientPlayer`, `StreamUrlResolver`, `IcyTitles`, `PlaybackErrors`, `ArtworkProvider`; everything else is Android Auto's. |
 | `:car` | Android Auto | Car App services, template screens, surface host. |
 | `:ui:car` | UI/UX | Car-screen Compose UI (landscape 800×480 … 1280×720), state holders. |
-| `:app` | UI/UX (phone UI) / Orchestrator (wiring) | Phone UI, onboarding, settings, Hilt app. |
+| `:ui:phone` | UI/UX | Phone Compose UI: onboarding, home, settings, media sources, Veri kaynakları. |
+| `:app` | Orchestrator (wiring) / UI/UX (app-level resources) | `MainActivity`, Hilt app, DI integration, workers. Phone screens live in `:ui:phone`. |
 
 Never edit a module you do not own; ask the orchestrator (write the request in your report).
+
+Cross-cutting specialists (`.claude/agents/`): `android-architecture-reviewer`, `release-auditor` and `qa-security-engineer`
+are read-only. `kotlin-compose-engineer` and `performance-optimizer` own no module; they edit only paths named in a
+written **LEASE** from the orchestrator while the owner is not editing those paths. Workflow: CLAUDE.md "Multi-agent workflow".
 
 ## 3. Code rules
 

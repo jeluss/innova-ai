@@ -257,6 +257,9 @@ Only `:ui:phone` changed (no core:design / ui:car edits).
 - ✅ New phone screens: Araçlarım, Bakım, Yakıt (average / nearest / cheapest / cost calculator), Hava, Yolculuk tabs.
 - 🟡 Not verified on a real phone yet.
 
+## Repository sync (2026-12-14)
+- ✅ Merged the PR base into the v5 branch; kept both data-module ownership rows in `ARCHITECTURE.md`.
+
 ## Speed limit, parked video, TomTom navigation (2026-12-14)
 - ✅ Speed limit no longer flickers on the same road: `SpeedLimitStabilizer` (hold ≤ 60 s / 1 km, 2-sample hysteresis
   for road changes, "—" for roads without data). 12 new tests. 🟡 not driven on a real road yet.
