@@ -129,7 +129,30 @@ internal fun HomeScreen(holders: CarStateHolders, playback: CarPlayback, nav: Ca
             maxWidth >= 1500.dp -> 0.55f
             else -> 0.64f
         }
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
+        if (glass && homeHeaderFits(maxWidth, maxHeight, InnovaTheme.sizes.minTouch)) {
+            val favorites by holders.weather.favorites.collectAsState()
+            // The header shows the speed limit itself on every tier that uses this layout.
+            val headerSign = sign ?: rememberSpeedSign(holders)
+            HomeHeaderLayout(
+                weather = weather,
+                fuel = bestFuel,
+                onRetryFuel = holders.home::refresh,
+                sign = headerSign,
+                favorites = favorites,
+                nav = nav,
+                media = { m ->
+                    HomeMedia(
+                        source = mediaSource,
+                        own = playbackState,
+                        playback = playback,
+                        external = holders.externalMedia,
+                        externalAccess = externalAccess,
+                        nav = nav,
+                        modifier = m,
+                    )
+                },
+            )
+        } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 HomeMedia(
                     source = mediaSource,
@@ -562,7 +585,7 @@ private fun WeatherGlance(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FuelGlance(state: UiState<BestFuel>, onClick: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+internal fun FuelGlance(state: UiState<BestFuel>, onClick: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier, smallPrice: Boolean = false) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     when (state) {
@@ -593,7 +616,7 @@ private fun FuelGlance(state: UiState<BestFuel>, onClick: () -> Unit, onRetry: (
                         // Number large and light, the unit smaller and dimmer (one text: "43,48 ₺").
                         Text(
                             priceAnnotated(price.pricePerLiter),
-                            style = type.numericLarge.copy(fontSize = type.headline.fontSize * 1.25f, lineHeight = type.headline.lineHeight * 1.2f),
+                            style = if (smallPrice) type.title else type.numericLarge.copy(fontSize = type.headline.fontSize * 1.25f, lineHeight = type.headline.lineHeight * 1.2f),
                             color = colors.textPrimary,
                             maxLines = 1,
                             softWrap = false,

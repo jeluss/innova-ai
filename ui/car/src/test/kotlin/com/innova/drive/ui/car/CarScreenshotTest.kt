@@ -1,5 +1,8 @@
 package com.innova.drive.ui.car
 
+import com.innova.drive.ui.car.fakes.FakeWeatherRepository
+import com.innova.drive.core.model.WeatherCondition
+import com.innova.drive.core.model.WeatherReport
 import com.innova.drive.ui.car.fakes.FakeSettingsRepository
 import com.innova.drive.core.model.AppSettings
 import com.innova.drive.core.model.AccentColor
@@ -71,12 +74,13 @@ class CarScreenshotTest {
         favorites: FakeFavorites = FakeFavorites(),
         reserved: Boolean = false,
         settings: AppSettings = AppSettings(),
+        weather: WeatherReport = TestData.weather,
     ) {
         val speed = if (sign) FakeSpeedLimitRepository(DataResult.Success(InfoTestData.reading(50), TestData.provenance)) else FakeSpeedLimitRepository()
         val safety = FakeSafetyController(if (parked) SafetyStates.parked else SafetyStates.moving)
         rule.setContent {
             TestCarApp(
-                fakeDeps(settings = FakeSettingsRepository(settings), safety = safety, speedLimit = speed, external = external, favorites = favorites),
+                fakeDeps(settings = FakeSettingsRepository(settings), weather = FakeWeatherRepository(DataResult.Success(weather, TestData.provenance)), safety = safety, speedLimit = speed, external = external, favorites = favorites),
                 nav,
                 if (playing) FakePlayback(samplePlaying()) else FakePlayback(),
                 showStatusClock = !reserved,
@@ -212,6 +216,17 @@ class CarScreenshotTest {
     @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeAccentRed_1280x720() = accent("home_accent_red_1280x720", CarSection.HOME, AccentColor.RED)
     @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeAccentYellow_1280x720() = accent("home_accent_yellow_1280x720", CarSection.HOME, AccentColor.YELLOW)
     @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeAccentGreen_1280x720() = accent("home_accent_green_1280x720", CarSection.HOME, AccentColor.GREEN)
+    /** Home header sky per weather (v5.3): golden hour, clear day, rain, clear night. */
+    private fun sky(name: String, condition: WeatherCondition, isDay: Boolean = true, sunset: java.time.LocalTime = TestData.weather.sunset!!, accent: AccentColor = AccentColor.BLUE) {
+        val w = TestData.weather.copy(current = TestData.weather.current.copy(condition = condition, isDay = isDay), sunset = sunset)
+        show(CarNavState(CarSection.HOME), sign = true, settings = AppSettings(accentColor = accent), weather = w)
+        capture(name)
+    }
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeSunset_1280x720() = sky("home_sky_sunset_1280x720", WeatherCondition.PARTLY_CLOUDY, sunset = java.time.LocalTime.of(14, 50), accent = AccentColor.AMBER)
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeClearDay_1280x720() = sky("home_sky_clear_1280x720", WeatherCondition.CLEAR)
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeRain_1280x720() = sky("home_sky_rain_1280x720", WeatherCondition.RAIN)
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeNight_1280x720() = sky("home_sky_night_1280x720", WeatherCondition.CLEAR, isDay = false, accent = AccentColor.PURPLE)
+    @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun homeSunset_800x480() = sky("home_sky_sunset_800x480", WeatherCondition.PARTLY_CLOUDY, sunset = java.time.LocalTime.of(14, 50), accent = AccentColor.AMBER)
     @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun homeAccentAmber_1280x720() = accent("home_accent_amber_1280x720", CarSection.HOME, AccentColor.AMBER)
     @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun fuelAccentGreen_1280x720() = accent("fuel_accent_green_1280x720", CarSection.FUEL, AccentColor.GREEN)
     @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun mediaAccentRed_1280x720() = accent("media_accent_red_1280x720", CarSection.MEDIA, AccentColor.RED)

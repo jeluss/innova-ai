@@ -29,6 +29,15 @@ glass tiles (icon over label). Missing artwork = accent light waves on navy inst
 (`GlassStyles` in Tokens.kt): Mavi night blue, Mor deep violet, Kırmızı bordeaux, Sarı dark amber, Yeşil emerald,
 Turuncu dark copper. `GlassContrastTest` keeps text and accent ≥ 4.5:1 on every backdrop, panel and row.
 
+
+**Home v5.3 (user reference, 2026-12-14).** Behind the Home header the current weather's sky with two mountain ridges
+(`HomeSkyBackdrop`), fading into the theme backdrop; golden hour (±1 h around sunset / sunrise, clear or partly cloudy)
+shows a sunset sky. Header: big clock + long Turkish date (+ speed limit when known) on the left; an illustrated
+`WeatherGlyph`, temperature, condition, today's high/low and place on the right (taps to Weather). Below: the media
+card (left, 54 %) and a column with the navigation card (Eve git → Google Maps when a home favourite exists, else
+Yakınımda) over a 2×2 grid: best fuel price, Trafik Durumu, Yakınımda, Tüm Uygulamalar. Short head units (CN7):
+the header gets one line for weather and navigation becomes a tile; below ~540×290 dp content the card layout stays.
+
 ## v4 — open, engineered (2026-12-12) — supersedes every conflicting rule further down
 
 User feedback: "arayüzü biraz daha modern ve teknolojik bi hale getirebilir miyiz, fazla box kullanmamaya çalış"; the

@@ -213,9 +213,20 @@ object SceneTokens {
     val sunGlow = Color(0x80FFB547)
     val moon = Color(0xFFEDE8DA)
     val rain = Color(0x66CFE3FF)
+    val sunsetCore = Color(0xFFFFC07A)
+    val sunsetGlow = Color(0x80E8702A)
+
+    // Weather glyph illustration (home header): sun, cloud with a soft underside, drops, flakes, moon.
+    val glyphSun = Color(0xFFFFC23D)
+    val glyphSunGlow = Color(0x66FFB020)
+    val glyphCloud = Color(0xFFF4F7FB)
+    val glyphCloudShade = Color(0xFFB9C4D3)
+    val glyphRain = Color(0xFF7FB8FF)
+    val glyphBolt = Color(0xFFFFD34D)
 
     fun palette(kind: SceneKind): ScenePalette = when (kind) {
         SceneKind.NEUTRAL -> ScenePalette(Color(0xFF1E232B), Color(0xFF14171C), Color(0xFF0B0B0C))
+        SceneKind.SUNSET -> ScenePalette(Color(0xFF141B33), Color(0xFF4A2F45), Color(0xFFB8592A), Color(0x80322436), 7, 0.45f)
         SceneKind.CLEAR_DAY -> ScenePalette(Color(0xFF1B4E86), Color(0xFF2B6299), Color(0xFF1A2230), Color(0x40FFFFFF), 3, 0.3f, sun = true)
         SceneKind.PARTLY_CLOUDY_DAY -> ScenePalette(Color(0xFF24507E), Color(0xFF2E4D6E), Color(0xFF161B23), Color(0x66DCE6F2), 6, 0.35f, sun = true)
         SceneKind.CLOUDY -> ScenePalette(Color(0xFF3A4555), Color(0xFF29303B), Color(0xFF14171C), Color(0x6BD2DCEB), 9, 0.4f)

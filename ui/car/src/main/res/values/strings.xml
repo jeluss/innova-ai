@@ -267,6 +267,15 @@
     <string name="car_duration_m">%1$d dk</string>
     <string name="car_temp">%1$d°</string>
     <string name="car_temp_c">%1$d°C</string>
+    <string name="car_home_hilo">Y: %1$s   D: %2$s</string>
+    <string name="car_home_nav_title">Navigasyon</string>
+    <string name="car_home_nav_home">Eve git</string>
+    <string name="car_home_nav_maps">Google Maps ile devam et</string>
+    <string name="car_home_nav_pick">Yakınımda bir yer seç</string>
+    <string name="car_home_nav_no_app">Navigasyon uygulaması açılamadı</string>
+    <string name="car_home_tile_fuel">Yakıt Fiyatları</string>
+    <string name="car_home_tile_traffic">Trafik Durumu</string>
+    <string name="car_home_tile_all">Tüm Uygulamalar</string>
     <string name="car_percent">%%%1$d</string>
     <string name="car_speed_kmh">%1$d km/sa</string>
     <string name="car_no_value">—</string>

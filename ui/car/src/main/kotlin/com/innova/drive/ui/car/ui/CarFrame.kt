@@ -1,5 +1,7 @@
 package com.innova.drive.ui.car.ui
 
+import com.innova.drive.core.design.components.isGoldenHour
+import com.innova.drive.core.design.components.HomeSkyBackdrop
 import com.innova.drive.core.design.components.sceneFor
 import com.innova.drive.core.design.components.SceneKind
 import com.innova.drive.core.design.components.InnovaGlass
@@ -276,9 +278,6 @@ internal fun CarFrame(
         holders.weather.weather.map { (it as? UiState.Ready)?.data?.current?.temperatureC?.roundToInt() }.distinctUntilChanged()
     }.collectAsState(initial = null)
     // v5: the Weather tab draws the sky of the current weather behind everything; reduced to the scene kind only.
-    val scene by remember(holders) {
-        holders.weather.weather.map { s -> (s as? UiState.Ready)?.data?.current?.let { sceneFor(it.condition, it.isDay) } ?: SceneKind.NEUTRAL }.distinctUntilChanged()
-    }.collectAsState(initial = SceneKind.NEUTRAL)
     val hasMedia by playback.rememberHasMedia()
     var toast by remember { mutableStateOf<String?>(null) }
     val focusManager = LocalFocusManager.current
@@ -324,16 +323,15 @@ internal fun CarFrame(
         BoxWithConstraints(modifier.fillMaxSize().background(colors.background)) {
             RecompositionProbe("frame")
             if (glass && !nav.immersive) {
-                val onWeather = nav.section == CarSection.WEATHER
-                if (motion.enabled) {
-                    androidx.compose.animation.Crossfade(targetState = if (onWeather) scene else null, animationSpec = tween(420), label = "backdrop") { k ->
-                        if (k != null) WeatherScene(k, Modifier.fillMaxSize()) else CarBackdrop(Modifier.fillMaxSize())
-                    }
-                } else if (onWeather) {
-                    WeatherScene(scene, Modifier.fillMaxSize())
-                } else {
-                    CarBackdrop(Modifier.fillMaxSize())
-                }
+                FrameBackdrop(
+                    kind = when {
+                        nav.section == CarSection.WEATHER -> BackdropKind.WEATHER
+                        nav.section == CarSection.HOME && !nav.allAppsOpen -> BackdropKind.HOME_SKY
+                        else -> BackdropKind.PLAIN
+                    },
+                    holders = holders,
+                    animate = motion.enabled,
+                )
             }
             InnovaGlass(glass) {
             val dir = LocalLayoutDirection.current
@@ -551,6 +549,38 @@ internal fun CarFrame(
             }
             }
         }
+    }
+}
+
+private enum class BackdropKind { PLAIN, HOME_SKY, WEATHER }
+
+/**
+ * v5 backdrop: the theme gradient everywhere, the current weather's sky (with mountains, fading out) behind the Home
+ * header, and the full sky on the Weather tab. Reads the weather and the minute clock in its own scope (golden hour
+ * → sunset sky), so neither recomposes the frame.
+ */
+@Composable
+private fun FrameBackdrop(kind: BackdropKind, holders: CarStateHolders, animate: Boolean) {
+    val weather by holders.weather.weather.collectAsState()
+    val report = (weather as? UiState.Ready)?.data
+    val now = carNow()
+    val zone = LocalCarZone.current
+    val scene = report?.current?.let { c ->
+        val local = (now ?: java.time.Instant.now()).atZone(zone).toLocalTime()
+        sceneFor(c.condition, c.isDay, goldenHour = isGoldenHour(local, report.sunrise, report.sunset))
+    } ?: SceneKind.NEUTRAL
+    val content: @Composable (Pair<BackdropKind, SceneKind>) -> Unit = { (k, s) ->
+        when (k) {
+            BackdropKind.WEATHER -> WeatherScene(s, Modifier.fillMaxSize())
+            BackdropKind.HOME_SKY -> HomeSkyBackdrop(s, Modifier.fillMaxSize())
+            BackdropKind.PLAIN -> CarBackdrop(Modifier.fillMaxSize())
+        }
+    }
+    val target = kind to (if (kind == BackdropKind.PLAIN) SceneKind.NEUTRAL else scene)
+    if (animate) {
+        androidx.compose.animation.Crossfade(targetState = target, animationSpec = tween(420), label = "backdrop") { content(it) }
+    } else {
+        content(target)
     }
 }
 

@@ -67,7 +67,7 @@ class CarImmersiveTest {
         val nav = CarNavState(CarSection.HOME)
         rule.setContent { TestCarApp(fakeDeps(safety = FakeSafetyController(SafetyStates.moving)), nav) }
         rule.waitForIdle()
-        rule.onNodeWithText("YouTube").performClick()
+        openYouTubeFromHome()
         rule.waitForIdle()
         assertEquals(CarSection.MEDIA, nav.section)
         assertEquals(MediaTab.YOUTUBE, nav.mediaTab)
@@ -81,7 +81,7 @@ class CarImmersiveTest {
         val nav = CarNavState(CarSection.HOME)
         rule.setContent { TestCarApp(fakeDeps(safety = FakeSafetyController(SafetyStates.parked)), nav) }
         rule.waitForIdle()
-        rule.onNodeWithText("YouTube").performClick()
+        openYouTubeFromHome()
         rule.waitForIdle()
         assertTrue(nav.youtubeKiosk)
         assertTrue(tagExists("yt_kiosk"))
@@ -173,4 +173,14 @@ class CarImmersiveTest {
 
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithContentDescriptionCompat(cd: String): Boolean =
         onAllNodes(androidx.compose.ui.test.hasContentDescription(cd), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    /** YouTube is a dock shortcut on short screens and lives under "Tüm Uygulamalar" / "Tümü" on the v5.3 home. */
+    private fun openYouTubeFromHome() {
+        if (rule.onAllNodesWithText("YouTube").fetchSemanticsNodes().isEmpty()) {
+            val all = listOf("Tüm Uygulamalar", "Tümü").first { rule.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithText(all).performClick()
+            rule.waitForIdle()
+        }
+        rule.onNodeWithText("YouTube").performClick()
+    }
 }

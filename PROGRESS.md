@@ -245,6 +245,9 @@ Only `:ui:phone` changed (no core:design / ui:car edits).
   default accent Mavi, glowing ring play button, accent-bordered selected rows, glass dock bar, Tümü tile grid,
   wave artwork fallback. Tests: `:ui:car` 334, `:ui:phone` 189, `:core:design` 17, `:core:settings` 12.
 - ✅ Accent picks the whole car theme (backdrop, glass, edge light) — `GlassStyles`, `GlassContrastTest`.
+- ✅ Home v5.3 after the user's reference: weather sky with mountains behind a big clock/date and illustrated weather,
+  media card, navigation card (home favourite → Maps), tiles with best fuel price; sunset sky at golden hour; fits
+  every tested size incl. CN7 (914×411, 700×480). Tests: `:ui:car` 343, `:ui:phone` 189, `:core:design` 19.
 - 🟡 Not verified on the real car (watch for stutter on the CN7; backdrop and scene are static to keep it cheap).
 
 ## Resume instructions (if the session is interrupted by usage limits)
