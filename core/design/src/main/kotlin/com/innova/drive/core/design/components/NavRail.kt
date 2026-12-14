@@ -1,5 +1,11 @@
 package com.innova.drive.core.design.components
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.border
+import com.innova.drive.core.design.theme.GlassTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -62,13 +68,25 @@ fun <K> NavRail(
     /** Item (hit box) size; the host passes 56 dp when the sections only fit as a compact rail. */
     itemSize: Dp = InnovaTheme.sizes.minTouch,
 ) {
+    val glass = LocalGlass.current
     BoxWithConstraints(
-        modifier
-            .width(InnovaTheme.sizes.navRailWidth)
-            .fillMaxHeight()
-            .background(InnovaTheme.colors.background)
-            // v4: the rail is separated from the content by one hairline, not by a different fill.
-            .hairlineEdge(LineEdge.END),
+        if (glass) {
+            // v5 car: a floating glass column with 8 dp margins, same total width as the v4 rail.
+            modifier
+                .width(InnovaTheme.sizes.navRailWidth)
+                .fillMaxHeight()
+                .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 4.dp)
+                .clip(GlassTokens.railShape)
+                .background(glassStyle.fill, GlassTokens.railShape)
+                .border(1.dp, glassStyle.stroke, GlassTokens.railShape)
+        } else {
+            modifier
+                .width(InnovaTheme.sizes.navRailWidth)
+                .fillMaxHeight()
+                .background(InnovaTheme.colors.background)
+                // v4: the rail is separated from the content by one hairline, not by a different fill.
+                .hairlineEdge(LineEdge.END)
+        },
     ) {
         val hit = itemSize
         val needed = hit * entries.size
@@ -77,7 +95,7 @@ fun <K> NavRail(
         Column(
             Modifier
                 .fillMaxHeight()
-                .width(InnovaTheme.sizes.navRailWidth)
+                .fillMaxWidth()
                 .focusRestorer()
                 .focusGroup()
                 .verticalScroll(rememberScrollState())
@@ -115,25 +133,34 @@ fun NavRailItem(
     size: Dp = InnovaTheme.sizes.minTouch,
 ) {
     val colors = InnovaTheme.colors
-    val shape = RoundedCornerShape(InnovaTheme.shapes.small)
+    val glass = LocalGlass.current
+    val shape = if (glass) GlassTokens.rowShape else RoundedCornerShape(InnovaTheme.shapes.small)
     val source = remember { MutableInteractionSource() }
     val visuals = rememberInteractionVisuals(source)
     val fill by animatedStateColor(
         when {
             visuals.pressed -> colors.surfacePressed
             visuals.focused -> colors.focusFill
+            // v5: the selected section sits in an accent-tinted tile with a soft glow behind its icon.
+            glass && selected -> colors.primary.copy(alpha = 0.18f)
             else -> colors.surfacePressed.copy(alpha = 0f)
         },
         "railFill",
     )
+    val glow by animatedStateColor(if (glass && selected) colors.primary.copy(alpha = 0.28f) else colors.primary.copy(alpha = 0f), "railGlow")
     val tint by animatedStateColor(if (selected) colors.primary else colors.textSecondary, "railTint")
     // The bar sits on the rail's edge, outside the (centred) item.
     val outset = ((InnovaTheme.sizes.navRailWidth - size) / 2).coerceAtLeast(0.dp)
+    val itemSize = if (glass) minOf(size, InnovaTheme.sizes.navRailWidth - 12.dp) else size
     Box(
         modifier
-            .size(size)
-            .selectionBar(selected, LineEdge.START, width = 3.dp, length = 0.5f, outset = outset)
+            .size(itemSize)
+            .then(if (glass) Modifier else Modifier.selectionBar(selected, LineEdge.START, width = 3.dp, length = 0.5f, outset = outset))
             .background(fill, shape)
+            .then(if (glass && selected) Modifier.border(1.dp, colors.primary.copy(alpha = 0.55f), shape) else Modifier)
+            .drawBehind {
+                if (glow.alpha > 0f) drawCircle(Brush.radialGradient(listOf(glow, Color.Transparent), center, this.size.minDimension * 0.55f))
+            }
             .focusRing(visuals.focused, shape)
             .clickable(interactionSource = source, indication = null, role = Role.Tab, onClick = onClick)
             .semantics {

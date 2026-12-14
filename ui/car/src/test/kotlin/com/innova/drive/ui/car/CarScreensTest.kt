@@ -212,7 +212,7 @@ class CarScreensTest {
         rule.setContent { TestCarApp(fakeDeps(), CarNavState(CarSection.HOME), FakePlayback(samplePlaying())) }
         rule.waitForIdle()
         assertTrue(exists(TestData.TRACK_TITLE))
-        assertTrue(exists("Trafik")) // 6th tile only on wide screens
+        assertTrue(exists("Trafik") || exists("Trafik Durumu")) // dock tile (v4) or home tile (v5.3)
     }
 
     @Test

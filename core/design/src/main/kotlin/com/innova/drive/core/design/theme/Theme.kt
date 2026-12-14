@@ -53,6 +53,7 @@ fun InnovaTheme(
         LocalInnovaSizes provides sizes,
         LocalInnovaTypography provides innovaTypography(textScale, car = surface == InnovaSurface.CAR),
         LocalInnovaMotion provides InnovaMotion(enabled = !reduceMotion),
+        LocalInnovaAccent provides accent,
     ) {
         MaterialTheme(colorScheme = material, content = content)
     }
@@ -74,6 +75,15 @@ fun InnovaCompactTier(compact: Boolean, textScale: Float = 1f, content: @Composa
         LocalInnovaTypography provides typography,
         content = content,
     )
+}
+
+/** The user's accent (also picks the car glass theme). */
+val LocalInnovaAccent = androidx.compose.runtime.staticCompositionLocalOf { AccentColor.AMBER }
+
+/** Replaces the colour tokens below this point (used by glass mode); everything else in the theme stays. */
+@Composable
+fun ProvideInnovaColors(colors: InnovaColors, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalInnovaColors provides colors, content = content)
 }
 
 /** Accessors: `InnovaTheme.colors.primary` etc. */

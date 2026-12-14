@@ -1,5 +1,43 @@
 # INNOVA Design Language
 
+## v5 — cam kokpit (2026-12-13) — car screen, dark theme; supersedes v4 where they conflict
+
+The user asked for a more premium, modern car UI. Phone and light theme stay v4.
+- **Backdrop**: every car screen sits on `CarBackdrop` (deep graphite gradient, soft light top-left, faint accent bloom
+  bottom-right). The **Weather tab** instead shows `WeatherScene` — the sky of the current weather (clear day with sun
+  glow, partly cloudy, cloudy, fog bands, rain, snow, storm, clear/cloudy night with moon and stars), chosen by
+  `sceneFor(condition, isDay)`. Scenes are static (drawn once, no animation) and end in a dark scrim for legibility.
+- **Glass**: raised surfaces are translucent graphite (`GlassTokens.fill`) with a 1 dp light edge and 20 dp corners
+  (`Modifier.glassPanel()`, `Panel(elevated)`, mini player). Home's media hero and glance column are glass cards.
+- **Rail**: a floating glass column (24 dp corners, 8 dp margins); the selected section is an accent-tinted 16 dp tile
+  with a soft accent glow behind the icon (no edge bar).
+- **Lists**: each `ListRow` is its own soft tile (white 7 %, 16 dp corners, 6 dp apart) instead of hairlines;
+  selected = accent tint + bar. **Tabs**: selected tab is a soft pill with a short accent underline.
+  **Dock / launcher**: `ShortcutItem`s are glass pills.
+- **Transitions**: new section fades in, rises 1/40 of its height and settles from 96 % scale (280 ms, decelerate);
+  the old one fades out in 140 ms. Reduced motion snaps, and the backdrop then switches without a crossfade.
+- Implementation: `InnovaGlass(enabled)` (car frame, dark theme only) swaps surface tokens; components check `LocalGlass`.
+
+**v5.1 "gece mavisi" (same day, user reference image).** Night-blue instead of graphite: backdrop #0C172B → #03060C
+with a cool light top-left and a signature **accent light wave** along the bottom (bright 1.5 dp line over wide faint
+glows); navy glass (`GlassTokens.fill` #0B1424 @ 72 %) with a cool #9DB8E8 edge; default accent **Mavi** (users keep
+their choice). Play/pause = glowing accent ring on dark glass with an accent glyph. Selected list row = accent border +
+12 % accent fill. Selected rail tile = 18 % accent + accent edge + glow. Home dock = one glass bar. Tümü = a grid of
+glass tiles (icon over label). Missing artwork = accent light waves on navy instead of a grey glyph tile.
+
+**Accent = whole theme (v5.2).** The car backdrop, glass panels and their edge light follow the accent
+(`GlassStyles` in Tokens.kt): Mavi night blue, Mor deep violet, Kırmızı bordeaux, Sarı dark amber, Yeşil emerald,
+Turuncu dark copper. `GlassContrastTest` keeps text and accent ≥ 4.5:1 on every backdrop, panel and row.
+
+
+**Home v5.3 (user reference, 2026-12-14).** Behind the Home header the current weather's sky with two mountain ridges
+(`HomeSkyBackdrop`), fading into the theme backdrop; golden hour (±1 h around sunset / sunrise, clear or partly cloudy)
+shows a sunset sky. Header: big clock + long Turkish date (+ speed limit when known) on the left; an illustrated
+`WeatherGlyph`, temperature, condition, today's high/low and place on the right (taps to Weather). Below: the media
+card (left, 54 %) and a column with the navigation card (Eve git → Google Maps when a home favourite exists, else
+Yakınımda) over a 2×2 grid: best fuel price, Trafik Durumu, Yakınımda, Tüm Uygulamalar. Short head units (CN7):
+the header gets one line for weather and navigation becomes a tile; below ~540×290 dp content the card layout stays.
+
 ## v4 — open, engineered (2026-12-12) — supersedes every conflicting rule further down
 
 User feedback: "arayüzü biraz daha modern ve teknolojik bi hale getirebilir miyiz, fazla box kullanmamaya çalış"; the
@@ -17,7 +55,7 @@ of Google Maps running beside us in Android Auto split screen. Red (`warning` #F
 only; `success` green only for true positives (on-duty pharmacy, open place). `AlertTone.INFO` is neutral grey.
 The focus ring is neutral white (dark) / near-black (light), never the accent.
 
-**User accent (2026-12-13).** Amber is the default; the user can pick another accent in Ayarlar → Görünüm ve dil →
+**User accent (2026-12-13).** Mavi is the default since v5.1 (was amber); the user can pick another accent in Ayarlar → Görünüm ve dil →
 Vurgu rengi (phone) or Ayarlar → Vurgu rengi (car): Mor #B794FF/#6A3FC0, Mavi #5AAEFF/#0B5CB0, Kırmızı #FF6B7D/#B4243A,
 Sarı #FFD23F/#735A00, Yeşil #4FD27F/#1B7339 (dark/light). Only `primary` / `primaryMuted` change (`withAccent` in
 Tokens.kt); greys, warning/danger red, success green and the neutral focus ring stay the same, and every accent passes
@@ -213,6 +251,23 @@ reach the screen.
 ## Phone app
 Not a copy of the car UI. Portrait, settings-centric. Same tokens, phone sizes. "Araç ekranı önizleme" hosts the
 car root. Data-source licences: Ayarlar › Hakkında › Veri kaynakları.
+
+### Phone v5 (2026-12-14, user reference "alttaki telefon ekranları")
+- Dark theme = glass: `InnovaGlass(isDark)` + `CarBackdrop(wave = false)` behind every screen; screens and the top
+  bar are transparent, content sits on `phoneCard()` (18 dp, glass fill + stroke; selected = accent border).
+  Light theme keeps the flat v4 look.
+- Bottom nav: Ana Sayfa · Araç · Yolculuk · Ayarlar (Medya opens from the home tile).
+- Ana Sayfa: brand header, sky weather card (`WeatherScene` + `WeatherGlyph`, Y/D from the next 24 h),
+  3×2 `GlassTileGrid` Medya · Navigasyon · Yakıt · Hava · Yolculuk · Tümü, then car status, parked car, now playing,
+  fuel card, traffic. "Tümü" holds every other feature (Araçlarım, Bakım, HGS/OGS, YouTube, TV, Eczane, Deprem…).
+- Araç: vehicle cards (active = accent border + check), add/edit dialog, Bakım summary row → Bakım list
+  ("5.000 km kaldı", "122 gün kaldı", "Gecikti"), add/edit with kind defaults, "Bugün yapıldı". Stored on the phone
+  (`:data:vehicle`, JSON file); nothing is invented — without odometer/interval the row says so.
+- Yolculuk: Özet (ring = this month vs last month, Sürüş Süresi, Ort. Hız, Mon–Sun bars) · Geçmiş · İstatistik.
+- Yakıt: average price for the active vehicle's fuel type (from nearby stations that list a price), En Yakın /
+  En Ucuz lists (tap → Maps), Yakıt Maliyeti Hesapla (vehicle consumption + average price prefilled).
+  No route-station list (no data source for it).
+- Hava: sky card, feels-like/humidity/wind, hourly strip.
 
 ## Performance (car)
 - Nothing per frame recomposes a screen. Ticking values are read where they are drawn: the progress line reads the

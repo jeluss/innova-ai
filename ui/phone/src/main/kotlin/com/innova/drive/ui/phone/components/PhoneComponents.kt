@@ -1,5 +1,7 @@
 package com.innova.drive.ui.phone.components
 
+import com.innova.drive.core.design.components.glassStyle
+import com.innova.drive.core.design.components.LocalGlass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -96,7 +98,7 @@ fun PhoneTopBar(
     Row(
         modifier
             .fillMaxWidth()
-            .background(colors.background)
+            .background(if (LocalGlass.current) Color.Transparent else colors.background)
             .statusBarsPadding()
             .heightIn(min = 64.dp)
             .padding(
@@ -142,7 +144,7 @@ fun PhoneScreen(
     content: LazyListScope.() -> Unit,
 ) {
     EntranceScope {
-        Column(modifier.fillMaxSize().background(InnovaTheme.colors.background)) {
+        Column(modifier.fillMaxSize().background(if (LocalGlass.current) Color.Transparent else InnovaTheme.colors.background)) {
             if (header != null) header() else PhoneTopBar(title, onBack = onBack, subtitle = subtitle, actions = actions)
             Box(Modifier.fillMaxWidth().weight(1f).imePadding(), contentAlignment = Alignment.TopCenter) {
                 LazyColumn(
@@ -168,8 +170,10 @@ data class BottomItem<K>(val key: K, val label: String, val icon: ImageVector)
 @Composable
 fun <K> PhoneBottomBar(items: List<BottomItem<K>>, selected: K?, onSelect: (K) -> Unit, modifier: Modifier = Modifier) {
     val colors = InnovaTheme.colors
-    Column(modifier.fillMaxWidth().background(colors.background)) {
-        PhoneHairline()
+    val glass = LocalGlass.current
+    // v5 (glass): a translucent bar with a light top edge; selected = accent icon + label.
+    Column(modifier.fillMaxWidth().background(if (glass) glassStyle.fillStrong else colors.background)) {
+        if (glass) Box(Modifier.fillMaxWidth().height(1.dp).background(glassStyle.stroke)) else PhoneHairline()
         Row(
             Modifier.fillMaxWidth().navigationBarsPadding().height(64.dp).padding(horizontal = InnovaTheme.spacing.s),
             verticalAlignment = Alignment.CenterVertically,
@@ -198,12 +202,13 @@ fun <K> PhoneBottomBar(items: List<BottomItem<K>>, selected: K?, onSelect: (K) -
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(item.icon, null, tint = if (isSelected) colors.textPrimary else colors.textTertiary, modifier = Modifier.size(22.dp))
+                    val on = if (glass) colors.primary else colors.textPrimary
+                    Icon(item.icon, null, tint = if (isSelected) on else colors.textTertiary, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.height(InnovaTheme.spacing.xs))
                     Text(
                         item.label,
                         style = PhoneTheme.typography.caption.copy(fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal),
-                        color = if (isSelected) colors.textPrimary else colors.textSecondary,
+                        color = if (isSelected) on else colors.textSecondary,
                         maxLines = 1,
                     )
                 }
@@ -234,7 +239,8 @@ fun SettingsGroup(
                     .semantics { heading() },
             )
         }
-        Column(Modifier.fillMaxWidth(), content = content)
+        // v5 (glass): the group's rows sit in one glass card.
+        Column(if (LocalGlass.current) Modifier.fillMaxWidth().phoneCard().padding(horizontal = 16.dp) else Modifier.fillMaxWidth(), content = content)
         if (footer != null) {
             Text(
                 footer,

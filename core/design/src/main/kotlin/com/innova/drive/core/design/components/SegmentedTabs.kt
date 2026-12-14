@@ -1,5 +1,6 @@
 package com.innova.drive.core.design.components
 
+import com.innova.drive.core.design.theme.GlassTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -69,7 +70,8 @@ fun <K> SegmentedTabs(
             maxOf(minTouch, text + icon + badge + hPad * 2 + 2.dp)
         }
     }
-    BoxWithConstraints(modifier.fillMaxWidth().hairlineEdge(LineEdge.BOTTOM)) {
+    val glass = LocalGlass.current
+    BoxWithConstraints(if (glass) modifier.fillMaxWidth() else modifier.fillMaxWidth().hairlineEdge(LineEdge.BOTTOM)) {
         val total = natural.fold(0.dp) { acc, w -> acc + w }
         val row = Modifier.fillMaxWidth().height(minTouch)
         Row(
@@ -102,9 +104,12 @@ private fun <K> TextTab(tab: SegmentedTab<K>, selected: Boolean, hPad: Dp, onCli
         },
         "tabFill",
     )
+    val glass = LocalGlass.current
     val text by animatedStateColor(if (selected) colors.textPrimary else colors.textSecondary, "tabText")
     val icon by animatedStateColor(if (selected) colors.primary else colors.textSecondary, "tabIcon")
+    // v5 car: the selected tab is a soft pill with a short accent underline; v4: accent bar on the hairline.
     val bar by animatedStateColor(if (selected) colors.primary else colors.primary.copy(alpha = 0f), "tabBar")
+    val pill by animatedStateColor(if (glass && selected) glassStyle.pill else glassStyle.pill.copy(alpha = 0f), "tabPill")
     Box(
         modifier
             .height(InnovaTheme.sizes.minTouch)
@@ -114,7 +119,7 @@ private fun <K> TextTab(tab: SegmentedTab<K>, selected: Boolean, hPad: Dp, onCli
             .drawBehind {
                 if (bar.alpha > 0f) {
                     val h = 3.dp.toPx()
-                    val inset = hPad.toPx()
+                    val inset = if (glass) size.width * 0.3f else hPad.toPx()
                     drawRect(bar, topLeft = Offset(inset, size.height - h), size = Size((size.width - inset * 2).coerceAtLeast(0f), h))
                 }
             },
@@ -124,7 +129,8 @@ private fun <K> TextTab(tab: SegmentedTab<K>, selected: Boolean, hPad: Dp, onCli
             Modifier
                 .fillMaxWidth()
                 .height(InnovaTheme.sizes.pill)
-                .background(fill, shape)
+                .background(pill, if (glass) GlassTokens.rowShape else shape)
+                .background(fill, if (glass) GlassTokens.rowShape else shape)
                 .focusRing(visuals.focused, shape)
                 .padding(horizontal = hPad),
             verticalAlignment = Alignment.CenterVertically,

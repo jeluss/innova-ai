@@ -226,6 +226,7 @@ class PhoneScreensTest {
         val trips = FakeTripRepository()
         val vm = TripViewModel(trips, FakeSettingsRepository())
         rule.setContent { PhoneTestTheme { TripRoute(viewModel = vm) } }
+        rule.onNodeWithText("Geçmiş").performClick()
         rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("delete_history"))
         rule.onNodeWithTag("delete_history").performClick()
         rule.onNodeWithText("Vazgeç").performClick()

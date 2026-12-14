@@ -234,6 +234,32 @@ Only `:ui:phone` changed (no core:design / ui:car edits).
 - ✅ Screenshots: `docs/screenshots/car/*accent*`, `docs/screenshots/phone/*accent*`, settings re-rendered.
 - 🟡 Not verified on a real phone / car.
 
+## Design v5 "cam kokpit" — car screen (2026-12-13)
+- ✅ Chosen by the user from three directions (design canvas). Weather-adaptive sky only on the Weather tab.
+- ✅ `:core:design`: `WeatherScene` + `sceneFor()`, `CarBackdrop`, `GlassTokens` / `SceneTokens`, `InnovaGlass` /
+  `LocalGlass` / `glassPanel()`, `ProvideInnovaColors`; glass variants of NavRail, ListRow, SegmentedTabs, ShortcutItem, Panel.
+- ✅ `:ui:car`: frame backdrop (crossfade to the weather scene on the Weather tab), new section transition, glass
+  Home cards and dock, glass Weather cards with a larger temperature.
+- ✅ Tests green: `:ui:car` 334, `:ui:phone` 189, `:core:design` 17. Car screenshots re-rendered (`docs/screenshots/car/`).
+- ✅ v5.1 "gece mavisi" after the user's reference image: night-blue backdrop with accent light wave, navy glass,
+  default accent Mavi, glowing ring play button, accent-bordered selected rows, glass dock bar, Tümü tile grid,
+  wave artwork fallback. Tests: `:ui:car` 334, `:ui:phone` 189, `:core:design` 17, `:core:settings` 12.
+- ✅ Accent picks the whole car theme (backdrop, glass, edge light) — `GlassStyles`, `GlassContrastTest`.
+- ✅ Home v5.3 after the user's reference: weather sky with mountains behind a big clock/date and illustrated weather,
+  media card, navigation card (home favourite → Maps), tiles with best fuel price; sunset sky at golden hour; fits
+  every tested size incl. CN7 (914×411, 700×480). Tests: `:ui:car` 343, `:ui:phone` 189, `:core:design` 19.
+- 🟡 Not verified on the real car (watch for stutter on the CN7; backdrop and scene are static to keep it cheap).
+
+## Phone v5 redesign (2026-12-14)
+- ✅ Glass phone theme after the user's reference (dark), new bottom nav (Ana Sayfa · Araç · Yolculuk · Ayarlar),
+  brand splash, home sky weather card + 3×2 tiles, "Tümü" screen.
+- ✅ New `:data:vehicle` (Backend): vehicles + maintenance in a JSON file on the phone (`VehicleStore`, 6 tests).
+- ✅ New phone screens: Araçlarım, Bakım, Yakıt (average / nearest / cheapest / cost calculator), Hava, Yolculuk tabs.
+- 🟡 Not verified on a real phone yet.
+
+## Repository sync (2026-12-14)
+- ✅ Merged the PR base into the v5 branch; kept both data-module ownership rows in `ARCHITECTURE.md`.
+
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work
    (Android Auto: :media/:car/:core:safety · Backend: core:network/settings/location + data:fuel/weather/traffic/places/trip/radio ·

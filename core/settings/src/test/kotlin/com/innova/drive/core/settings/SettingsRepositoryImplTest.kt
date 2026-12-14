@@ -98,7 +98,7 @@ class SettingsRepositoryImplTest {
         }
         val s = SettingsRepositoryImpl(ds).settings.first()
         assertEquals(ThemeMode.AUTO, s.themeMode)
-        assertEquals(AccentColor.AMBER, s.accentColor)
+        assertEquals(AccentColor.BLUE, s.accentColor)
         assertEquals(FuelType.GASOLINE, s.defaultFuelType)
         assertEquals(6.5, s.consumptionLPer100Km, 0.0)
     }

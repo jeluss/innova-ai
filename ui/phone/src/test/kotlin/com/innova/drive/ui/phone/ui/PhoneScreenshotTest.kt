@@ -95,6 +95,9 @@ import com.innova.drive.ui.phone.video.VideoGate
 import com.innova.drive.ui.phone.video.YouTubeRoute
 import com.innova.drive.ui.phone.video.YouTubeViewModel
 import java.io.File
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -389,6 +392,62 @@ class PhoneScreenshotTest {
         val vm = DiagnosticsViewModel(FakeEnvironment(apps = TestData.apps), FakeSecretStore(), FakeSafetyController(), FakeSpotifyController())
         rule.setContent { PhoneTestTheme { DiagnosticsRoute(onBack = {}, viewModel = vm) } }
         capture("diagnostics")
+    }
+
+    // ---------------- v5 screens
+
+    @Test fun splash() {
+        rule.setContent { PhoneTestTheme { com.innova.drive.ui.phone.components.BrandSplash("Akıllı Sürüş Asistanı", Modifier.fillMaxSize()) } }
+        capture("v5_splash")
+    }
+
+    @Test fun vehicles() {
+        val vm = com.innova.drive.ui.phone.vehicle.VehicleViewModel(com.innova.drive.ui.phone.fakes.FakeVehicleRepository())
+        rule.setContent { PhoneTestTheme { com.innova.drive.ui.phone.vehicle.VehiclesRoute(onOpenMaintenance = {}, viewModel = vm) } }
+        capture("v5_vehicles")
+    }
+
+    @Test fun maintenance() {
+        val vm = com.innova.drive.ui.phone.vehicle.VehicleViewModel(com.innova.drive.ui.phone.fakes.FakeVehicleRepository())
+        rule.setContent { PhoneTestTheme { com.innova.drive.ui.phone.vehicle.MaintenanceRoute(onBack = {}, viewModel = vm) } }
+        capture("v5_maintenance")
+    }
+
+    @Test fun fuel() {
+        val o = com.innova.drive.ui.phone.fuel.fuelOverview(TestData.stations, FuelType.GASOLINE)
+        rule.setContent {
+            PhoneTestTheme { com.innova.drive.ui.phone.fuel.FuelScreen(com.innova.drive.ui.phone.fuel.FuelUiState(UiState.Ready(o, TestData.provenance), 6.8), {}, {}, {}, { true }) }
+        }
+        capture("v5_fuel")
+    }
+
+    @Test fun weather() {
+        val hourly = (0 until 12).map { i ->
+            com.innova.drive.core.model.HourlyForecast(TestData.now.plusSeconds(3_600L * i), 3.0 + i % 4, if (i in 4..6) 60 else 10, null, null,
+                if (i in 4..6) com.innova.drive.core.model.WeatherCondition.RAIN else com.innova.drive.core.model.WeatherCondition.CLOUDY)
+        }
+        val w = TestData.weather.copy(hourly = hourly)
+        rule.setContent { PhoneTestTheme { com.innova.drive.ui.phone.home.WeatherScreen(UiState.Ready(w, TestData.provenance), {}, {}, {}) } }
+        capture("v5_weather")
+    }
+
+    @Test fun allFeatures() {
+        rule.setContent { PhoneTestTheme { com.innova.drive.ui.phone.home.AllFeaturesScreen({}, {}) } }
+        capture("v5_all")
+    }
+
+    @Test fun trip_stats() {
+        val vm = TripViewModel(FakeTripRepository(), FakeSettingsRepository())
+        rule.setContent { PhoneTestTheme { TripRoute(viewModel = vm) } }
+        rule.onNodeWithText("İstatistik").performClick()
+        capture("trip_stats")
+    }
+
+    @Test fun trip_history() {
+        val vm = TripViewModel(FakeTripRepository(), FakeSettingsRepository())
+        rule.setContent { PhoneTestTheme { TripRoute(viewModel = vm) } }
+        rule.onNodeWithText("Geçmiş").performClick()
+        capture("trip_history")
     }
 }
 

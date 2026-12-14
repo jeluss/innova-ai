@@ -12,7 +12,7 @@ enum class MediaSource { RADIO, LOCAL, SPOTIFY, TV, YOUTUBE }
 data class AppSettings(
     val languageTag: String = "tr",
     val themeMode: ThemeMode = ThemeMode.AUTO,
-    val accentColor: AccentColor = AccentColor.AMBER,
+    val accentColor: AccentColor = AccentColor.BLUE,
     val defaultFuelType: FuelType = FuelType.GASOLINE,
     val fuelSort: FuelSort = FuelSort.NEAREST,
     val preferredBrands: Set<String> = emptySet(),

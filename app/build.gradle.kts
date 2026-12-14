@@ -75,6 +75,7 @@ dependencies {
     implementation(project(":data:earthquake"))
     implementation(project(":data:speedlimit"))
     implementation(project(":data:toll"))
+    implementation(project(":data:vehicle"))
     implementation(libs.androidx.work.runtime)
     implementation(project(":media"))
     implementation(project(":car"))

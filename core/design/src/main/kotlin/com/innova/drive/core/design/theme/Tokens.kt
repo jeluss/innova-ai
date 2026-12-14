@@ -5,6 +5,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.innova.drive.core.design.components.SceneKind
 import com.innova.drive.core.model.AccentColor
 
 /**
@@ -132,6 +134,109 @@ fun InnovaColors.withAccent(accent: AccentColor): InnovaColors {
     if (accent == AccentColor.AMBER) return this
     val c = accentColorFor(accent, isDark)
     return copy(primary = c, primaryMuted = c.copy(alpha = primaryMuted.alpha))
+}
+
+/**
+ * v5 "cam kokpit" glass surfaces (car, dark theme): translucent graphite over the weather scene with a light 1 dp
+ * edge. Fills are dark enough that `textPrimary` / `textSecondary` keep ≥ 4.5:1 over the brightest scene
+ * (`GlassContrastTest`).
+ */
+object GlassTokens {
+    val pressed = Color(0x33FFFFFF)
+    val shape = RoundedCornerShape(20.dp)
+    /** List rows / dock pills: 16 dp corners, 6 dp apart (no hairlines). */
+    val rowShape = RoundedCornerShape(16.dp)
+    val railShape = RoundedCornerShape(24.dp)
+}
+
+/**
+ * Colours of the v5 car glass theme for one accent (Ayarlar → Vurgu rengi): the backdrop, the glass panels and their
+ * light edge all take the accent's hue, so each accent is a whole theme (Mavi = night blue, Mor = deep violet,
+ * Kırmızı = bordeaux, Sarı = dark amber, Yeşil = emerald, Turuncu = dark copper). Backdrops are very dark, so text
+ * contrast is the same as on the v4 background (`GlassContrastTest`).
+ */
+@Immutable
+data class GlassStyle(
+    /** Panel fill (≈ 72 % opaque). */
+    val fill: Color,
+    val fillStrong: Color,
+    /** Edge light colour; strokes, hairlines, rows and pills are this at low alpha. */
+    val edge: Color,
+    val backdropTop: Color,
+    val backdropBottom: Color,
+) {
+    val stroke: Color get() = edge.copy(alpha = 0.20f)
+    val hairline: Color get() = edge.copy(alpha = 0.12f)
+    val row: Color get() = edge.copy(alpha = 0.08f)
+    val pill: Color get() = edge.copy(alpha = 0.12f)
+    /** Soft light from the top left of the backdrop. */
+    val backdropLight: Color get() = edge.copy(alpha = 0.10f)
+    /** Fallback artwork base (opaque). */
+    val artworkBase: Color get() = fill.copy(alpha = 1f)
+}
+
+val GlassStyles: Map<AccentColor, GlassStyle> = mapOf(
+    AccentColor.BLUE to GlassStyle(Color(0xB80B1424), Color(0xCC0F1A2E), Color(0xFF9DB8E8), Color(0xFF0C172B), Color(0xFF03060C)),
+    AccentColor.PURPLE to GlassStyle(Color(0xB8130E24), Color(0xCC1A1330), Color(0xFFB9A8EC), Color(0xFF1A1232), Color(0xFF06040E)),
+    AccentColor.RED to GlassStyle(Color(0xB81E0B12), Color(0xCC28101A), Color(0xFFECA8B4), Color(0xFF2A0F19), Color(0xFF0C0306)),
+    AccentColor.YELLOW to GlassStyle(Color(0xB81B160A), Color(0xCC241D0D), Color(0xFFE8D9A6), Color(0xFF241D0B), Color(0xFF0A0803)),
+    AccentColor.GREEN to GlassStyle(Color(0xB80A1C14), Color(0xCC0F261B), Color(0xFFA6E8C6), Color(0xFF0B2419), Color(0xFF030A07)),
+    AccentColor.AMBER to GlassStyle(Color(0xB81D1208), Color(0xCC27190B), Color(0xFFE8C6A6), Color(0xFF27170A), Color(0xFF0B0603)),
+)
+
+fun glassStyleFor(accent: AccentColor): GlassStyle = GlassStyles.getValue(accent)
+
+/** Sky colours of one [SceneKind]. */
+@Immutable
+data class ScenePalette(
+    val top: Color,
+    val middle: Color,
+    val bottom: Color,
+    val cloud: Color = Color.Transparent,
+    val cloudCount: Int = 0,
+    /** Fraction of the height the clouds are spread over (from the top). */
+    val cloudBand: Float = 0.35f,
+    val sun: Boolean = false,
+    val moon: Boolean = false,
+    /** Strength of stars / snowflakes. */
+    val dotAlpha: Float = 1f,
+)
+
+/**
+ * Weather scenes behind the car UI. Deliberately deep, desaturated skies: they set the mood without competing with
+ * the content, and white text stays legible on them even before the glass panels and the scrim.
+ */
+object SceneTokens {
+    val scrim = Color(0xB3000000)
+    val sideScrim = Color(0x66000000)
+    val sunCore = Color(0xFFFFF1C9)
+    val sunGlow = Color(0x80FFB547)
+    val moon = Color(0xFFEDE8DA)
+    val rain = Color(0x66CFE3FF)
+    val sunsetCore = Color(0xFFFFC07A)
+    val sunsetGlow = Color(0x80E8702A)
+
+    // Weather glyph illustration (home header): sun, cloud with a soft underside, drops, flakes, moon.
+    val glyphSun = Color(0xFFFFC23D)
+    val glyphSunGlow = Color(0x66FFB020)
+    val glyphCloud = Color(0xFFF4F7FB)
+    val glyphCloudShade = Color(0xFFB9C4D3)
+    val glyphRain = Color(0xFF7FB8FF)
+    val glyphBolt = Color(0xFFFFD34D)
+
+    fun palette(kind: SceneKind): ScenePalette = when (kind) {
+        SceneKind.NEUTRAL -> ScenePalette(Color(0xFF1E232B), Color(0xFF14171C), Color(0xFF0B0B0C))
+        SceneKind.SUNSET -> ScenePalette(Color(0xFF141B33), Color(0xFF4A2F45), Color(0xFFB8592A), Color(0x80322436), 7, 0.45f)
+        SceneKind.CLEAR_DAY -> ScenePalette(Color(0xFF1B4E86), Color(0xFF2B6299), Color(0xFF1A2230), Color(0x40FFFFFF), 3, 0.3f, sun = true)
+        SceneKind.PARTLY_CLOUDY_DAY -> ScenePalette(Color(0xFF24507E), Color(0xFF2E4D6E), Color(0xFF161B23), Color(0x66DCE6F2), 6, 0.35f, sun = true)
+        SceneKind.CLOUDY -> ScenePalette(Color(0xFF3A4555), Color(0xFF29303B), Color(0xFF14171C), Color(0x6BD2DCEB), 9, 0.4f)
+        SceneKind.FOG -> ScenePalette(Color(0xFF4A515B), Color(0xFF353A42), Color(0xFF181A1E), Color(0x33E6E9EE))
+        SceneKind.RAIN -> ScenePalette(Color(0xFF26303D), Color(0xFF1B222B), Color(0xFF0F1318), Color(0x807A8799), 9, 0.35f)
+        SceneKind.SNOW -> ScenePalette(Color(0xFF4F5D70), Color(0xFF36404E), Color(0xFF1C2129), Color(0x66E6ECF5), 7, 0.35f, dotAlpha = 0.85f)
+        SceneKind.STORM -> ScenePalette(Color(0xFF1E2230), Color(0xFF151824), Color(0xFF0A0B10), Color(0x80525A70), 10, 0.4f)
+        SceneKind.CLEAR_NIGHT -> ScenePalette(Color(0xFF070B1D), Color(0xFF111938), Color(0xFF0C0E18), moon = true, dotAlpha = 0.9f)
+        SceneKind.CLOUDY_NIGHT -> ScenePalette(Color(0xFF0D1224), Color(0xFF151B30), Color(0xFF0B0C12), Color(0x4D5A6584), 6, 0.35f, moon = true, dotAlpha = 0.5f)
+    }
 }
 
 /**

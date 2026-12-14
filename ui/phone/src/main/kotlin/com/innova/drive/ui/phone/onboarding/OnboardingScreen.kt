@@ -1,5 +1,7 @@
 package com.innova.drive.ui.phone.onboarding
 
+import com.innova.drive.ui.phone.components.BrandSplash
+import com.innova.drive.core.design.components.LocalGlass
 import com.innova.drive.ui.phone.components.TextActions
 import com.innova.drive.ui.phone.components.QuietButton
 import com.innova.drive.ui.phone.components.PhoneTheme
@@ -125,7 +127,7 @@ fun OnboardingFlow(viewModel: OnboardingViewModel, platform: OnboardingPlatformA
     val listState = rememberLazyListState()
     LaunchedEffect(step) { listState.scrollToItem(0) }
 
-    Column(Modifier.fillMaxSize().background(InnovaTheme.colors.background)) {
+    Column(Modifier.fillMaxSize().background(if (LocalGlass.current) androidx.compose.ui.graphics.Color.Transparent else InnovaTheme.colors.background)) {
         Box(Modifier.fillMaxWidth().weight(1f).imePadding(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 state = listState,
@@ -133,6 +135,9 @@ fun OnboardingFlow(viewModel: OnboardingViewModel, platform: OnboardingPlatformA
                 contentPadding = PaddingValues(start = PhoneTheme.gutter, end = PhoneTheme.gutter, bottom = InnovaTheme.spacing.xl),
                 verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
             ) {
+                if (step == OnboardingStep.WELCOME) {
+                    item(key = "brand") { BrandSplash(stringResource(R.string.phone_brand_tagline)) }
+                }
                 item(key = "header") { StepHeader(step, total) }
                 when (step) {
                     OnboardingStep.WELCOME -> welcomeStep(state, viewModel)
@@ -201,7 +206,7 @@ private fun StepHeader(step: OnboardingStep, total: Int) {
 @Composable
 private fun Footer(state: OnboardingUiState, onBack: () -> Unit, onNext: () -> Unit, onFinish: () -> Unit) {
     val colors = InnovaTheme.colors
-    Column(Modifier.fillMaxWidth().background(colors.background)) {
+    Column(Modifier.fillMaxWidth().background(if (LocalGlass.current) com.innova.drive.core.design.components.glassStyle.fillStrong else colors.background)) {
         com.innova.drive.ui.phone.components.PhoneHairline()
         Box(Modifier.fillMaxWidth().navigationBarsPadding(), contentAlignment = Alignment.Center) {
             Row(

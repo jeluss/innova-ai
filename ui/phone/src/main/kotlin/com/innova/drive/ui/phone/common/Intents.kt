@@ -102,6 +102,20 @@ object PhoneIntents {
         return start(context, Intent(Intent.ACTION_VIEW, Uri.parse(geo)))
     }
 
+    /** Driving navigation to [lat],[lon] in Google Maps, falling back to a `geo:` pin in any map app. */
+    fun driveTo(context: Context, lat: Double, lon: Double, label: String): Boolean {
+        val maps = Intent(Intent.ACTION_VIEW, Uri.parse(String.format(java.util.Locale.US, "google.navigation:q=%.6f,%.6f", lat, lon))).setPackage(MAPS_PACKAGE)
+        if (start(context, maps)) return true
+        val geo = String.format(java.util.Locale.US, "geo:%.6f,%.6f?q=%.6f,%.6f(%s)", lat, lon, lat, lon, Uri.encode(label))
+        return start(context, Intent(Intent.ACTION_VIEW, Uri.parse(geo)))
+    }
+
+    /** Opens Google Maps (any map app as fallback) on its home view. */
+    fun openMaps(context: Context): Boolean {
+        context.packageManager.getLaunchIntentForPackage(MAPS_PACKAGE)?.let { if (start(context, it)) return true }
+        return start(context, Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0")))
+    }
+
     /** Google Maps walking-navigation URI; pure so tests can check it. */
     fun walkingNavigationUri(lat: Double, lon: Double): String =
         String.format(java.util.Locale.US, "google.navigation:q=%.6f,%.6f&mode=w", lat, lon)
