@@ -3,6 +3,8 @@ package com.innova.drive.data.traffic
 import com.innova.drive.core.model.GeoPoint
 import com.innova.drive.core.model.Route
 import com.innova.drive.core.model.RouteInstruction
+import com.innova.drive.core.model.Junction
+import com.innova.drive.core.model.Signpost
 import com.innova.drive.core.model.RouteRequest
 import com.innova.drive.core.model.RouteSection
 import com.innova.drive.core.model.RouteSpeedLimit
@@ -129,6 +131,17 @@ class TomTomRoutingClient(
                     point = p,
                     streetName = o["nextRoadInformation"].obj()?.get("streetName").obj()?.get("text").str(),
                     roundaboutExit = o["roundaboutExitNumber"].int(),
+                    signpost = o["signpost"].obj()?.let { sp ->
+                        fun t(k: String) = sp[k].obj()?.get("text").str()?.trim()?.ifEmpty { null }
+                        Signpost(t("exitNumber"), t("exitName"), t("towardName")).takeIf { it.exitNumber != null || it.exitName != null || it.toward != null }
+                    },
+                    roadNumber = (o["nextRoadInformation"].obj()?.get("roadShields") as? JsonArray)
+                        ?.firstNotNullOfOrNull { it.obj()?.get("roadNumber").obj()?.get("text").str()?.trim()?.ifEmpty { null } }
+                        ?.uppercase(java.util.Locale.ROOT),
+                    junction = o["maneuverView"].obj()?.let { mv ->
+                        val on = mv["onRouteAngle"].str() ?: return@let null
+                        Junction(on, (mv["offRouteAngles"] as? JsonArray)?.mapNotNull { it.str() } ?: emptyList())
+                    },
                 )
             }.sortedBy { it.routeOffsetMeters }
 

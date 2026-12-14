@@ -105,7 +105,9 @@ class NavigationSessionImplTest {
         loc.send(pts[3])
         runCurrent()
         assertEquals(cum[3], s.session.value!!.progress!!.alongMeters, 1.0)
-        assertEquals(pts[3], s.session.value!!.position)
+        assertTrue(pts[3].distanceTo(s.session.value!!.position!!) < 1.0)
+        assertEquals(0f, s.session.value!!.headingDegrees!!, 1f) // route runs north
+        assertEquals(36f, s.session.value!!.speedKmh!!, 0.1f)
         s.stop()
         runCurrent()
         assertNull(s.session.value)

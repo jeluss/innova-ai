@@ -187,12 +187,13 @@ fun GlassTileGrid(tiles: List<GlassTile>, modifier: Modifier = Modifier, columns
                             modifier = Modifier.size(26.dp),
                         )
                         Spacer(Modifier.height(8.dp))
-                        Text(
+                        com.innova.drive.core.design.components.WordFitText(
                             t.label,
                             style = PhoneTheme.typography.caption.copy(fontWeight = FontWeight.Medium),
                             color = if (t.locked) colors.textSecondary else colors.textPrimary,
                             textAlign = TextAlign.Center,
                             maxLines = 2,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }

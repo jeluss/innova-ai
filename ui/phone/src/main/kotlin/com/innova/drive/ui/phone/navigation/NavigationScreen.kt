@@ -67,6 +67,11 @@ import com.innova.drive.core.navigation.MapModel
 import com.innova.drive.core.navigation.MapPalette
 import com.innova.drive.core.navigation.RouteSketch
 import com.innova.drive.core.navigation.maneuverIcon
+import com.innova.drive.core.navigation.RouteProgressBar
+import com.innova.drive.core.navigation.GuidanceColors
+import com.innova.drive.core.navigation.SpeedReadout
+import com.innova.drive.core.navigation.SignpostRow
+import com.innova.drive.core.navigation.ManeuverGlyph
 import com.innova.drive.ui.phone.R
 import com.innova.drive.ui.phone.common.LocalPhoneZone
 import com.innova.drive.ui.phone.common.distanceText
@@ -125,14 +130,19 @@ fun NavigationRoute(onBack: () -> Unit, onOpenKeys: () -> Unit, viewModel: Navig
             onPickResult = viewModel::pick,
             onClose = onBack,
         ),
-        map = { model -> InnovaMap(model, onLongPress = { p -> viewModel.navigateTo(Destination(pinName, p)) }, Modifier.fillMaxSize()) },
+        // Phone: SurfaceView map (smoother pan/zoom than the TextureView the car VirtualDisplay needs).
+        map = { model -> InnovaMap(model, onLongPress = { p -> viewModel.navigateTo(Destination(pinName, p)) }, Modifier.fillMaxSize(), textureMode = false) },
     )
 }
 
 /** Map model for the current state. Pure. */
 fun mapModelOf(state: NavUiState): MapModel = when (val p = state.phase) {
     is NavPhase.Preview -> MapModel(state.here, state.headingDegrees, p.plan.routes, p.selected, p.destination.location)
-    is NavPhase.Active -> MapModel(state.here, state.headingDegrees, listOf(p.route), 0, p.destination.location, follow = true)
+    is NavPhase.Active -> MapModel(
+        state.here, state.headingDegrees, listOf(p.route), 0, p.destination.location, follow = true,
+        progressMeters = p.progress?.alongMeters, nextManeuver = p.progress?.next, distanceToNextMeters = p.progress?.distanceToNextMeters,
+        speedKmh = state.speedKmh,
+    )
     is NavPhase.Planning -> MapModel(state.here, state.headingDegrees, destination = p.destination.location)
     else -> MapModel(state.here, state.headingDegrees)
 }
@@ -151,7 +161,10 @@ fun NavigationScreen(state: NavUiState, actions: NavActions, map: @Composable (M
                 is NavPhase.Active -> {
                     ManeuverBanner(phase)
                     Spacer(Modifier.height(10.dp))
-                    phase.progress?.speedLimitKmh?.let { SpeedSign(it) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        phase.progress?.speedLimitKmh?.let { SpeedSign(it) }
+                        SpeedReadout(state.speedKmh, phase.progress?.speedLimitKmh)
+                    }
                 }
                 else -> TopBar(phase, actions)
             }
@@ -415,33 +428,56 @@ private fun RouteOption(index: Int, r: Route, selected: Boolean, onClick: () -> 
 private fun ManeuverBanner(a: NavPhase.Active) {
     val p = a.progress
     val next = p?.next
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
             .clip(PhoneCardShape)
-            .background(Color(0xFF101214))
+            .background(GuidanceColors.panel)
             .border(1.dp, PanelStroke, PhoneCardShape)
-            .padding(16.dp)
             .testTag("nav_maneuver"),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(maneuverIcon(next?.maneuver), null, tint = MapPalette.route, modifier = Modifier.size(48.dp))
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            if (a.rerouting) {
-                Text(stringResource(R.string.phone_nav_rerouting), color = Color.White, style = PhoneTheme.typography.title)
-            } else {
-                p?.distanceToNextMeters?.let {
-                    Text(distanceText(it), color = Color.White, style = PhoneTheme.typography.numeric.copy(fontSize = 30.sp, fontWeight = FontWeight.SemiBold))
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            ManeuverGlyph(next, Modifier.size(60.dp))
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (a.rerouting) {
+                    Text(stringResource(R.string.phone_nav_rerouting), color = Color.White, style = PhoneTheme.typography.title)
+                } else {
+                    p?.distanceToNextMeters?.let {
+                        Text(distanceText(it), color = Color.White, style = PhoneTheme.typography.numeric.copy(fontSize = 30.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
+                    }
+                    Text(
+                        next?.streetName ?: next?.message ?: a.route.instructions.firstOrNull()?.message ?: a.destination.name,
+                        color = Color.White,
+                        style = PhoneTheme.typography.body.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (next?.streetName != null && next.message != null) {
+                        Text(next.message!!, color = GuidanceColors.textSecondary, style = PhoneTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    SignpostRow(next?.signpost, next?.roadNumber, Modifier.padding(top = 4.dp), textSize = 13)
                 }
+            }
+        }
+        val then = p?.then
+        if (!a.rerouting && then != null && next != null) {
+            val gap = then.routeOffsetMeters - next.routeOffsetMeters
+            Row(
+                Modifier.fillMaxWidth().background(Color(0x14FFFFFF)).padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.phone_nav_then_short), color = GuidanceColors.textSecondary, style = PhoneTheme.typography.caption, maxLines = 1)
+                Spacer(Modifier.width(8.dp))
+                Icon(maneuverIcon(then.maneuver), null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(6.dp))
                 Text(
-                    next?.message ?: a.route.instructions.firstOrNull()?.message ?: a.destination.name,
+                    if (gap in 0.0..2_000.0) distanceText(gap) else (then.streetName ?: then.message ?: ""),
                     color = Color.White,
-                    style = PhoneTheme.typography.body,
-                    maxLines = 2,
+                    style = PhoneTheme.typography.caption.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                p?.then?.message?.let { Text(stringResource(R.string.phone_nav_then, it), color = InnovaTheme.colors.textSecondary, style = PhoneTheme.typography.caption, maxLines = 1) }
             }
         }
     }
@@ -499,6 +535,8 @@ private fun ActivePanel(a: NavPhase.Active, muted: Boolean, actions: NavActions)
         Spacer(Modifier.width(10.dp))
         QuietButton(stringResource(R.string.phone_nav_stop), actions.onStop, Modifier.testTag("nav_stop"), icon = InnovaIcons.Close)
     }
+    Spacer(Modifier.height(10.dp))
+    RouteProgressBar({ ((p?.alongMeters ?: 0.0) / a.route.lengthMeters.coerceAtLeast(1.0)).toFloat() })
 }
 
 @Composable

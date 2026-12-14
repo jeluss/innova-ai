@@ -34,6 +34,7 @@
     <string name="phone_nav_unmute">Sesi aç</string>
     <string name="phone_nav_remaining">%1$s · %2$s</string>
     <string name="phone_nav_then">Ardından: %1$s</string>
+    <string name="phone_nav_then_short">Ardından</string>
     <string name="phone_nav_rerouting">Rota yeniden hesaplanıyor</string>
     <string name="phone_nav_arrived">Vardınız</string>
     <string name="phone_nav_close">Kapat</string>

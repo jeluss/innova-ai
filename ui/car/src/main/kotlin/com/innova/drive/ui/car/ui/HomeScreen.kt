@@ -1,5 +1,7 @@
 package com.innova.drive.ui.car.ui
 
+import com.innova.drive.core.design.components.WordFitText
+
 import com.innova.drive.core.design.components.glassPanel
 import com.innova.drive.core.design.components.LocalGlass
 import androidx.compose.ui.text.font.FontWeight
@@ -553,10 +555,10 @@ private fun WeatherGlance(
                     )
                 }
                 val condition: @Composable (Modifier) -> Unit = { m ->
-                    Text(conditionLabel(report.current.condition), style = type.body, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = m)
+                    WordFitText(conditionLabel(report.current.condition), style = type.body, color = colors.textSecondary, maxLines = 2, modifier = m, minScale = 0.6f)
                 }
                 val riskLine: @Composable (Modifier) -> Unit = { m ->
-                    if (risk != null) Text(risk.first, style = type.bodySmall, color = risk.second.color(), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = m)
+                    if (risk != null) WordFitText(risk.first, style = type.bodySmall, color = risk.second.color(), maxLines = 2, modifier = m, minScale = 0.6f)
                 }
                 PriorityColumn {
                     if (stacked) {

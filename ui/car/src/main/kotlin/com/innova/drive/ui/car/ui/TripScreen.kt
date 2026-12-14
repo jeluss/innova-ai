@@ -3,6 +3,7 @@ package com.innova.drive.ui.car.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.components.color
 import com.innova.drive.core.design.components.AlertTone
+import com.innova.drive.core.design.components.FitLine
 import com.innova.drive.core.design.components.PrimaryButton
 import com.innova.drive.core.design.components.SecondaryButton
 import com.innova.drive.core.design.icons.InnovaIcons
@@ -53,31 +55,48 @@ internal fun TripScreen(state: TripScreenState) {
     val navigate = rememberNavigateAction()
     val parkedName = stringResource(R.string.car_trip_parked_name)
     val gutter = GroupGap
-    Row(Modifier.fillMaxSize().padding(ScreenPadding), horizontalArrangement = Arrangement.spacedBy(gutter * 2)) {
-        Column(Modifier.weight(0.6f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
-            val t = trip
-            if (t == null) {
-                // Trips start by themselves when the car moves (AutoTripRecorder); no manual start.
-                InfoBlock(InnovaIcons.Trip, stringResource(R.string.car_trip_none)) {
-                    BlockLine(stringResource(R.string.car_trip_none_body))
+    val onRoute = { p: ParkedLocation -> navigate(NavigationTarget(parkedName, p.location)) }
+    BoxWithConstraints(Modifier.fillMaxSize().padding(ScreenPadding)) {
+        // Narrow windows (split screen, short units): one scrolling column so nothing is squeezed into a word per line.
+        if (maxWidth < 600.dp) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
+                TripStatGrid(trip, gutter)
+                HeadingCard(trip, compassSize = 72.dp)
+                BreakCard(breakStatus(trip, reminder))
+                ParkedCard(parked, save, onSave = state::saveParkedLocation, onRoute = onRoute)
+            }
+        } else {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gutter * 2)) {
+                Column(Modifier.weight(0.6f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
+                    TripStatGrid(trip, gutter)
+                    BreakCard(breakStatus(trip, reminder))
                 }
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(gutter)) {
-                    BigStat(InnovaIcons.Distance, stringResource(R.string.car_trip_distance), oneDecimal(t.distanceMeters / 1000), stringResource(R.string.car_unit_km), Modifier.weight(1f))
-                    BigStat(InnovaIcons.Timer, stringResource(R.string.car_trip_duration), durationText(t.movingDuration), null, Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(gutter)) {
-                    BigStat(InnovaIcons.Speed, stringResource(R.string.car_trip_avg_speed), t.averageSpeedKmh.roundToInt().toString(), stringResource(R.string.car_unit_kmh), Modifier.weight(1f))
-                    BigStat(InnovaIcons.Speed, stringResource(R.string.car_trip_max_speed), t.maxSpeedKmh.roundToInt().toString(), stringResource(R.string.car_unit_kmh), Modifier.weight(1f))
+                Column(Modifier.weight(0.4f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
+                    HeadingCard(trip)
+                    ParkedCard(parked, save, onSave = state::saveParkedLocation, onRoute = onRoute)
                 }
             }
-            BreakCard(breakStatus(t, reminder))
         }
-        Column(Modifier.weight(0.4f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
-            HeadingCard(trip)
-            ParkedCard(parked, save, onSave = state::saveParkedLocation, onRoute = { p ->
-                navigate(NavigationTarget(parkedName, p.location))
-            })
+    }
+}
+
+@Composable
+private fun TripStatGrid(t: TripStats?, gutter: androidx.compose.ui.unit.Dp) {
+    if (t == null) {
+        // Trips start by themselves when the car moves (AutoTripRecorder); no manual start.
+        InfoBlock(InnovaIcons.Trip, stringResource(R.string.car_trip_none)) {
+            BlockLine(stringResource(R.string.car_trip_none_body))
+        }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(gutter)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(gutter)) {
+            BigStat(InnovaIcons.Distance, stringResource(R.string.car_trip_distance), oneDecimal(t.distanceMeters / 1000), stringResource(R.string.car_unit_km), Modifier.weight(1f))
+            BigStat(InnovaIcons.Timer, stringResource(R.string.car_trip_duration), durationText(t.movingDuration), null, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(gutter)) {
+            BigStat(InnovaIcons.Speed, stringResource(R.string.car_trip_avg_speed), t.averageSpeedKmh.roundToInt().toString(), stringResource(R.string.car_unit_kmh), Modifier.weight(1f))
+            BigStat(InnovaIcons.Speed, stringResource(R.string.car_trip_max_speed), t.maxSpeedKmh.roundToInt().toString(), stringResource(R.string.car_unit_kmh), Modifier.weight(1f))
         }
     }
 }
@@ -93,10 +112,10 @@ private fun BigStat(icon: androidx.compose.ui.graphics.vector.ImageVector, label
             Text(label, style = type.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(value, style = type.numericLarge, color = colors.textPrimary, maxLines = 1, softWrap = false)
+            FitLine(value, type.numericLarge, colors.textPrimary, Modifier.weight(1f, fill = false))
             if (unit != null) {
                 Spacer(Modifier.width(InnovaTheme.spacing.xs))
-                Text(unit, style = type.body, color = colors.textSecondary, modifier = Modifier.padding(bottom = 10.dp))
+                Text(unit, style = type.body, color = colors.textSecondary, maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 10.dp))
             }
         }
     }
@@ -116,27 +135,27 @@ private fun BreakCard(status: BreakStatus) {
 }
 
 @Composable
-private fun HeadingCard(trip: TripStats?) {
+private fun HeadingCard(trip: TripStats?, compassSize: androidx.compose.ui.unit.Dp = 96.dp) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     val bearing = trip?.currentBearingDegrees
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Compass(bearing, Modifier.size(96.dp))
+            Compass(bearing, Modifier.size(compassSize))
             Spacer(Modifier.width(InnovaTheme.spacing.m))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.car_trip_heading), style = type.bodySmall, color = colors.textSecondary)
-                Text(
+                Text(stringResource(R.string.car_trip_heading), style = type.bodySmall, color = colors.textSecondary, maxLines = 1, softWrap = false)
+                FitLine(
                     bearing?.let { stringResource(R.string.car_bearing, compassLabel(it), (it.roundToInt() % 360 + 360) % 360) } ?: stringResource(R.string.car_no_value),
-                    style = type.numeric,
-                    color = colors.textPrimary,
+                    type.numeric,
+                    colors.textPrimary,
                 )
                 Spacer(Modifier.height(InnovaTheme.spacing.s))
-                Text(stringResource(R.string.car_trip_altitude), style = type.bodySmall, color = colors.textSecondary)
-                Text(
+                Text(stringResource(R.string.car_trip_altitude), style = type.bodySmall, color = colors.textSecondary, maxLines = 1, softWrap = false)
+                FitLine(
                     trip?.currentAltitudeMeters?.let { stringResource(R.string.car_distance_m, it.roundToInt()) } ?: stringResource(R.string.car_no_value),
-                    style = type.numeric,
-                    color = colors.textPrimary,
+                    type.numeric,
+                    colors.textPrimary,
                 )
             }
         }

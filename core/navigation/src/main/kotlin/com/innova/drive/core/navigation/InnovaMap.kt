@@ -1,34 +1,54 @@
 package com.innova.drive.core.navigation
 
+import android.animation.ValueAnimator
 import android.content.Context
+import android.os.SystemClock
+import android.view.animation.LinearInterpolator
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import com.innova.drive.core.common.SurfaceGestures
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.innova.drive.core.model.GeoPoint
 import com.innova.drive.core.model.Route
+import com.innova.drive.core.model.RouteInstruction
 import kotlin.math.cos
 import okhttp3.OkHttpClient
 import org.maplibre.android.MapLibre
@@ -37,19 +57,21 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
-import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.MapLibreMapOptions
+import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.module.http.HttpRequestUtil
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.BackgroundLayer
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillExtrusionLayer
 import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.Layer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonOptions
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -67,6 +89,16 @@ data class MapModel(
     val follow: Boolean = false,
     /** Parts of the map covered by panels (fractions of width/height) so routes are framed in the free area. */
     val insets: MapInsets = MapInsets.PHONE,
+    /** Guidance only: distance driven along the selected route (the driven part is drawn grey). */
+    val progressMeters: Double? = null,
+    /** Guidance only: the next maneuver, drawn as a white arrow on the junction. */
+    val nextManeuver: RouteInstruction? = null,
+    val distanceToNextMeters: Double? = null,
+    val speedKmh: Float? = null,
+    /** Night palette (default) or TomTom's light driving style. */
+    val dark: Boolean = true,
+    /** Extrude buildings that have a real height in the tiles. */
+    val buildings3d: Boolean = true,
 )
 
 data class MapInsets(val left: Float, val top: Float, val right: Float, val bottom: Float) {
@@ -78,27 +110,38 @@ data class MapInsets(val left: Float, val top: Float, val right: Float, val bott
     }
 }
 
-/** INNOVA night palette for the map (docs/DESIGN.md › Navigation). */
+/** INNOVA navigation palette (docs/NAVIGATION.md › Design). */
 object MapPalette {
-    val canvas = Color(0xFF14161A)
-    val land = Color(0xFF181B20)
-    val water = Color(0xFF1B2633)
-    val building = Color(0xFF22262C)
-    val roadMinor = Color(0xFF2C3037)
-    val roadMajor = Color(0xFF3A3F48)
-    val roadMotorway = Color(0xFF4A505A)
-    val casing = Color(0xFF0E1013)
-    val label = Color(0xFFC9CDD3)
-    val route = Color(0xFFFFB020)
-    val routeCasing = Color(0xFF7A4E00)
-    val alternative = Color(0xFF6B7280)
-    val destination = Color(0xFFFFB020)
+    val canvas = Color(0xFF11141A)
+    val land = Color(0xFF161A21)
+    val water = Color(0xFF15263A)
+    val building = Color(0xFF232933)
+    val building3d = Color(0xFF2B3340)
+    val roadMinor = Color(0xFF2A303A)
+    val roadMajor = Color(0xFF384150)
+    val roadMotorway = Color(0xFF4A5566)
+    val casing = Color(0xFF0B0D11)
+    val label = Color(0xFFC9CED6)
+    /** Selected route: INNOVA blue; traffic recolours parts of it. */
+    val route = Color(0xFF3D8BFF)
+    val routeCasing = Color(0xFF0E2E66)
+    val travelled = Color(0xFF5A6372)
+    val trafficSlow = Color(0xFFFFB020)
+    val trafficQueue = Color(0xFFFF6A3D)
+    val trafficStop = Color(0xFFE5383B)
+    val alternative = Color(0xFF6B7585)
+    val alternativeCasing = Color(0xFF262C36)
+    val maneuver = Color(0xFFFFFFFF)
+    val destination = Color(0xFFFF4D6D)
     val start = Color(0xFFFFFFFF)
+    val puck = Color(0xFF3D8BFF)
 }
 
-/** TomTom Orbis dark driving style (MapLibre spec) incl. live traffic flow + incidents; the key is added by the HTTP client. */
+/** TomTom Orbis driving styles (MapLibre spec) incl. live traffic flow + incidents; the key is added by the HTTP client. */
 const val TOMTOM_STYLE_URL = "https://api.tomtom.com/maps/orbis/assets/styles/0.*/style?apiVersion=1" +
     "&map=basic_street-dark-driving&trafficFlow=flow_relative-dark&trafficIncidents=incidents_dark"
+const val TOMTOM_STYLE_URL_LIGHT = "https://api.tomtom.com/maps/orbis/assets/styles/0.*/style?apiVersion=1" +
+    "&map=basic_street-light-driving&trafficFlow=flow_relative-light&trafficIncidents=incidents_light"
 
 /**
  * MapLibre setup. The app registers the TomTom map HTTP client (key header + monthly tile budget) at start with
@@ -125,10 +168,15 @@ object InnovaMapSetup {
 }
 
 /**
- * The navigation map: MapLibre Native rendering TomTom Orbis vector tiles, restyled to the INNOVA graphite palette.
- * The style is loaded once per view; route/marker changes only update GeoJSON sources (no tile reloads on recomposition).
- * The view follows the lifecycle (start/stop/destroy) so no surface or observer leaks. Uses a TextureView so Compose
- * overlays, clipping and the car-screen VirtualDisplay compose correctly. A failed style load shows [onError].
+ * The navigation map: MapLibre Native rendering TomTom Orbis vector tiles in the INNOVA palette, with a road-like route
+ * (casing, traffic colours, driven part grey, direction chevrons), a white maneuver arrow on the next junction, 3D
+ * buildings where the tiles carry heights, and a car marker that glides between GPS fixes.
+ *
+ * Performance: the style loads once per view; GeoJSON sources change only when their own data changes (routes on a new
+ * route, the gradient every ≥ 20 m, the marker per animation frame as one point). During guidance the camera is moved
+ * per frame by one animator (no stacked camera animations); a pan/zoom by the user pauses following for 15 s and shows
+ * "recenter". Outside guidance the camera frames the route only when the route changes, so it never fights the user.
+ * [textureMode] is needed inside the car VirtualDisplay; the phone uses the faster SurfaceView.
  */
 @Composable
 fun InnovaMap(
@@ -136,16 +184,27 @@ fun InnovaMap(
     onLongPress: (GeoPoint) -> Unit,
     modifier: Modifier = Modifier,
     onError: (() -> Unit)? = null,
+    textureMode: Boolean = true,
+    maxFps: Int = 60,
+    /** Car screen: take Android Auto drags/pinches directly ([SurfaceGestures]); drags only when [capturesScroll]. */
+    carSurfaceGestures: Boolean = false,
+    capturesScroll: Boolean = false,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val currentLongPress by rememberUpdatedState(onLongPress)
     val currentError by rememberUpdatedState(onError)
+    val currentModel by rememberUpdatedState(model)
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
+    var loadedDark by remember { mutableStateOf<Boolean?>(null) }
+    val follower = remember { CameraFollower() }
     val mapView = remember {
         InnovaMapSetup.ensure(context)
-        MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(true)).also { it.onCreate(null) }
+        MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(textureMode)).also {
+            it.onCreate(null)
+            runCatching { it.setMaximumFps(maxFps) }
+        }
     }
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, e ->
@@ -161,7 +220,16 @@ fun InnovaMap(
         // Already started (e.g. composed into a running Presentation): bring the view up to the current state.
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) mapView.onStart()
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mapView.onResume()
-        val failListener = MapView.OnDidFailLoadingMapListener { currentError?.invoke() }
+        val failListener = MapView.OnDidFailLoadingMapListener {
+            // The light style is a convenience: fall back to the verified dark style before reporting an error.
+            val m = map
+            if (loadedDark == false && m != null) {
+                loadedDark = true
+                loadStyle(context, m, dark = true) { s -> style = s }
+            } else {
+                currentError?.invoke()
+            }
+        }
         mapView.addOnDidFailLoadingMapListener(failListener)
         mapView.getMapAsync { m ->
             map = m
@@ -169,14 +237,17 @@ fun InnovaMap(
             m.uiSettings.isLogoEnabled = false
             m.uiSettings.isAttributionEnabled = true
             m.uiSettings.isRotateGesturesEnabled = true
+            m.uiSettings.isTiltGesturesEnabled = true
             m.addOnMapLongClickListener { p -> currentLongPress(GeoPoint(p.latitude, p.longitude)); true }
-            m.setStyle(Style.Builder().fromUri(TOMTOM_STYLE_URL)) { s ->
-                runCatching { restyle(s) }
-                runCatching { addOverlay(s) }
-                style = s
+            m.addOnCameraMoveStartedListener { reason ->
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) follower.userMoved()
             }
+            val dark = currentModel.dark
+            loadedDark = dark
+            loadStyle(context, m, dark) { s -> style = s }
         }
         onDispose {
+            follower.stop()
             lifecycle.removeObserver(observer)
             mapView.removeOnDidFailLoadingMapListener(failListener)
             style = null
@@ -186,21 +257,141 @@ fun InnovaMap(
             runCatching { mapView.onDestroy() }
         }
     }
-    LaunchedEffect(style, model.routes, model.selected, model.destination, model.here) {
-        val s = style ?: return@LaunchedEffect
-        runCatching { updateOverlay(s, model) }
-    }
-    LaunchedEffect(map, style, model.follow, model.here, model.headingDegrees, model.routes, model.selected) {
+    // Day/night switch: reload the style only when the mode really changes.
+    LaunchedEffect(map, model.dark) {
         val m = map ?: return@LaunchedEffect
-        if (style == null) return@LaunchedEffect
-        runCatching { moveCamera(m, model) }
+        val cur = loadedDark ?: return@LaunchedEffect
+        if (cur != model.dark) {
+            loadedDark = model.dark
+            style = null
+            loadStyle(context, m, model.dark) { s -> style = s }
+        }
     }
-    AndroidView(factory = { mapView }, modifier = modifier.testTag("innova_map"))
+    LaunchedEffect(style, model.buildings3d) {
+        val s = style ?: return@LaunchedEffect
+        runCatching { setBuildings3d(s, model.buildings3d) }
+    }
+    // Route geometry: only when the routes or the selection change.
+    LaunchedEffect(style, model.routes, model.selected) {
+        val s = style ?: return@LaunchedEffect
+        runCatching { updateRoutes(s, model) }
+    }
+    // Traffic colours + driven part: re-evaluated every 20 m of progress, not every frame.
+    val progressStep = model.progressMeters?.let { (it / 20).toInt() } ?: -1
+    LaunchedEffect(style, model.routes, model.selected, progressStep) {
+        val s = style ?: return@LaunchedEffect
+        runCatching { updateRouteGradient(s, model) }
+    }
+    LaunchedEffect(style, model.destination, model.routes, model.selected, model.follow) {
+        val s = style ?: return@LaunchedEffect
+        runCatching { updatePoints(s, model) }
+    }
+    val maneuverKey = model.nextManeuver?.takeIf { (model.distanceToNextMeters ?: Double.MAX_VALUE) <= MANEUVER_ARROW_M }?.routeOffsetMeters
+    LaunchedEffect(style, maneuverKey, model.routes, model.selected) {
+        val s = style ?: return@LaunchedEffect
+        runCatching { updateManeuverArrow(s, model.routes.getOrNull(model.selected), maneuverKey) }
+    }
+    // Car marker + follow camera: one animator per view.
+    LaunchedEffect(map, style) {
+        val m = map ?: return@LaunchedEffect
+        val s = style ?: return@LaunchedEffect
+        follower.attach(m, s)
+    }
+    LaunchedEffect(map, style, model.here, model.headingDegrees, model.follow, model.speedKmh, model.distanceToNextMeters, model.insets) {
+        follower.target(model)
+    }
+    // Outside guidance: frame the route once per route; centre on the car once when there is nothing else.
+    LaunchedEffect(map, style, model.follow, model.routes, model.selected, model.insets) {
+        val m = map ?: return@LaunchedEffect
+        if (style == null || model.follow) return@LaunchedEffect
+        runCatching { frameOnce(m, model) }
+    }
+    LaunchedEffect(map, style, model.follow, model.routes.isEmpty(), model.here != null) {
+        val m = map ?: return@LaunchedEffect
+        if (style == null || model.follow || model.routes.isNotEmpty()) return@LaunchedEffect
+        val here = model.here ?: return@LaunchedEffect
+        runCatching {
+            m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(here.latitude, here.longitude)).zoom(14.5).tilt(0.0).bearing(0.0).build()), 600)
+        }
+    }
+    val bounds = remember { FloatArray(4) }
+    val currentCaptures by rememberUpdatedState(capturesScroll)
+    if (carSurfaceGestures) {
+        DisposableEffect(map) {
+            val m = map
+            val target = m?.let {
+                object : SurfaceGestures.Target {
+                    override val capturesScroll: Boolean get() = currentCaptures
+                    override fun contains(x: Float, y: Float) = x >= bounds[0] && y >= bounds[1] && x < bounds[2] && y < bounds[3]
+                    override fun scrollBy(dx: Float, dy: Float) {
+                        follower.userMoved()
+                        runCatching { it.scrollBy(dx, dy) }
+                    }
+                    override fun fling(velocityX: Float, velocityY: Float) {
+                        follower.userMoved()
+                        runCatching { it.scrollBy(velocityX * 0.12f, velocityY * 0.12f, 350) }
+                    }
+                    override fun scaleBy(factor: Float, x: Float, y: Float) {
+                        if (factor <= 0f) return
+                        follower.userMoved()
+                        val amount = Math.log(factor.toDouble()) / Math.log(2.0)
+                        val focus = if (x >= 0 && y >= 0) android.graphics.Point((x - bounds[0]).toInt(), (y - bounds[1]).toInt()) else null
+                        runCatching {
+                            it.moveCamera(if (focus != null) CameraUpdateFactory.zoomBy(amount, focus) else CameraUpdateFactory.zoomBy(amount))
+                        }
+                    }
+                }
+            }
+            target?.let(SurfaceGestures::register)
+            onDispose { target?.let(SurfaceGestures::unregister) }
+        }
+    }
+    Box(modifier.onGloballyPositioned { c ->
+        val r = c.boundsInWindow()
+        bounds[0] = r.left; bounds[1] = r.top; bounds[2] = r.right; bounds[3] = r.bottom
+    }) {
+        AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize().testTag("innova_map"))
+        if (model.follow && follower.paused) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 12.dp, bottom = 12.dp)
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xE6141820))
+                    .clickable { follower.resume() }
+                    .testTag("map_recenter"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.Navigation, stringResource(R.string.nav_recenter), tint = MapPalette.puck, modifier = Modifier.size(28.dp))
+            }
+        }
+    }
 }
 
 private const val SRC_ROUTES = "innova-routes"
 private const val SRC_POINTS = "innova-points"
+private const val SRC_PUCK = "innova-puck"
+private const val SRC_MANEUVER = "innova-maneuver"
+private const val SRC_MANEUVER_HEAD = "innova-maneuver-head"
+private const val IMG_PUCK = "innova-puck"
+private const val IMG_DOT = "innova-dot"
+private const val IMG_CHEVRON = "innova-chevron"
+private const val IMG_HEAD = "innova-arrow-head"
+private const val IMG_PIN = "innova-pin"
+private const val LAYER_ROUTE = "innova-route"
+private const val LAYER_BUILDINGS = "innova-buildings-3d"
+/** The junction arrow appears this far before the maneuver. */
+private const val MANEUVER_ARROW_M = 800.0
 
+private fun loadStyle(context: Context, m: MapLibreMap, dark: Boolean, onLoaded: (Style) -> Unit) {
+    m.setStyle(Style.Builder().fromUri(if (dark) TOMTOM_STYLE_URL else TOMTOM_STYLE_URL_LIGHT)) { s ->
+        if (dark) runCatching { restyle(s) }
+        runCatching { addImages(context, s) }
+        runCatching { addOverlay(s) }
+        onLoaded(s)
+    }
+}
 
 /** Recolours TomTom base layers (not traffic) to the INNOVA palette, by source-layer. */
 private fun restyle(style: Style) {
@@ -227,6 +418,10 @@ private fun restyleLayer(layer: Layer, roadColor: Expression) {
             "buildings" -> layer.setProperties(PropertyFactory.fillColor(MapPalette.building.toArgb()))
             "land_use", "land_cover", "earth_cover", "built_up_areas" -> layer.setProperties(PropertyFactory.fillColor(MapPalette.land.toArgb()))
         }
+        is FillExtrusionLayer -> layer.setProperties(
+            PropertyFactory.fillExtrusionColor(MapPalette.building3d.toArgb()),
+            PropertyFactory.fillExtrusionOpacity(0.85f),
+        )
         is LineLayer -> if (layer.sourceLayer == "roads") {
             val id = layer.id.lowercase()
             if ("outline" in id || "casing" in id || "border" in id) {
@@ -247,108 +442,363 @@ private fun restyleLayer(layer: Layer, roadColor: Expression) {
     }
 }
 
-/** Route lines (alternatives grey, selected amber with a dark casing) under the labels, plus start/destination markers. */
+/**
+ * 3D buildings: TomTom's own extrusion layers when the style has them; otherwise one extrusion over the building
+ * footprints that carry a height attribute (footprints without a height stay flat — no invented heights).
+ */
+private fun setBuildings3d(style: Style, on: Boolean) {
+    val vis = PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE)
+    val own = style.layers.filterIsInstance<FillExtrusionLayer>()
+    if (own.isNotEmpty()) {
+        own.forEach { it.setProperties(vis) }
+        return
+    }
+    style.getLayer(LAYER_BUILDINGS)?.let { it.setProperties(vis); return }
+    if (!on) return
+    val footprints = style.layers.filterIsInstance<FillLayer>().firstOrNull { "building" in it.sourceLayer.lowercase() } ?: return
+    val height = Expression.coalesce(
+        Expression.toNumber(Expression.get("height")),
+        Expression.toNumber(Expression.get("render_height")),
+        Expression.toNumber(Expression.get("building_height")),
+        Expression.literal(0),
+    )
+    val base = Expression.coalesce(
+        Expression.toNumber(Expression.get("min_height")),
+        Expression.toNumber(Expression.get("render_min_height")),
+        Expression.literal(0),
+    )
+    val layer = FillExtrusionLayer(LAYER_BUILDINGS, footprints.sourceId)
+        .withSourceLayer(footprints.sourceLayer)
+        .withFilter(Expression.any(Expression.has("height"), Expression.has("render_height"), Expression.has("building_height")))
+        .withProperties(
+            PropertyFactory.fillExtrusionColor(MapPalette.building3d.toArgb()),
+            PropertyFactory.fillExtrusionHeight(height),
+            PropertyFactory.fillExtrusionBase(base),
+            PropertyFactory.fillExtrusionOpacity(0.85f),
+        )
+    layer.minZoom = 15f
+    val below = style.getLayer("innova-route-alt-casing")?.id
+    if (below != null) style.addLayerBelow(layer, below) else style.addLayer(layer)
+}
+
+private fun addImages(context: Context, style: Style) {
+    val d = context.resources.displayMetrics.density
+    style.addImage(IMG_PUCK, MapIcons.puck(d))
+    style.addImage(IMG_DOT, MapIcons.dot(d))
+    style.addImage(IMG_CHEVRON, MapIcons.chevron(d))
+    style.addImage(IMG_HEAD, MapIcons.arrowHead(d))
+    style.addImage(IMG_PIN, MapIcons.pin(d))
+}
+
+private fun widthByZoom(z10: Float, z14: Float, z18: Float): Expression = Expression.interpolate(
+    Expression.exponential(1.5f), Expression.zoom(),
+    Expression.stop(10, z10), Expression.stop(14, z14), Expression.stop(18, z18),
+)
+
+/** Route (alternatives, casing, gradient line, chevrons), maneuver arrow, destination/start, car marker. */
 private fun addOverlay(style: Style) {
-    style.addSource(GeoJsonSource(SRC_ROUTES, FeatureCollection.fromFeatures(emptyList())))
+    style.addSource(GeoJsonSource(SRC_ROUTES, FeatureCollection.fromFeatures(emptyList()), GeoJsonOptions().withLineMetrics(true)))
     style.addSource(GeoJsonSource(SRC_POINTS, FeatureCollection.fromFeatures(emptyList())))
+    style.addSource(GeoJsonSource(SRC_PUCK, FeatureCollection.fromFeatures(emptyList())))
+    style.addSource(GeoJsonSource(SRC_MANEUVER, FeatureCollection.fromFeatures(emptyList())))
+    style.addSource(GeoJsonSource(SRC_MANEUVER_HEAD, FeatureCollection.fromFeatures(emptyList())))
     val firstLabel = style.layers.firstOrNull { it is SymbolLayer }?.id
-    val alt = LineLayer("innova-route-alt", SRC_ROUTES).withFilter(Expression.eq(Expression.get("selected"), false)).withProperties(
-        PropertyFactory.lineColor(MapPalette.alternative.toArgb()),
-        PropertyFactory.lineWidth(6f),
-        PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-        PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+    val round = arrayOf(PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND))
+    val notSelected = Expression.eq(Expression.get("selected"), false)
+    val selected = Expression.eq(Expression.get("selected"), true)
+    val under = listOf(
+        LineLayer("innova-route-alt-casing", SRC_ROUTES).withFilter(notSelected).withProperties(
+            PropertyFactory.lineColor(MapPalette.alternativeCasing.toArgb()), PropertyFactory.lineWidth(widthByZoom(5f, 10f, 22f)), *round,
+        ),
+        LineLayer("innova-route-alt", SRC_ROUTES).withFilter(notSelected).withProperties(
+            PropertyFactory.lineColor(MapPalette.alternative.toArgb()), PropertyFactory.lineWidth(widthByZoom(3f, 7f, 16f)), *round,
+        ),
+        LineLayer("innova-route-casing", SRC_ROUTES).withFilter(selected).withProperties(
+            PropertyFactory.lineColor(MapPalette.routeCasing.toArgb()), PropertyFactory.lineWidth(widthByZoom(7f, 13f, 30f)), *round,
+        ),
+        LineLayer(LAYER_ROUTE, SRC_ROUTES).withFilter(selected).withProperties(
+            PropertyFactory.lineColor(MapPalette.route.toArgb()),
+            PropertyFactory.lineGradient(Expression.interpolate(Expression.linear(), Expression.lineProgress(), Expression.stop(0, Expression.color(MapPalette.route.toArgb())), Expression.stop(1, Expression.color(MapPalette.route.toArgb())))),
+            PropertyFactory.lineWidth(widthByZoom(4.5f, 9f, 22f)), *round,
+        ),
+        SymbolLayer("innova-route-chevrons", SRC_ROUTES).withFilter(selected).withProperties(
+            PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE),
+            PropertyFactory.symbolSpacing(70f),
+            PropertyFactory.iconImage(IMG_CHEVRON),
+            PropertyFactory.iconSize(widthByZoom(0.35f, 0.55f, 1.1f)),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+            PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
+            PropertyFactory.iconOpacity(0.75f),
+        ).also { it.minZoom = 13.5f },
+        LineLayer("innova-maneuver-casing", SRC_MANEUVER).withProperties(
+            PropertyFactory.lineColor(MapPalette.routeCasing.toArgb()), PropertyFactory.lineWidth(widthByZoom(6f, 11f, 26f)), *round,
+        ),
+        LineLayer("innova-maneuver", SRC_MANEUVER).withProperties(
+            PropertyFactory.lineColor(MapPalette.maneuver.toArgb()), PropertyFactory.lineWidth(widthByZoom(3.5f, 7f, 17f)), *round,
+        ),
     )
-    val casing = LineLayer("innova-route-casing", SRC_ROUTES).withFilter(Expression.eq(Expression.get("selected"), true)).withProperties(
-        PropertyFactory.lineColor(MapPalette.routeCasing.toArgb()),
-        PropertyFactory.lineWidth(11f),
-        PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-        PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-    )
-    val main = LineLayer("innova-route", SRC_ROUTES).withFilter(Expression.eq(Expression.get("selected"), true)).withProperties(
-        PropertyFactory.lineColor(MapPalette.route.toArgb()),
-        PropertyFactory.lineWidth(7f),
-        PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-        PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-    )
-    for (l in listOf(alt, casing, main)) if (firstLabel != null) style.addLayerBelow(l, firstLabel) else style.addLayer(l)
+    for (l in under) if (firstLabel != null) style.addLayerBelow(l, firstLabel) else style.addLayer(l)
+    // Above the labels: the arrow head, the destination/start markers and the car.
     style.addLayer(
-        CircleLayer("innova-points", SRC_POINTS).withProperties(
-            PropertyFactory.circleRadius(Expression.match(Expression.get("kind"), Expression.literal(7f), Expression.stop("here", Expression.literal(8f)))),
-            PropertyFactory.circleColor(
-                Expression.match(
-                    Expression.get("kind"), Expression.color(MapPalette.start.toArgb()),
-                    Expression.stop("destination", Expression.color(MapPalette.destination.toArgb())),
-                    Expression.stop("here", Expression.color(MapPalette.start.toArgb())),
-                ),
-            ),
-            PropertyFactory.circleStrokeColor(
-                Expression.match(
-                    Expression.get("kind"), Expression.color(MapPalette.canvas.toArgb()),
-                    Expression.stop("here", Expression.color(MapPalette.route.toArgb())),
-                ),
-            ),
+        SymbolLayer("innova-maneuver-head", SRC_MANEUVER_HEAD).withProperties(
+            PropertyFactory.iconImage(IMG_HEAD),
+            PropertyFactory.iconRotate(Expression.get("bearing")),
+            PropertyFactory.iconSize(widthByZoom(0.4f, 0.6f, 1.3f)),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+            PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
+        ),
+    )
+    style.addLayer(
+        CircleLayer("innova-start", SRC_POINTS).withFilter(Expression.eq(Expression.get("kind"), "start")).withProperties(
+            PropertyFactory.circleRadius(7f),
+            PropertyFactory.circleColor(MapPalette.start.toArgb()),
+            PropertyFactory.circleStrokeColor(MapPalette.routeCasing.toArgb()),
             PropertyFactory.circleStrokeWidth(3f),
+        ),
+    )
+    style.addLayer(
+        SymbolLayer("innova-destination", SRC_POINTS).withFilter(Expression.eq(Expression.get("kind"), "destination")).withProperties(
+            PropertyFactory.iconImage(IMG_PIN),
+            PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+        ),
+    )
+    style.addLayer(
+        SymbolLayer("innova-puck", SRC_PUCK).withProperties(
+            PropertyFactory.iconImage(Expression.get("icon")),
+            PropertyFactory.iconRotate(Expression.get("bearing")),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+            PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
         ),
     )
 }
 
 private fun point(p: GeoPoint): Point = Point.fromLngLat(p.longitude, p.latitude)
 
-private fun updateOverlay(style: Style, model: MapModel) {
+private fun updateRoutes(style: Style, model: MapModel) {
     val routes = model.routes.mapIndexed { i, r ->
         Feature.fromGeometry(LineString.fromLngLats(r.path.map(::point))).also { it.addBooleanProperty("selected", i == model.selected) }
     }.sortedBy { it.getBooleanProperty("selected") } // selected drawn last
     style.getSourceAs<GeoJsonSource>(SRC_ROUTES)?.setGeoJson(FeatureCollection.fromFeatures(routes))
+}
+
+/** line-gradient over the selected route: driven part grey, then traffic colours on the INNOVA blue. */
+private fun updateRouteGradient(style: Style, model: MapModel) {
+    val layer = style.getLayerAs<LineLayer>(LAYER_ROUTE) ?: return
+    val r = model.routes.getOrNull(model.selected) ?: return
+    layer.setProperties(PropertyFactory.lineGradient(RouteColors.gradient(r, model.progressMeters)))
+}
+
+private fun updatePoints(style: Style, model: MapModel) {
     val points = buildList {
         model.routes.getOrNull(model.selected)?.path?.firstOrNull()?.takeIf { !model.follow }?.let {
             add(Feature.fromGeometry(point(it)).also { f -> f.addStringProperty("kind", "start") })
         }
         model.destination?.let { add(Feature.fromGeometry(point(it)).also { f -> f.addStringProperty("kind", "destination") }) }
-        model.here?.let { add(Feature.fromGeometry(point(it)).also { f -> f.addStringProperty("kind", "here") }) }
     }
     style.getSourceAs<GeoJsonSource>(SRC_POINTS)?.setGeoJson(FeatureCollection.fromFeatures(points))
 }
 
-private fun moveCamera(map: MapLibreMap, model: MapModel) {
-    val here = model.here
-    when {
-        model.follow && here != null -> map.animateCamera(
-            CameraUpdateFactory.newCameraPosition(
-                CameraPosition.Builder()
-                    .target(LatLng(here.latitude, here.longitude))
-                    .zoom(16.5)
-                    .tilt(50.0)
-                    .bearing((model.headingDegrees ?: map.cameraPosition.bearing.toFloat()).toDouble())
-                    .padding(0.0, map.height * (if (model.insets.bottom > 0.3f) 0.35 else 0.2), 0.0, 0.0)
-                    .build(),
-            ),
-            900,
-        )
-        model.routes.isNotEmpty() -> {
-            val r = model.routes[model.selected.coerceIn(0, model.routes.lastIndex)]
-            val b = LatLngBounds.Builder()
-            r.path.forEach { b.include(LatLng(it.latitude, it.longitude)) }
-            // Padding relative to the view so small car / split-screen windows still fit the route.
-            val w = map.width.toInt().coerceAtLeast(1)
-            val h = map.height.toInt().coerceAtLeast(1)
-            runCatching {
-                val i = model.insets
-                map.animateCamera(
-                    CameraUpdateFactory.newLatLngBounds(b.build(), (w * i.left).toInt(), (h * i.top).toInt(), (w * i.right).toInt(), (h * i.bottom).toInt()),
-                    700,
-                )
-            }
+private fun updateManeuverArrow(style: Style, route: Route?, offset: Double?) {
+    val line = style.getSourceAs<GeoJsonSource>(SRC_MANEUVER) ?: return
+    val head = style.getSourceAs<GeoJsonSource>(SRC_MANEUVER_HEAD) ?: return
+    if (route == null || offset == null || route.path.size < 2) {
+        line.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+        head.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+        return
+    }
+    val pts = RouteGeometry.slice(route, offset - 35.0, offset + 25.0)
+    if (pts.size < 2) return
+    line.setGeoJson(Feature.fromGeometry(LineString.fromLngLats(pts.map(::point))))
+    val tip = pts.last()
+    val bearing = RouteGeometry.bearing(pts[pts.size - 2], tip)
+    head.setGeoJson(Feature.fromGeometry(point(tip)).also { it.addNumberProperty("bearing", bearing) })
+}
+
+/** Frames the selected route (or the car) inside the free part of the map; called only when the route changes. */
+private fun frameOnce(map: MapLibreMap, model: MapModel) {
+    val r = model.routes.getOrNull(model.selected.coerceIn(0, (model.routes.size - 1).coerceAtLeast(0))) ?: return
+    val b = LatLngBounds.Builder()
+    r.path.forEach { b.include(LatLng(it.latitude, it.longitude)) }
+    val w = map.width.toInt().coerceAtLeast(1)
+    val h = map.height.toInt().coerceAtLeast(1)
+    val i = model.insets
+    map.animateCamera(
+        CameraUpdateFactory.newLatLngBounds(b.build(), (w * i.left).toInt(), (h * i.top).toInt(), (w * i.right).toInt(), (h * i.bottom).toInt()),
+        700,
+    )
+}
+
+/**
+ * Glides the car marker between GPS fixes and, in guidance, moves the camera with it (one frame callback, linear in
+ * time, so 1 Hz fixes look continuous). Zoom follows speed (city close, motorway wider) and closes in before a turn.
+ */
+@Stable
+internal class CameraFollower {
+    private var map: MapLibreMap? = null
+    private var style: Style? = null
+    private var animator: ValueAnimator? = null
+    private var fromLat = Double.NaN
+    private var fromLon = 0.0
+    private var fromBearing = 0f
+    private var toLat = Double.NaN
+    private var toLon = 0.0
+    private var toBearing = 0f
+    private var hasHeading = false
+    private var follow = false
+    private var zoom = 16.5
+    private var targetZoom = 16.5
+    private var insets = MapInsets.PHONE
+    private var pausedUntil = 0L
+    private var lastFixAt = 0L
+    var paused by mutableStateOf(false)
+        private set
+
+    fun attach(m: MapLibreMap, s: Style) {
+        map = m
+        style = s
+        if (!toLat.isNaN()) draw(toLat, toLon, toBearing)
+    }
+
+    fun stop() {
+        animator?.cancel()
+        animator = null
+        map = null
+        style = null
+    }
+
+    fun userMoved() {
+        if (!follow) return
+        pausedUntil = SystemClock.uptimeMillis() + PAUSE_MS
+        paused = true
+    }
+
+    fun resume() {
+        pausedUntil = 0
+        paused = false
+        val m = map ?: return
+        if (!toLat.isNaN()) runCatching { m.moveCamera(CameraUpdateFactory.newCameraPosition(position(m, toLat, toLon, toBearing))) }
+    }
+
+    fun target(model: MapModel) {
+        follow = model.follow
+        insets = model.insets
+        if (!follow) {
+            pausedUntil = 0
+            paused = false
         }
-        here != null -> map.animateCamera(
-            CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(here.latitude, here.longitude)).zoom(14.5).tilt(0.0).bearing(0.0).build()),
-            600,
-        )
+        targetZoom = zoomFor(model.speedKmh, model.distanceToNextMeters)
+        val here = model.here
+        if (here == null) {
+            style?.getSourceAs<GeoJsonSource>(SRC_PUCK)?.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+            toLat = Double.NaN
+            return
+        }
+        hasHeading = model.headingDegrees != null
+        val bearing = model.headingDegrees ?: toBearing
+        val now = SystemClock.uptimeMillis()
+        if (toLat.isNaN() || map == null) {
+            fromLat = here.latitude; fromLon = here.longitude; fromBearing = bearing
+            toLat = here.latitude; toLon = here.longitude; toBearing = bearing
+            lastFixAt = now
+            draw(toLat, toLon, toBearing)
+            return
+        }
+        // Start from where the marker is now (mid-animation included), glide to the new fix over the fix interval.
+        val cur = current()
+        fromLat = cur.first; fromLon = cur.second; fromBearing = cur.third
+        toLat = here.latitude; toLon = here.longitude; toBearing = bearing
+        val duration = (now - lastFixAt).coerceIn(250L, 1_200L)
+        lastFixAt = now
+        animator?.cancel()
+        animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            this.duration = duration
+            interpolator = LinearInterpolator()
+            addUpdateListener { a -> frame(a.animatedFraction) }
+            start()
+        }
+    }
+
+    private var fraction = 1f
+    private fun current(): Triple<Double, Double, Float> {
+        val f = fraction.toDouble()
+        return Triple(fromLat + (toLat - fromLat) * f, fromLon + (toLon - fromLon) * f, lerpAngle(fromBearing, toBearing, fraction))
+    }
+
+    private fun frame(f: Float) {
+        fraction = f
+        val (lat, lon, b) = current()
+        draw(lat, lon, b)
+    }
+
+    private fun draw(lat: Double, lon: Double, bearing: Float) {
+        val s = style ?: return
+        val feature = Feature.fromGeometry(Point.fromLngLat(lon, lat)).also {
+            it.addStringProperty("icon", if (hasHeading) IMG_PUCK else IMG_DOT)
+            it.addNumberProperty("bearing", bearing)
+        }
+        runCatching { s.getSourceAs<GeoJsonSource>(SRC_PUCK)?.setGeoJson(feature) }
+        val m = map ?: return
+        if (!follow) return
+        if (pausedUntil != 0L) {
+            if (SystemClock.uptimeMillis() < pausedUntil) return
+            pausedUntil = 0
+            paused = false
+        }
+        zoom += (targetZoom - zoom) * 0.06
+        runCatching { m.moveCamera(CameraUpdateFactory.newCameraPosition(position(m, lat, lon, bearing))) }
+    }
+
+    private fun position(m: MapLibreMap, lat: Double, lon: Double, bearing: Float): CameraPosition {
+        val h = m.height.toDouble()
+        // The car sits in the lower part of the free map area, so more road ahead is visible.
+        val top = h * (insets.top + 0.30).coerceAtMost(0.7)
+        val bottom = h * insets.bottom.toDouble()
+        return CameraPosition.Builder()
+            .target(LatLng(lat, lon))
+            .zoom(zoom)
+            .tilt(TILT)
+            .bearing(bearing.toDouble())
+            .padding(0.0, top, 0.0, bottom)
+            .build()
+    }
+
+    companion object {
+        const val PAUSE_MS = 15_000L
+        const val TILT = 55.0
+
+        /** City close in, motorway wider; closer again in the last 200 m before a maneuver. Pure. */
+        fun zoomFor(speedKmh: Float?, toNextMeters: Double?): Double {
+            val v = speedKmh ?: 0f
+            val z = when {
+                v < 25f -> 17.3
+                v < 50f -> 16.8
+                v < 80f -> 16.2
+                v < 100f -> 15.7
+                else -> 15.2
+            }
+            return if (toNextMeters != null && toNextMeters < 200.0) maxOf(z, 17.0) else z
+        }
+
+        fun lerpAngle(a: Float, b: Float, f: Float): Float {
+            var d = ((b - a) % 360f + 540f) % 360f - 180f
+            if (d < -180f) d += 360f
+            return ((a + d * f) % 360f + 360f) % 360f
+        }
     }
 }
 
 /**
- * Offline sketch of the same model (no tiles): graphite canvas, grey alternatives, amber route, markers. Used where the
- * GL map cannot run (unit-test screenshots, missing key) — it draws only what the route really is.
+ * Offline sketch of the same model (no tiles): graphite canvas, grey alternatives, the route with its driven part and
+ * traffic colours, the junction arrow, destination pin and car marker. Used where the GL map cannot run (unit-test
+ * screenshots) — it draws only what the route really is.
  */
 @Composable
 fun RouteSketch(model: MapModel, modifier: Modifier = Modifier) {
@@ -366,16 +816,44 @@ fun RouteSketch(model: MapModel, modifier: Modifier = Modifier) {
             val ox = (size.width - w.toFloat() * scale) / 2
             val oy = size.height * 0.2f
             fun off(p: GeoPoint) = Offset(ox + ((p.longitude - minLon) * kx).toFloat() * scale, oy + ((maxLat - p.latitude).toFloat()) * scale)
-            fun path(r: Route) = Path().apply { r.path.forEachIndexed { i, p -> val o = off(p); if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
+            fun path(pts: List<GeoPoint>) = Path().apply { pts.forEachIndexed { i, p -> val o = off(p); if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
+            val round = { wpx: Float -> Stroke(wpx, cap = StrokeCap.Round, join = StrokeJoin.Round) }
             model.routes.forEachIndexed { i, r ->
-                if (i != model.selected) drawPath(path(r), MapPalette.alternative, style = Stroke(10f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                if (i != model.selected) {
+                    drawPath(path(r.path), MapPalette.alternativeCasing, style = round(16f))
+                    drawPath(path(r.path), MapPalette.alternative, style = round(10f))
+                }
             }
             model.routes.getOrNull(model.selected)?.let { r ->
-                drawPath(path(r), MapPalette.routeCasing, style = Stroke(20f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                drawPath(path(r), MapPalette.route, style = Stroke(12f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(path(r.path), MapPalette.routeCasing, style = round(24f))
+                drawPath(path(r.path), MapPalette.route, style = round(14f))
+                val len = r.cumulativeMeters.lastOrNull() ?: 0.0
+                RouteColors.bands(r, model.progressMeters).forEach { b ->
+                    drawPath(path(RouteGeometry.slice(r, b.from * len, b.to * len)), b.color, style = round(14f))
+                }
+                val off = model.nextManeuver?.routeOffsetMeters
+                if (off != null && (model.distanceToNextMeters ?: Double.MAX_VALUE) <= 800.0) {
+                    val pts = RouteGeometry.slice(r, off - 35.0, off + 25.0)
+                    drawPath(path(pts), MapPalette.routeCasing, style = round(14f))
+                    drawPath(path(pts), MapPalette.maneuver, style = round(8f))
+                }
             }
-            model.destination?.let { drawCircle(MapPalette.destination, 14f, off(it)); drawCircle(MapPalette.canvas, 6f, off(it)) }
-            model.here?.let { drawCircle(MapPalette.route, 16f, off(it)); drawCircle(MapPalette.start, 10f, off(it)) }
+            model.destination?.let {
+                val o = off(it)
+                drawCircle(MapPalette.destination, 16f, o.copy(y = o.y - 22f))
+                drawCircle(Color.White, 7f, o.copy(y = o.y - 22f))
+            }
+            model.here?.let {
+                val o = off(it)
+                drawCircle(Color.White, 20f, o)
+                drawCircle(MapPalette.puck, 16f, o)
+                val heading = model.headingDegrees
+                if (heading != null) {
+                    rotate(heading, o) {
+                        drawPath(Path().apply { moveTo(o.x, o.y - 11f); lineTo(o.x + 8f, o.y + 9f); lineTo(o.x, o.y + 4f); lineTo(o.x - 8f, o.y + 9f); close() }, Color.White)
+                    }
+                }
+            }
         }
     }
 }

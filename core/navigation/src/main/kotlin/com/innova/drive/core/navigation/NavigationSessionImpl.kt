@@ -68,7 +68,16 @@ class NavigationSessionImpl @Inject constructor(
                 val eng = engine ?: return@collect
                 val u = eng.update(fix.point, fix.accuracyMeters, fix.speedKmh, time.nowMillis())
                 val cur = _session.value ?: return@collect
-                _session.value = cur.copy(progress = u.progress, position = fix.point, headingDegrees = fix.bearingDegrees ?: cur.headingDegrees)
+                // On the route: the car is drawn on the line, pointing along it (no GPS jitter beside the road).
+                val onRoute = u.progress.offRouteMeters <= SNAP_M && !u.progress.arrived
+                val shown = if (onRoute) RouteGeometry.pointAt(eng.route, u.progress.alongMeters) else fix.point
+                val speed = fix.speedKmh
+                val heading = when {
+                    onRoute -> RouteGeometry.bearingAt(eng.route, u.progress.alongMeters + 5)
+                    speed != null && speed >= 5f && fix.bearingDegrees != null -> fix.bearingDegrees
+                    else -> cur.headingDegrees
+                }
+                _session.value = cur.copy(progress = u.progress, position = shown, headingDegrees = heading, speedKmh = speed)
                 if (!cur.muted) u.announcements.forEach { a -> spokenText(a)?.let(voice::speak) }
                 when {
                     u.progress.arrived -> {
@@ -119,6 +128,8 @@ class NavigationSessionImpl @Inject constructor(
 
     companion object {
         const val ARRIVED_HOLD_MS = 20_000L
+        /** Within this distance of the route line the car is drawn on the line. */
+        const val SNAP_M = 25.0
     }
 }
 

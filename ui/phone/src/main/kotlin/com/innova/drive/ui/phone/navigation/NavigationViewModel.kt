@@ -77,6 +77,8 @@ data class NavUiState(
     val phase: NavPhase = NavPhase.Browse,
     val here: GeoPoint? = null,
     val headingDegrees: Float? = null,
+    /** GPS speed during guidance (km/h). */
+    val speedKmh: Float? = null,
     /** Null while unknown. */
     val keyConfigured: Boolean? = null,
     val favorites: List<FavoriteLocation> = emptyList(),
@@ -132,6 +134,7 @@ class NavigationViewModel @Inject constructor(
                             muted = ns.muted,
                             here = ns.position ?: s.here,
                             headingDegrees = ns.headingDegrees ?: s.headingDegrees,
+                            speedKmh = ns.speedKmh,
                         )
                         s.phase is NavPhase.Active -> s.copy(phase = NavPhase.Browse)
                         else -> s

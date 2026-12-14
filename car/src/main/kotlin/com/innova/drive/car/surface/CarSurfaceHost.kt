@@ -1,5 +1,7 @@
 package com.innova.drive.car.surface
 
+import com.innova.drive.core.common.SurfaceGestures
+
 import android.app.Presentation
 import android.content.Context
 import android.graphics.Color
@@ -320,24 +322,33 @@ internal class CarSurfaceHost(
 
     override fun onScroll(distanceX: Float, distanceY: Float) {
         if (!isShowing) return
-        if (panMode) {
-            panKeys.onScroll(distanceX, distanceY).forEach { sendKey(it) }
-        } else {
-            touch.scroll(distanceX, distanceY)
+        val map = SurfaceGestures.target
+        when {
+            panMode -> panKeys.onScroll(distanceX, distanceY).forEach { sendKey(it) }
+            // A guidance map takes drags directly (finger delta = −distance), so panning never lands on the panel.
+            map != null && map.capturesScroll -> map.scrollBy(-distanceX, -distanceY)
+            else -> touch.scroll(distanceX, distanceY)
         }
     }
 
     override fun onFling(velocityX: Float, velocityY: Float) {
         if (!isShowing) return
         // In pan mode a fling only ends a touchpad gesture; the scroll events already moved the focus.
-        if (!panMode) touch.fling(velocityX, velocityY)
+        if (panMode) return
+        val map = SurfaceGestures.target
+        if (map != null && map.capturesScroll) map.fling(velocityX, velocityY) else touch.fling(velocityX, velocityY)
     }
 
     override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) {
-        // Touch: the car UI has no pinch gestures, ignored on purpose. Pan mode: rotary rotation on hosts that
-        // report it as zoom → next / previous control.
-        if (!isShowing || !panMode) return
-        panKeys.onScale(scaleFactor)?.let { sendKey(it) }
+        if (!isShowing) return
+        // Pan mode: rotary rotation on hosts that report it as zoom → next / previous control.
+        if (panMode) {
+            panKeys.onScale(scaleFactor)?.let { sendKey(it) }
+            return
+        }
+        // Touch pinch: zooms a map under the fingers (Android Auto gives the focus point); elsewhere ignored.
+        val map = SurfaceGestures.target ?: return
+        if (focusX < 0 || focusY < 0 || map.contains(focusX, focusY)) map.scaleBy(scaleFactor, focusX, focusY)
     }
 
     /**

@@ -14,7 +14,18 @@ data class RouteInstruction(
     val point: GeoPoint,
     val streetName: String?,
     val roundaboutExit: Int?,
+    /** Motorway signpost (exit number, exit name, direction), when TomTom has one for the maneuver. */
+    val signpost: Signpost? = null,
+    /** Road number of the next road ("D100", "O-4"), from TomTom's road shields. */
+    val roadNumber: String? = null,
+    /** Intersection shape: angles of the outgoing road to take and of the others ("right", "straight", …). */
+    val junction: Junction? = null,
 )
+
+data class Signpost(val exitNumber: String?, val exitName: String?, val toward: String?)
+
+/** TomTom `maneuverView`: quantized angles (straight, slightRight, right, sharpRight, back, sharpLeft, left, slightLeft). */
+data class Junction(val onRoute: String, val offRoute: List<String>)
 
 /** Part of the route path [startIndex]..[endIndex] (indices into [Route.path]). */
 data class RouteSection(val startIndex: Int, val endIndex: Int)
@@ -109,6 +120,8 @@ data class NavSession(
     /** Last known car position / heading while guiding. */
     val position: GeoPoint? = null,
     val headingDegrees: Float? = null,
+    /** GPS speed of the last fix (km/h), for camera zoom and the speed readout. */
+    val speedKmh: Float? = null,
 )
 
 /**

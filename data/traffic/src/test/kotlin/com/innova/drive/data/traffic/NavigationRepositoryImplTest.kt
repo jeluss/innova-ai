@@ -100,6 +100,10 @@ class NavigationRepositoryImplTest {
         assertEquals(listOf("depart", "turnLeft", "arrive"), main.instructions.map { it.maneuver })
         assertEquals("Sola dönün", main.instructions[1].message) // "message" and "instructionMessage" both accepted
         assertEquals("Test Caddesi", main.instructions[1].streetName)
+        assertEquals("D100", main.instructions[1].roadNumber)
+        assertEquals(com.innova.drive.core.model.Signpost("3", "Test Çıkışı", "Örnek Merkez"), main.instructions[1].signpost)
+        assertEquals(com.innova.drive.core.model.Junction("left", listOf("straight", "right")), main.instructions[1].junction)
+        assertEquals(null, main.instructions[0].junction)
         assertEquals(50, main.speedLimitAt(1))
         assertEquals(82, main.speedLimitAt(3))
         assertEquals(RouteTrafficLevel.QUEUE, main.traffic.single().level)

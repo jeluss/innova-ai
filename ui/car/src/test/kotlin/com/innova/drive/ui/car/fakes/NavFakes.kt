@@ -39,11 +39,15 @@ object CarNavData {
             departure = now, arrival = now.plus(Duration.ofMinutes(minutes)),
             instructions = listOf(
                 RouteInstruction("depart", "Kuzeydoğuya doğru ilerleyin", 0.0, pts.first(), null, null),
-                RouteInstruction("turnRight", "Sağa dönün, Örnek Caddesi", cum[pts.size / 2], pts[pts.size / 2], "Örnek Caddesi", null),
+                RouteInstruction(
+                    "turnRight", "Sağa dönün, Örnek Caddesi", cum[pts.size / 2], pts[pts.size / 2], "Örnek Caddesi", null,
+                    signpost = com.innova.drive.core.model.Signpost(null, null, "Örnek Merkez"), roadNumber = "D100",
+                    junction = com.innova.drive.core.model.Junction("right", listOf("straight", "left")),
+                ),
                 RouteInstruction("arrive", "Varış noktanıza ulaştınız", cum.last(), pts.last(), null, null),
             ),
             speedLimits = listOf(RouteSpeedLimit(0, pts.lastIndex, 50)),
-            traffic = emptyList(),
+            traffic = if (id == 0) listOf(com.innova.drive.core.model.RouteTrafficSection(3, 5, com.innova.drive.core.model.RouteTrafficLevel.QUEUE, 120)) else emptyList(),
             tolls = if (id == 0) listOf(RouteSection(3, 4)) else emptyList(),
             deviationSeconds = deviation,
         )

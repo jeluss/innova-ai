@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_recenter">Konumuma dön</string>
+    <string name="nav_exit">Çıkış %1$s</string>
+    <string name="nav_speed_cd">Hızınız %1$d km/sa</string>
+    <string name="nav_kmh">km/sa</string>
+</resources>

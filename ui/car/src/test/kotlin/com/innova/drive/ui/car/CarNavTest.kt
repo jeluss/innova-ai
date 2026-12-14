@@ -70,7 +70,7 @@ class CarNavTest {
 
     private fun activeSession(): NavSession {
         val p = NavigationEngine.progress(CarNavData.main, CarNavData.main.path[1], 0, CarNavData.now.toEpochMilli())
-        return NavSession(CarNavData.dest, CarNavData.main, p, position = CarNavData.main.path[1], headingDegrees = 40f)
+        return NavSession(CarNavData.dest, CarNavData.main, p, position = CarNavData.main.path[1], headingDegrees = 40f, speedKmh = 54f)
     }
 
     private fun show(
@@ -161,6 +161,10 @@ class CarNavTest {
         val session = FakeNavigationSession(activeSession())
         show(CarNavState(CarSection.NAV), session = session, playing = true)
         rule.onNodeWithTag("navi_maneuver").assertIsDisplayed()
+        rule.onNodeWithTag("maneuver_glyph", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag("navi_signpost", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag("navi_speed", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag("navi_progress", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithTag("media_bar_own").assertIsDisplayed()
         rule.onNodeWithTag("navi_stop").performClick()
         assertTrue(session.session.value == null)

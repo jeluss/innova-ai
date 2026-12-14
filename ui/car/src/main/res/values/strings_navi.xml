@@ -19,6 +19,7 @@
     <string name="car_navi_delay">Trafik %1$s</string>
     <string name="car_navi_toll">Ücretli yol</string>
     <string name="car_navi_then">Ardından: %1$s</string>
+    <string name="car_navi_then_short">Ardından</string>
     <string name="car_navi_rerouting">Rota yeniden hesaplanıyor</string>
     <string name="car_navi_arrived">Vardınız</string>
     <string name="car_navi_mute">Sesi kapat</string>

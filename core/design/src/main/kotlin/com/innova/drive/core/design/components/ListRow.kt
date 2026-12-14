@@ -109,13 +109,18 @@ fun ListRow(
             Spacer(Modifier.width(if (car) InnovaTheme.spacing.l else InnovaTheme.spacing.m))
         }
         Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = if (car) type.titleSmall else type.body.copy(fontWeight = FontWeight.Medium),
-                color = if (playing) colors.primary else colors.textPrimary,
-                maxLines = if (car) 2 else 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (car) {
+                // Two lines on the car screen, never split inside a word (narrow split-screen columns).
+                WordFitText(title, style = type.titleSmall, color = if (playing) colors.primary else colors.textPrimary, maxLines = 2)
+            } else {
+                Text(
+                    title,
+                    style = type.body.copy(fontWeight = FontWeight.Medium),
+                    color = if (playing) colors.primary else colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (subtitle != null) {
                 Text(subtitle, style = if (car) type.bodySmall else type.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
