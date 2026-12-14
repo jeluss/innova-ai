@@ -227,10 +227,12 @@ class SpeedLimitState(
             if (!enabled || repo == null) {
                 flowOf(null)
             } else {
-                // Errors (even with cached data from another road) → no sign rather than a possibly wrong one.
+                // The repository stabilises the stream (short failures keep the confirmed value of the same road);
+                // errors without a confirmed value → no sign rather than a possibly wrong one.
                 repo.observeCurrentLocation()
                     .map { r -> (r as? DataResult.Success)?.data?.toSpeedSign() }
                     .onStart { emit(null) }
+                    .distinctUntilChanged()
             }
         }
         .catch { emit(null) }

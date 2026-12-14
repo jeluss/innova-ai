@@ -11,6 +11,8 @@ import androidx.car.app.SessionInfo
 import androidx.car.app.validation.HostValidator
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import com.innova.drive.car.screens.HomeScreen
 import com.innova.drive.car.surface.SurfaceScreen
 import dagger.hilt.android.AndroidEntryPoint
@@ -66,6 +68,14 @@ internal class InnovaCarSession(
             override fun onCreate(owner: LifecycleOwner) {
                 deps.connectionMonitor.start()
                 speedBridge = CarSpeedBridge(carContext, deps.safety).also { it.start() }
+                // Reconnect (connection report false → true): ask the host for the current speed again.
+                owner.lifecycleScope.launch {
+                    var wasConnected = deps.safety.state.value.carConnected
+                    deps.safety.state.collect { s ->
+                        if (s.carConnected && !wasConnected) speedBridge?.refresh()
+                        wasConnected = s.carConnected
+                    }
+                }
             }
 
             override fun onDestroy(owner: LifecycleOwner) {

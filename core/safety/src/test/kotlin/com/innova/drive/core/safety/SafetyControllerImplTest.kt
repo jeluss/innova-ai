@@ -489,4 +489,98 @@ class SafetyControllerImplTest {
         assertTrue(c.state.value.videoAllowedOn(DisplayTarget.PHONE))
         c.assertCarVideoBlocked()
     }
+
+    // ---------------- 2026-12-14: "video stays locked after the car stopped"
+
+    @Test
+    fun zeroSampleJustBeforeConnectionStartsHoldAtConnection() = runTest {
+        // Host calls the listener right after registration; CarConnection reports "connected" a moment later and
+        // the host only reports changes afterwards (no more samples while parked).
+        val gps = FakeGps()
+        val c = controller(gps)
+        c.onCarSpeed(0f)
+        waitMs(500)
+        connect(c)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        // Fresh GPS (outdoors) keeps the silent 0 trusted, as before.
+        repeat(6) {
+            gps.fixes.tryEmit(GpsSpeedFix(0.4f, 0L))
+            waitMs(5_000)
+        }
+        c.assertParked()
+    }
+
+    @Test
+    fun zeroBeforeConnectionDoesNotShortenTheHold() = runTest {
+        val c = controller()
+        c.onCarSpeed(0f)
+        waitMs(10_000)
+        connect(c)
+        zeroFor(c, 29_999)
+        assertEquals(MotionState.STOPPED, c.state.value.motion)
+        waitMs(1)
+        c.assertParked()
+    }
+
+    @Test
+    fun noisyParkedGpsWithinItsAccuracyDoesNotRestartTheHold() = runTest {
+        val gps = FakeGps()
+        val c = controller(gps)
+        connect(c)
+        c.onCarSpeed(0f)
+        repeat(30) {
+            // Parked phone in a city canyon: 4–5 km/h with ±3 km/h accuracy.
+            gps.fixes.tryEmit(GpsSpeedFix(if (it % 2 == 0) 4.5f else 1f, 0L, speedAccuracyKmh = 3f))
+            c.onCarSpeed(0f)
+            waitMs(1_000)
+        }
+        c.assertParked()
+    }
+
+    @Test
+    fun accurateSlowGpsStillBlocksAndFastGpsStillMoves() = runTest {
+        val gps = FakeGps()
+        val c = controller(gps)
+        stoppedFor(c, 30_000)
+        c.assertParked()
+        gps.fixes.tryEmit(GpsSpeedFix(5f, 0L, speedAccuracyKmh = 0.5f))
+        runCurrent()
+        c.assertCarVideoBlocked()
+        // Accuracy is never credited towards "moving": 12 ± 10 km/h is MOVING immediately.
+        gps.fixes.tryEmit(GpsSpeedFix(12f, 0L, speedAccuracyKmh = 10f))
+        runCurrent()
+        assertEquals(MotionState.MOVING, c.state.value.motion)
+        c.assertCarVideoBlocked()
+    }
+
+    @Test
+    fun movementRelocksImmediatelyAfterParked() = runTest {
+        val c = controller()
+        stoppedFor(c, 30_000)
+        c.assertParked()
+        c.onCarSpeed(kmh(5f))
+        assertEquals(MotionState.MOVING, c.state.value.motion)
+        c.assertCarVideoBlocked()
+    }
+
+    @Test
+    fun diagnosticsExplainTheLock() = runTest {
+        val c = controller()
+        assertEquals("not_connected", c.state.value.diagnostics.reason)
+        connect(c)
+        assertEquals("no_car_speed", c.state.value.diagnostics.reason)
+        c.onSpeedListenerCountChanged(+1)
+        c.onCarSpeed(0f)
+        waitMs(10_000)
+        c.onCarSpeed(0f) // diagnostics are a snapshot taken at each evaluation
+        val d = c.state.value.diagnostics
+        assertEquals("hold_running", d.reason)
+        assertEquals(20_000L, d.holdRemainingMs)
+        assertEquals(1, d.activeSpeedListeners)
+        assertEquals(0L, d.carSpeedSampleAgeMs)
+        zeroFor(c, 20_000)
+        assertNull(c.state.value.diagnostics.reason)
+        c.onCarSpeed(kmh(40f))
+        assertEquals("car_moving", c.state.value.diagnostics.reason)
+    }
 }

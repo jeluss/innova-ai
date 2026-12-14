@@ -25,7 +25,12 @@ import kotlinx.coroutines.flow.emptyFlow
  * @param ageMillis how old the underlying fix already was when it was delivered (based on
  *   `elapsedRealtimeNanos`, so it is immune to wall-clock jumps).
  */
-data class GpsSpeedFix(val speedKmh: Float, val ageMillis: Long)
+data class GpsSpeedFix(
+    val speedKmh: Float,
+    val ageMillis: Long,
+    /** Provider's 68 % speed uncertainty (km/h), when it reports one. */
+    val speedAccuracyKmh: Float? = null,
+)
 
 /**
  * Source of phone GPS speed for [SafetyControllerImpl]. Internal plumbing of `:core:safety`:
@@ -60,7 +65,8 @@ class LocationManagerGpsSpeedSource @Inject constructor(
             val listener = LocationListener { location: Location ->
                 if (location.hasSpeed()) {
                     val ageNanos = SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos
-                    trySend(GpsSpeedFix(location.speed * MPS_TO_KMH, (ageNanos / 1_000_000L).coerceAtLeast(0L)))
+                    val accuracy = if (location.hasSpeedAccuracy()) location.speedAccuracyMetersPerSecond * MPS_TO_KMH else null
+                    trySend(GpsSpeedFix(location.speed * MPS_TO_KMH, (ageNanos / 1_000_000L).coerceAtLeast(0L), accuracy))
                 }
             }
             val providers = buildList {

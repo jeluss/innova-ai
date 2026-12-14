@@ -3,6 +3,7 @@ package com.innova.drive.core.safety
 import com.innova.drive.core.common.ApplicationScope
 import com.innova.drive.core.common.TimeSource
 import com.innova.drive.core.model.MotionState
+import com.innova.drive.core.model.SafetyDiagnostics
 import com.innova.drive.core.model.SafetyController
 import com.innova.drive.core.model.SafetyState
 import javax.inject.Inject
@@ -36,6 +37,12 @@ import kotlinx.coroutines.launch
  * - Disconnect resets every input; zero-speed samples received while disconnected do not start the hold.
  * - GPS alone is never sufficient. Everything else is [MotionState.UNKNOWN] (blocked on the car screen).
  *
+ * - A zero car-speed sample that arrived just before `CarConnection` reported "connected" (the host calls the
+ *   speed listener as soon as it is registered, the connection LiveData may follow later) starts the hold at the
+ *   moment of connection — hosts that report speed only on change would otherwise never start it.
+ * - GPS "slow movement" (≥ [GPS_PARKED_MAX_KMH]) uses the provider's speed accuracy when it reports one: a parked
+ *   phone's 4 ± 3 km/h multipath noise does not count as movement; > [GPS_MOVING_KMH] is still MOVING at once.
+ *
  * GPS is only observed while the car is connected (see [GpsSpeedSource]). If the source completes
  * (e.g. location permission missing), it is re-subscribed every [GPS_RESUBSCRIBE_MS] while connected,
  * so a permission granted later takes effect without reconnecting.
@@ -59,6 +66,8 @@ class SafetyControllerImpl @Inject constructor(
     private var zeroSinceMs: Long? = null
     private var gpsSpeedKmh: Float? = null
     private var gpsFixAtMs: Long? = null
+    private var gpsAccuracyKmh: Float? = null
+    private var speedListeners = 0
     private var lastMotion = MotionState.UNKNOWN
 
     private var gpsJob: Job? = null
@@ -71,6 +80,7 @@ class SafetyControllerImpl @Inject constructor(
             carSpeedAvailable = false,
             lastCarSpeedKmh = null,
             lastGpsSpeedKmh = null,
+            diagnostics = SafetyDiagnostics(reason = "not_connected"),
         ),
     )
     override val state: StateFlow<SafetyState> = _state.asStateFlow()
@@ -80,6 +90,10 @@ class SafetyControllerImpl @Inject constructor(
             if (connected == carConnected) return
             carConnected = connected
             if (connected) {
+                // A trusted 0 received just before the connection report: the hold starts now (not earlier).
+                val now = time.nowMillis()
+                val recent = carSpeedAtMs?.let { now - it <= CAR_SPEED_STALE_MS } == true
+                if (carSpeedAvailable && recent && (carSpeedKmh ?: 1f) <= ZERO_EPSILON_KMH && zeroSinceMs == null) zeroSinceMs = now
                 gpsJob?.cancel()
                 gpsJob = scope.launch {
                     while (true) {
@@ -100,6 +114,7 @@ class SafetyControllerImpl @Inject constructor(
                 zeroSinceMs = null
                 gpsSpeedKmh = null
                 gpsFixAtMs = null
+                gpsAccuracyKmh = null
             }
             recomputeLocked()
         }
@@ -142,7 +157,15 @@ class SafetyControllerImpl @Inject constructor(
         synchronized(lock) {
             if (!carConnected) return
             gpsSpeedKmh = abs(fix.speedKmh)
+            gpsAccuracyKmh = fix.speedAccuracyKmh?.takeIf { !it.isNaN() && it >= 0f }
             gpsFixAtMs = time.nowMillis() - fix.ageMillis.coerceAtLeast(0L)
+            recomputeLocked()
+        }
+    }
+
+    override fun onSpeedListenerCountChanged(delta: Int) {
+        synchronized(lock) {
+            speedListeners = (speedListeners + delta).coerceAtLeast(0)
             recomputeLocked()
         }
     }
@@ -153,7 +176,9 @@ class SafetyControllerImpl @Inject constructor(
         val gpsFresh = gpsFixAtMs?.let { now - it < GPS_FIX_MAX_AGE_MS } == true
         val freshGpsKmh = if (gpsFresh) gpsSpeedKmh else null
         val carStale = carSpeedAtMs?.let { now - it > CAR_SPEED_STALE_MS } == true
-        val gpsConfirmsStill = freshGpsKmh != null && freshGpsKmh < GPS_PARKED_MAX_KMH
+        // Lower bound of the fresh GPS speed (speed − its 68 % accuracy, capped) for the "slow movement" checks.
+        val gpsLowKmh = freshGpsKmh?.let { v -> (v - (gpsAccuracyKmh ?: 0f).coerceAtMost(GPS_MAX_ACCURACY_CREDIT_KMH)).coerceAtLeast(0f) }
+        val gpsConfirmsStill = gpsLowKmh != null && gpsLowKmh < GPS_PARKED_MAX_KMH
         // Stale "0 km/h" is only trusted while fresh GPS agrees; a stale non-zero speed still counts as moving.
         val staleZeroUntrusted = carStale && (carSpeedKmh ?: 0f) <= ZERO_EPSILON_KMH && !gpsConfirmsStill
         if (staleZeroUntrusted) zeroSinceMs = null
@@ -162,7 +187,7 @@ class SafetyControllerImpl @Inject constructor(
         val carMoving = carKmh != null && carKmh > CAR_MOVING_KMH
         val gpsMoving = freshGpsKmh != null && freshGpsKmh > GPS_MOVING_KMH
         // Car claims 0 but a fresh GPS fix says slow movement (between the parked and moving thresholds).
-        val gpsDisagrees = freshGpsKmh != null && freshGpsKmh >= GPS_PARKED_MAX_KMH
+        val gpsDisagrees = gpsLowKmh != null && gpsLowKmh >= GPS_PARKED_MAX_KMH
 
         if (carMoving || gpsMoving || gpsDisagrees) {
             // The car may still claim 0 while GPS says we move: restart the stationary timer so the
@@ -186,12 +211,31 @@ class SafetyControllerImpl @Inject constructor(
         }
         lastMotion = motion
 
+        val reason = when {
+            motion == MotionState.PARKED -> null
+            !carConnected -> "not_connected"
+            !carSpeedAvailable -> "no_car_speed"
+            carMoving -> "car_moving"
+            gpsMoving -> "gps_moving"
+            staleZeroUntrusted -> "car_speed_stale"
+            gpsDisagrees -> "gps_disagrees"
+            carKmh != null && carKmh > ZERO_EPSILON_KMH -> "car_creeping"
+            zeroSince != null -> "hold_running"
+            else -> "no_zero_episode"
+        }
         _state.value = SafetyState(
             motion = motion,
             carConnected = carConnected,
             carSpeedAvailable = carSpeedAvailable,
             lastCarSpeedKmh = carKmh,
             lastGpsSpeedKmh = freshGpsKmh,
+            diagnostics = SafetyDiagnostics(
+                carSpeedSampleAgeMs = carSpeedAtMs?.let { now - it },
+                gpsFixAgeMs = if (gpsFresh) gpsFixAtMs?.let { now - it } else null,
+                holdRemainingMs = if (motion == MotionState.STOPPED) zeroSince?.let { (it + STATIONARY_HOLD_MS - now).coerceAtLeast(0) } else null,
+                activeSpeedListeners = speedListeners,
+                reason = reason,
+            ),
         )
         scheduleNextEvaluationLocked(now, gpsFresh)
     }
@@ -223,6 +267,8 @@ class SafetyControllerImpl @Inject constructor(
         const val GPS_PARKED_MAX_KMH = 3f
         const val CAR_MOVING_KMH = 2f
         const val GPS_MOVING_KMH = 8f
+        /** At most this much of the provider's speed accuracy is credited when checking "GPS agrees it is still". */
+        const val GPS_MAX_ACCURACY_CREDIT_KMH = 3f
         /** Car speed at or below this is treated as exactly 0 (float noise from the host). */
         const val ZERO_EPSILON_KMH = 0.1f
         private const val MPS_TO_KMH = 3.6f
