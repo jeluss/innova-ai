@@ -4,6 +4,10 @@ import android.content.Context
 import com.innova.drive.core.common.IoDispatcher
 import com.innova.drive.core.model.FavoriteLocationRepository
 import com.innova.drive.core.model.TrafficRepository
+import com.innova.drive.core.model.NavigationRepository
+import com.innova.drive.core.model.SecretStore
+import com.innova.drive.core.common.TimeSource
+import com.innova.drive.core.common.TomTomMapHttp
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -20,12 +24,29 @@ import okhttp3.OkHttpClient
 @InstallIn(SingletonComponent::class)
 abstract class TrafficModule {
     @Binds @Singleton abstract fun trafficRepository(impl: TrafficRepositoryImpl): TrafficRepository
+    @Binds @Singleton abstract fun navigationRepository(impl: NavigationRepositoryImpl): NavigationRepository
 
     companion object {
         /** No HTTP disk cache: request URLs carry the user's key and must not be persisted by OkHttp. */
         @Provides @Singleton
         fun tomTomClient(okHttp: OkHttpClient, json: Json): TomTomTrafficClient =
             TomTomTrafficClient(okHttp.newBuilder().cache(null).build(), json)
+
+        @Provides @Singleton
+        fun tomTomRoutingClient(okHttp: OkHttpClient, json: Json): TomTomRoutingClient =
+            TomTomRoutingClient(okHttp.newBuilder().cache(null).build(), json)
+
+        @Provides @Singleton
+        fun tomTomQuota(@ApplicationContext context: Context, json: Json, time: TimeSource): TomTomQuota =
+            TomTomQuota(File(context.filesDir, TomTomQuota.FILE_NAME), json, time)
+
+        @Provides @Singleton
+        fun tomTomMapInterceptor(secrets: SecretStore, quota: TomTomQuota): TomTomMapInterceptor = TomTomMapInterceptor(secrets, quota)
+
+        /** In-app map (MapLibre): key header + monthly tile budget; MapLibre's own tile cache stays on. */
+        @Provides @Singleton @TomTomMapHttp
+        fun tomTomMapHttp(okHttp: OkHttpClient, interceptor: TomTomMapInterceptor): OkHttpClient =
+            okHttp.newBuilder().cache(null).addInterceptor(interceptor).build()
 
         /** Ev / İş places for the keyless traffic shortcuts (app-private file, not the network cache). */
         @Provides @Singleton

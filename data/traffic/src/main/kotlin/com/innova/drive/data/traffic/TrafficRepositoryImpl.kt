@@ -71,7 +71,7 @@ object TrafficMapper {
             roadName = road,
             location = nearest,
             distanceMeters = center.distanceTo(nearest),
-            delaySeconds = p.delay,
+            delaySeconds = p.delayInSeconds ?: p.delay,
             startTime = p.startTime?.let { runCatching { Instant.parse(it) }.getOrNull() },
             endTime = p.endTime?.let { runCatching { Instant.parse(it) }.getOrNull() },
         )
@@ -96,6 +96,7 @@ class TrafficRepositoryImpl @Inject constructor(
     private val cache: CacheStore,
     private val settings: SettingsRepository,
     private val time: TimeSource,
+    private val quota: TomTomQuota = TomTomQuota(null, kotlinx.serialization.json.Json, time),
 ) : TrafficRepository {
 
     override suspend fun summary(center: GeoPoint, radiusMeters: Int, forceRefresh: Boolean): DataResult<TrafficSummary> {
@@ -114,7 +115,13 @@ class TrafficRepositoryImpl @Inject constructor(
             forceRefresh = forceRefresh,
             sourceName = SOURCE,
             maxStaleMillis = MAX_STALE_MS,
-            fetch = { StoredTraffic(client.flow(center, key), client.incidents(box, key)) },
+            fetch = {
+                // Local monthly budget (TomTomQuota): Incidents has only 2 500 free requests a month.
+                if (!quota.tryAcquire(TomTomProduct.TRAFFIC_FLOW_SEGMENT) || !quota.tryAcquire(TomTomProduct.TRAFFIC_INCIDENTS)) {
+                    throw com.innova.drive.core.network.HttpStatusException(429, null)
+                }
+                StoredTraffic(client.flow(center, key), client.incidents(box, key))
+            },
             map = { map(it, center, radius) },
         )
         return if (result is DataResult.Error && result.error.let { it is AppError.Http && (it.code == 401 || it.code == 403) }) {

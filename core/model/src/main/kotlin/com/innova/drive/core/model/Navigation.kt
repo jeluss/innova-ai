@@ -1,0 +1,80 @@
+package com.innova.drive.core.model
+
+import java.time.Duration
+import java.time.Instant
+
+/** One guidance step of a TomTom route (Routing API v3 `instructions`). Text comes from TomTom in Turkish. */
+data class RouteInstruction(
+    /** TomTom maneuver code, e.g. "turnRight", "roundaboutRight", "arrive". */
+    val maneuver: String,
+    /** Ready-to-speak/show text from TomTom (Accept-Language tr-TR); null when TomTom sent none. */
+    val message: String?,
+    /** Distance from route start to the maneuver point. */
+    val routeOffsetMeters: Double,
+    val point: GeoPoint,
+    val streetName: String?,
+    val roundaboutExit: Int?,
+)
+
+/** Part of the route path [startIndex]..[endIndex] (indices into [Route.path]). */
+data class RouteSection(val startIndex: Int, val endIndex: Int)
+
+/** Speed limit along a route part, from Routing API v3 `sections.speedLimit[].speedRestrictions` (`maximum`). */
+data class RouteSpeedLimit(val startIndex: Int, val endIndex: Int, val kmh: Int)
+
+enum class RouteTrafficLevel { FREE, SLOW, QUEUE, STANDSTILL, CLOSED, UNKNOWN }
+
+/** Traffic along a route part (`sections.traffic`), with TomTom's delay when given. */
+data class RouteTrafficSection(val startIndex: Int, val endIndex: Int, val level: RouteTrafficLevel, val delaySeconds: Int?)
+
+data class Route(
+    /** Stable within one calculation (index in the response). */
+    val id: Int,
+    val path: List<GeoPoint>,
+    /** Cumulative distance (m) from the start for every [path] point. */
+    val cumulativeMeters: List<Double>,
+    val lengthMeters: Double,
+    val travelTime: Duration,
+    val trafficDelay: Duration,
+    val departure: Instant?,
+    val arrival: Instant?,
+    val instructions: List<RouteInstruction>,
+    val speedLimits: List<RouteSpeedLimit>,
+    val traffic: List<RouteTrafficSection>,
+    val tolls: List<RouteSection>,
+    /** Extra time vs. the main route (alternatives only). */
+    val deviationSeconds: Int? = null,
+) {
+    /** Speed limit at [pathIndex], null when TomTom has none for that part. */
+    fun speedLimitAt(pathIndex: Int): Int? = speedLimits.firstOrNull { pathIndex in it.startIndex..it.endIndex }?.kmh
+}
+
+data class RouteRequest(
+    val origin: GeoPoint,
+    val destination: GeoPoint,
+    /** Current heading (0–360), helps TomTom start on the right carriageway. */
+    val headingDegrees: Float? = null,
+    val alternatives: Int = 2,
+)
+
+/** Where the route search came from, so rerouting can keep the same destination. */
+data class Destination(val name: String, val location: GeoPoint, val address: String? = null)
+
+data class RoutePlan(val request: RouteRequest, val routes: List<Route>, val calculatedAt: Instant)
+
+/** TomTom request budget left this month for a product (local count, see QuotaGuard). */
+data class QuotaStatus(val product: String, val usedThisMonth: Int, val limitThisMonth: Int) {
+    val exhausted: Boolean get() = usedThisMonth >= limitThisMonth
+}
+
+/**
+ * Turn-by-turn routes from TomTom Orbis Routing API v3 with the user's own key (Ayarlar › API anahtarları › TomTom).
+ * No key → [AppError.MissingApiKey]; invalid key → [AppError.InvalidApiKey]; local monthly budget used up →
+ * [AppError.RateLimited]. Never returns a made-up route. Identical in-flight requests are shared.
+ */
+interface NavigationRepository {
+    suspend fun calculate(request: RouteRequest): DataResult<RoutePlan>
+
+    /** Local request counters for the TomTom products INNOVA uses (diagnostics / settings). */
+    suspend fun quota(): List<QuotaStatus>
+}
