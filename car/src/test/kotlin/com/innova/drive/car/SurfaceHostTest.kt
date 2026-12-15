@@ -350,7 +350,9 @@ class SurfaceHostTest {
 
         val template = screen.onGetTemplate() as NavigationTemplate
         val menu = template.actionStrip!!.actions.single()
-        assertEquals("Menü", menu.title.toString())
+        // Icon-only menu button (small round button, no wide "Menü" pill over the screen).
+        assertEquals(null, menu.title)
+        assertNotNull(menu.icon)
         assertEquals(Action.PAN, template.mapActionStrip!!.actions.single())
         assertNotNull(template.panModeDelegate)
 

@@ -9,10 +9,11 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 
 /**
- * For the in-app map (MapLibre): on requests to api.tomtom.com adds `TomTom-Api-Key` (the key never appears in style
- * JSON, URLs or logs), classifies the request for [TomTomQuota] and answers locally with HTTP 429 once the monthly
- * budget is used up — the map then simply stops loading new tiles instead of creating paid requests.
- * No key → local 401 (the screen shows the missing-key state before it ever gets here).
+ * For the in-app map (MapLibre): on requests to api.tomtom.com adds the key — as `TomTom-Api-Key` header and as the
+ * documented `key` query parameter (Assets/Map Display/Traffic tiles accept the parameter; the header alone is not
+ * accepted everywhere). The key is added here, after MapLibre, so it never appears in style JSON we build or in our
+ * logs (the redacting logger strips `key=`). Classifies the request for [TomTomQuota] and answers locally with
+ * HTTP 429 once the monthly budget is used up. No key → local 401. [reloadKey] runs before every map style load.
  */
 class TomTomMapInterceptor(
     private val secrets: SecretStore,
@@ -32,7 +33,8 @@ class TomTomMapInterceptor(
         val key = cachedKey ?: return local(chain, 401)
         val product = productOf(request.url.encodedPath) ?: return local(chain, 403)
         if (!quota.tryAcquire(product)) return local(chain, 429)
-        return chain.proceed(request.newBuilder().header("TomTom-Api-Key", key).build())
+        val url = request.url.newBuilder().setQueryParameter("key", key).build()
+        return chain.proceed(request.newBuilder().url(url).header("TomTom-Api-Key", key).build())
     }
 
     private fun local(chain: Interceptor.Chain, code: Int): Response = Response.Builder()
@@ -46,12 +48,18 @@ class TomTomMapInterceptor(
     companion object {
         const val HOST = "api.tomtom.com"
 
-        /** Only the map endpoints INNOVA uses; anything else is refused locally. */
+        /**
+         * Only the Orbis map endpoints a map style uses; anything else (routing, search) is refused locally here.
+         * Vector tiles come as `/maps/orbis/map-display/tile/…` (v1, used by Assets styles) or
+         * `/maps/orbis/display/vector/tile/…` (v2).
+         */
         fun productOf(path: String): TomTomProduct? = when {
-            path.startsWith("/maps/orbis/display/") && path.contains("/tile/") -> TomTomProduct.MAP_VECTOR_TILES
+            (path.startsWith("/maps/orbis/map-display/") || path.startsWith("/maps/orbis/display/")) && path.contains("/tile/") ->
+                TomTomProduct.MAP_VECTOR_TILES
             path.startsWith("/maps/orbis/traffic/") && path.contains("tile") -> TomTomProduct.TRAFFIC_TILES
             path.startsWith("/maps/orbis/traffic/") -> TomTomProduct.TRAFFIC_INCIDENTS
-            path.startsWith("/maps/orbis/assets/") || path.startsWith("/maps/orbis/display/") -> TomTomProduct.MAP_ASSETS
+            path.startsWith("/maps/orbis/assets/") || path.startsWith("/maps/orbis/display/") ||
+                path.startsWith("/maps/orbis/map-display/") || path.startsWith("/maps/orbis/copyrights") -> TomTomProduct.MAP_ASSETS
             else -> null
         }
     }

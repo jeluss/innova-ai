@@ -141,11 +141,14 @@ object MapPalette {
     val puck = Color(0xFF3D8BFF)
 }
 
-/** TomTom Orbis driving styles (MapLibre spec) incl. live traffic flow + incidents; the key is added by the HTTP client. */
-const val TOMTOM_STYLE_URL = "https://api.tomtom.com/maps/orbis/assets/styles/0.*/style?apiVersion=1" +
-    "&map=basic_street-dark-driving&trafficFlow=flow_relative-dark&trafficIncidents=incidents_dark"
-const val TOMTOM_STYLE_URL_LIGHT = "https://api.tomtom.com/maps/orbis/assets/styles/0.*/style?apiVersion=1" +
-    "&map=basic_street-light-driving&trafficFlow=flow_relative-light&trafficIncidents=incidents_light"
+/**
+ * TomTom Orbis Maps Assets styles (MapLibre spec) incl. live traffic flow + incidents. Documented form: path ends in
+ * `style.json`, `apiVersion=1`, map `basic_street-dark` / `basic_street-light`. The key is added by the HTTP client.
+ */
+const val TOMTOM_STYLE_URL = "https://api.tomtom.com/maps/orbis/assets/styles/0.*/style.json?apiVersion=1" +
+    "&map=basic_street-dark&trafficFlow=flow_relative-dark&trafficIncidents=incidents_dark"
+const val TOMTOM_STYLE_URL_LIGHT = "https://api.tomtom.com/maps/orbis/assets/styles/0.*/style.json?apiVersion=1" +
+    "&map=basic_street-light&trafficFlow=flow_relative-light&trafficIncidents=incidents_light"
 
 /**
  * MapLibre setup. The app registers the TomTom map HTTP client (key header + monthly tile budget) at start with
@@ -153,12 +156,20 @@ const val TOMTOM_STYLE_URL_LIGHT = "https://api.tomtom.com/maps/orbis/assets/sty
  */
 object InnovaMapSetup {
     @Volatile private var http: (() -> OkHttpClient)? = null
+    @Volatile private var keyRefresher: (suspend () -> Boolean)? = null
     @Volatile private var done = false
 
-    /** Cheap; call from Application.onCreate. */
-    fun install(provider: () -> OkHttpClient) {
+    /**
+     * Cheap; call from Application.onCreate. [refreshKey] loads the TomTom key into the map HTTP client; it runs before
+     * every style load, so a key entered or replaced in Ayarlar works without restarting the app.
+     */
+    fun install(provider: () -> OkHttpClient, refreshKey: (suspend () -> Boolean)? = null) {
         http = provider
+        keyRefresher = refreshKey
     }
+
+    /** True when a key is available to the map client (or nothing to refresh, e.g. tests). */
+    suspend fun refreshKey(): Boolean = runCatching { keyRefresher?.invoke() ?: true }.getOrDefault(false)
 
     fun ensure(context: Context) {
         if (done) return
@@ -202,10 +213,18 @@ fun InnovaMap(
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     var loadedDark by remember { mutableStateOf<Boolean?>(null) }
+    /** Style load attempt counter: bumping it reloads the style (retry). */
+    var loadToken by remember { mutableStateOf(0) }
+    var failures by remember { mutableStateOf(0) }
+    var failed by remember { mutableStateOf(false) }
     val follower = remember { CameraFollower() }
     val mapView = remember {
         InnovaMapSetup.ensure(context)
-        MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(textureMode)).also {
+        val options = MapLibreMapOptions.createFromAttributes(context)
+            .textureMode(textureMode)
+            // While the style loads the view shows the map canvas colour, not MapLibre's light default.
+            .foregroundLoadColor(MapPalette.canvas.toArgb())
+        MapView(context, options).also {
             it.onCreate(null)
             runCatching { it.setMaximumFps(maxFps) }
         }
@@ -225,13 +244,13 @@ fun InnovaMap(
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) mapView.onStart()
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mapView.onResume()
         val failListener = MapView.OnDidFailLoadingMapListener {
-            // The light style is a convenience: fall back to the verified dark style before reporting an error.
-            val m = map
-            if (loadedDark == false && m != null) {
-                loadedDark = true
-                loadStyle(context, m, dark = true) { s -> style = s }
-            } else {
-                currentError?.invoke()
+            // Light style failing falls back to dark; otherwise retried twice (key just entered, network hiccup)
+            // before the error state with "Tekrar dene".
+            failures += 1
+            when {
+                loadedDark == false -> { loadedDark = true; loadToken += 1 }
+                failures <= AUTO_RETRIES -> loadToken += 1
+                else -> { failed = true; currentError?.invoke() }
             }
         }
         mapView.addOnDidFailLoadingMapListener(failListener)
@@ -246,9 +265,7 @@ fun InnovaMap(
             m.addOnCameraMoveStartedListener { reason ->
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) follower.userMoved()
             }
-            val dark = currentModel.dark
-            loadedDark = dark
-            loadStyle(context, m, dark) { s -> style = s }
+            loadedDark = currentModel.dark
         }
         onDispose {
             follower.stop()
@@ -263,13 +280,21 @@ fun InnovaMap(
     }
     // Day/night switch: reload the style only when the mode really changes.
     LaunchedEffect(map, model.dark) {
-        val m = map ?: return@LaunchedEffect
         val cur = loadedDark ?: return@LaunchedEffect
         if (cur != model.dark) {
             loadedDark = model.dark
-            style = null
-            loadStyle(context, m, model.dark) { s -> style = s }
+            loadToken += 1
         }
+    }
+    // Style load: key first (the map HTTP client needs it), then the style; again on every retry / theme change.
+    LaunchedEffect(map, loadToken) {
+        val m = map ?: return@LaunchedEffect
+        val dark = loadedDark ?: currentModel.dark
+        if (loadToken > 0) kotlinx.coroutines.delay(if (failures == 0) 0L else RETRY_DELAY_MS * failures)
+        InnovaMapSetup.refreshKey()
+        style = null
+        failed = false
+        runCatching { loadStyle(context, m, dark) { s -> style = s; failures = 0 } }
     }
     LaunchedEffect(style, model.buildings3d) {
         val s = style ?: return@LaunchedEffect
@@ -367,6 +392,22 @@ fun InnovaMap(
         bounds[0] = r.left; bounds[1] = r.top; bounds[2] = r.right; bounds[3] = r.bottom
     }) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize().testTag("innova_map"))
+        if (failed) {
+            Box(Modifier.fillMaxSize().background(MapPalette.canvas).testTag("map_failed"), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    androidx.compose.material3.Text(stringResource(R.string.nav_map_failed), color = MapPalette.label)
+                    androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
+                    Box(
+                        Modifier
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                            .background(MapPalette.route)
+                            .clickable { failures = 0; loadToken += 1 }
+                            .padding(horizontal = 20.dp, vertical = 12.dp)
+                            .testTag("map_retry"),
+                    ) { androidx.compose.material3.Text(stringResource(R.string.nav_map_retry), color = Color.White) }
+                }
+            }
+        }
         if (model.follow && follower.paused) {
             Box(
                 Modifier
@@ -398,6 +439,8 @@ private const val IMG_HEAD = "innova-arrow-head"
 private const val IMG_PIN = "innova-pin"
 private const val LAYER_ROUTE = "innova-route"
 private const val LAYER_BUILDINGS = "innova-buildings-3d"
+private const val AUTO_RETRIES = 2
+private const val RETRY_DELAY_MS = 2_000L
 /** The junction arrow appears this far before the maneuver. */
 private const val MANEUVER_ARROW_M = 800.0
 

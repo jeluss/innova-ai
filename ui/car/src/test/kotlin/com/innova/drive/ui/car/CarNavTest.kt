@@ -212,6 +212,23 @@ class CarNavTest {
         rule.onNodeWithTag("navi_voice").assertIsDisplayed()
     }
 
+    /** CN7 + Android Auto dock: the Spotify tab must still show previous / play / next. */
+    @Test @Config(qualifiers = "w800dp-h300dp-land-mdpi") fun spotifyControlsVisibleOnShortFrame() {
+        rule.setContent {
+            TestCarApp(
+                fakeDeps(
+                    spotify = com.innova.drive.ui.car.fakes.FakeSpotifyController(com.innova.drive.core.model.SpotifyConnectionState.NOT_CONFIGURED),
+                    external = FakeExternalMedia(MediaSessionAccess.GRANTED, spotify),
+                ),
+                CarNavState(CarSection.MEDIA, MediaTab.SPOTIFY),
+            )
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag("ext_transport").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Sonraki", useUnmergedTree = true).assertIsDisplayed()
+        capture("spotify_short_800x300")
+    }
+
     // ---------------- screenshots
 
     @Test fun shot_pick_1280() {

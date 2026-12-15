@@ -149,12 +149,16 @@ private fun ExternalMusic(state: SpotifyScreenState, openApp: () -> Unit) {
             body = stringResource(R.string.car_ext_idle_body),
             action = { SecondaryButton(stringResource(R.string.car_spotify_open_app), onClick = openApp, icon = InnovaIcons.OpenExternal) },
         )
-        else -> Panel(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) { ExternalPlayer(state, p) }
+        // Short frames (8" units with the Android Auto dock): smaller artwork + compact controls so the buttons fit.
+        else -> androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            val short = maxHeight < SHORT_PLAYER
+            Panel(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, contentPadding = androidx.compose.foundation.layout.PaddingValues(if (short) InnovaTheme.spacing.m else InnovaTheme.spacing.l)) { ExternalPlayer(state, p, short) }
+        }
     }
 }
 
 @Composable
-private fun ExternalPlayer(state: SpotifyScreenState, p: ExternalPlayback) {
+private fun ExternalPlayer(state: SpotifyScreenState, p: ExternalPlayback, short: Boolean = false) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     val lowData = LocalLowDataMode.current
@@ -164,29 +168,44 @@ private fun ExternalPlayer(state: SpotifyScreenState, p: ExternalPlayback) {
     }
     val duration = p.durationMs
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Artwork(image, null, InnovaIcons.Media, Modifier.size(112.dp))
-        Spacer(Modifier.width(InnovaTheme.spacing.l))
+        Artwork(image, null, InnovaIcons.Media, Modifier.size(if (short) 64.dp else 112.dp))
+        Spacer(Modifier.width(if (short) InnovaTheme.spacing.m else InnovaTheme.spacing.l))
         Column(Modifier.weight(1f)) {
-            Text(p.title ?: stringResource(R.string.car_ext_untitled), style = type.title, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(p.title ?: stringResource(R.string.car_ext_untitled), style = type.title, color = colors.textPrimary, maxLines = if (short) 1 else 2, overflow = TextOverflow.Ellipsis)
             p.artist?.let { Text(it, style = type.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             val meta = listOfNotNull(p.album, p.appName).joinToString(" · ")
-            if (meta.isNotEmpty()) Text(meta, style = type.caption, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (meta.isNotEmpty() && !short) Text(meta, style = type.caption, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        // Short frames: full-size controls beside the title instead of squeezed under the seek bar.
+        if (short) {
+            TransportControls(
+                isPlaying = p.isPlaying,
+                onPlayPause = state::externalPlayPause,
+                onPrevious = state::externalPrevious,
+                onNext = state::externalNext,
+                canPrevious = p.canSkipPrevious,
+                canNext = p.canSkipNext,
+                compact = true,
+                modifier = Modifier.testTag("ext_transport"),
+            )
         }
     }
-    Spacer(Modifier.height(InnovaTheme.spacing.m))
+    Spacer(Modifier.height(if (short) InnovaTheme.spacing.xs else InnovaTheme.spacing.m))
     if (duration != null && duration > 0 && p.positionMs != null) {
         ExternalSeekbar(p, duration)
     }
-    TransportControls(
-        isPlaying = p.isPlaying,
-        onPlayPause = state::externalPlayPause,
-        onPrevious = state::externalPrevious,
-        onNext = state::externalNext,
-        canPrevious = p.canSkipPrevious,
-        canNext = p.canSkipNext,
-        compact = LocalCarLayout.current.compact,
-        modifier = Modifier.fillMaxWidth(),
-    )
+    if (!short) {
+        TransportControls(
+            isPlaying = p.isPlaying,
+            onPlayPause = state::externalPlayPause,
+            onPrevious = state::externalPrevious,
+            onNext = state::externalNext,
+            canPrevious = p.canSkipPrevious,
+            canNext = p.canSkipNext,
+            compact = LocalCarLayout.current.compact,
+            modifier = Modifier.fillMaxWidth().testTag("ext_transport"),
+        )
+    }
 }
 
 
@@ -195,7 +214,9 @@ private fun SpotifyConnected(state: SpotifyScreenState, openApp: () -> Unit) {
     val player by state.player.collectAsState()
     val content by state.content.collectAsState()
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m)) {
-        Panel(Modifier.weight(0.56f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(0.56f).fillMaxHeight()) {
+        val short = maxHeight < SHORT_PLAYER
+        Panel(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
             val p = player
             if (p?.track == null) {
                 MessageView(
@@ -204,8 +225,9 @@ private fun SpotifyConnected(state: SpotifyScreenState, openApp: () -> Unit) {
                     action = { SecondaryButton(stringResource(R.string.car_spotify_open_app), onClick = openApp, icon = InnovaIcons.OpenExternal) },
                 )
             } else {
-                SpotifyPlayer(state, p)
+                SpotifyPlayer(state, p, short)
             }
+        }
         }
         Column(Modifier.weight(0.44f).fillMaxHeight()) {
             SectionHeader(stringResource(R.string.car_spotify_for_you))
@@ -238,7 +260,7 @@ private fun SpotifyItemRow(state: SpotifyScreenState, item: SpotifyContentItem) 
 }
 
 @Composable
-private fun SpotifyPlayer(state: SpotifyScreenState, p: SpotifyPlayerState) {
+private fun SpotifyPlayer(state: SpotifyScreenState, p: SpotifyPlayerState, short: Boolean = false) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
     val track = p.track ?: return
@@ -255,8 +277,8 @@ private fun SpotifyPlayer(state: SpotifyScreenState, p: SpotifyPlayerState) {
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Artwork(image, null, InnovaIcons.Media, Modifier.size(112.dp))
-        Spacer(Modifier.width(InnovaTheme.spacing.l))
+        Artwork(image, null, InnovaIcons.Media, Modifier.size(if (short) 64.dp else 112.dp))
+        Spacer(Modifier.width(if (short) InnovaTheme.spacing.m else InnovaTheme.spacing.l))
         Column(Modifier.weight(1f)) {
             Text(track.name, style = type.title, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(track.artist, style = type.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -271,8 +293,22 @@ private fun SpotifyPlayer(state: SpotifyScreenState, p: SpotifyPlayerState) {
             )
         }
     }
-    Spacer(Modifier.height(InnovaTheme.spacing.m))
+    Spacer(Modifier.height(if (short) InnovaTheme.spacing.xs else InnovaTheme.spacing.m))
     Seekbar(position, track.durationMs, onSeek = state::seekTo, modifier = Modifier.fillMaxWidth())
+    // Short frames: no shuffle/repeat row, compact controls (always visible).
+    if (short) {
+        TransportControls(
+            isPlaying = !p.isPaused,
+            onPlayPause = state::playPause,
+            onPrevious = state::previous,
+            onNext = state::next,
+            canPrevious = p.canSkipPrev,
+            canNext = p.canSkipNext,
+            compact = true,
+            modifier = Modifier.fillMaxWidth().testTag("spotify_transport"),
+        )
+        return
+    }
     TransportControls(
         isPlaying = !p.isPaused,
         onPlayPause = state::playPause,
@@ -288,10 +324,13 @@ private fun SpotifyPlayer(state: SpotifyScreenState, p: SpotifyPlayerState) {
             else -> RepeatState.OFF
         },
         onRepeat = state::toggleRepeat,
-        compact = LocalCarLayout.current.compact,
+        compact = short || LocalCarLayout.current.compact,
         modifier = Modifier.fillMaxWidth(),
     )
 }
+
+/** Below this height the now-playing panel uses its compact form (controls must stay visible). */
+private val SHORT_PLAYER = 340.dp
 
 /** Read-only seek bar with times; its own scope, so the per-second tick recomposes only this bar. */
 @Composable

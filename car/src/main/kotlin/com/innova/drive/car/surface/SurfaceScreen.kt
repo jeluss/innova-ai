@@ -94,8 +94,9 @@ internal class SurfaceScreen(
     }
 
     override fun onGetTemplate(): Template {
+        // Icon only: Android Auto draws a small round button instead of a wide "Menü" pill over the INNOVA screen.
+        // (The action strip itself is required by NavigationTemplate; the taskbar/dock belongs to Android Auto.)
         val menu = Action.Builder()
-            .setTitle(carContext.getString(R.string.car_action_menu))
             .setIcon(carContext.icon(R.drawable.ic_car_menu))
             .setOnClickListener { screenManager.push(HomeScreen(carContext, deps, pushedFromSurface = true)) }
             .build()

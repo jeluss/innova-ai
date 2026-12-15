@@ -50,4 +50,13 @@ class RouteColorsTest {
         assertEquals(350f, CameraFollower.lerpAngle(10f, 330f, 0.5f), 1e-3f)
         assertEquals(20f, CameraFollower.lerpAngle(350f, 50f, 0.5f), 1e-3f)
     }
+
+    @Test fun styleUrlsAreTheDocumentedAssetsForm() {
+        for (u in listOf(TOMTOM_STYLE_URL, TOMTOM_STYLE_URL_LIGHT)) {
+            assertTrue(u, u.startsWith("https://api.tomtom.com/maps/orbis/assets/styles/0.*/style.json?apiVersion=1&"))
+            assertTrue(u, !u.contains("key="))
+        }
+        assertTrue(TOMTOM_STYLE_URL.contains("map=basic_street-dark&"))
+        assertTrue(TOMTOM_STYLE_URL_LIGHT.contains("map=basic_street-light&"))
+    }
 }

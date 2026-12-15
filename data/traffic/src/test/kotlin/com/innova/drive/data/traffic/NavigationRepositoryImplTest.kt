@@ -166,5 +166,34 @@ class NavigationRepositoryImplTest {
         assertEquals(TomTomProduct.TRAFFIC_TILES, TomTomMapInterceptor.productOf("/maps/orbis/traffic/tile/flow/12/1/2.pbf"))
         assertEquals(TomTomProduct.MAP_ASSETS, TomTomMapInterceptor.productOf("/maps/orbis/assets/styles/0.*/style"))
         assertNull(TomTomMapInterceptor.productOf("/search/2/search/x.json"))
+        // Assets styles reference the v1 tile path; it must not be refused (a refused tile = an empty map).
+        assertEquals(TomTomProduct.MAP_VECTOR_TILES, TomTomMapInterceptor.productOf("/maps/orbis/map-display/tile/12/1/2.pbf"))
+        assertEquals(TomTomProduct.MAP_ASSETS, TomTomMapInterceptor.productOf("/maps/orbis/assets/styles/0.*/style.json"))
+        assertEquals(TomTomProduct.MAP_ASSETS, TomTomMapInterceptor.productOf("/maps/orbis/assets/fonts/0.0.1/Noto/0-255.pbf"))
+        assertNull(TomTomMapInterceptor.productOf("/maps/orbis/routing/routes/calculate"))
     }
+
+    /** The real failure seen in the car: no key loaded → every map request answered 401 locally → blank map. */
+    @Test fun mapInterceptorNeedsKeyLoaded_thenAddsKeyParamAndHeader() = runTest {
+        val interceptor = TomTomMapInterceptor(secrets, quota())
+        val client = okhttp3.OkHttpClient.Builder().addInterceptor(interceptor)
+            .addInterceptor { chain ->
+                // Point api.tomtom.com at MockWebServer, keeping path/query.
+                val u = chain.request().url.newBuilder().scheme("http").host(server.hostName).port(server.port).build()
+                chain.proceed(chain.request().newBuilder().url(u).build())
+            }.build()
+        val url = "https://api.tomtom.com/maps/orbis/assets/styles/0.*/style.json?apiVersion=1&map=basic_street-dark"
+        val before = client.newCall(okhttp3.Request.Builder().url(url).build()).execute()
+        assertEquals(401, before.code)
+        before.close()
+        assertEquals(0, server.requestCount)
+        assertTrue(interceptor.reloadKey())
+        server.enqueue(okhttp3.mockwebserver.MockResponse().setBody("{}"))
+        client.newCall(okhttp3.Request.Builder().url(url).build()).execute().close()
+        val r = server.takeRequest()
+        assertEquals(apiKey, r.requestUrl!!.queryParameter("key"))
+        assertEquals(apiKey, r.getHeader("TomTom-Api-Key"))
+        assertEquals("basic_street-dark", r.requestUrl!!.queryParameter("map"))
+    }
+
 }

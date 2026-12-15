@@ -36,12 +36,13 @@ class InnovaApplication : Application() {
     @Inject lateinit var autoTripRecorder: com.innova.drive.data.trip.AutoTripRecorder
     /** TomTom map HTTP client (key header + monthly tile budget); handed to MapLibre lazily. */
     @Inject @com.innova.drive.core.common.TomTomMapHttp lateinit var mapHttp: dagger.Lazy<okhttp3.OkHttpClient>
+    @Inject lateinit var mapKeys: dagger.Lazy<com.innova.drive.data.traffic.TomTomMapInterceptor>
 
     override fun onCreate() {
         super.onCreate()
         // Feeds Android Auto connection state into SafetyController even when no car-app session is open.
         carConnectionMonitor.start()
-        com.innova.drive.core.navigation.InnovaMapSetup.install { mapHttp.get() }
+        com.innova.drive.core.navigation.InnovaMapSetup.install({ mapHttp.get() }, refreshKey = { mapKeys.get().reloadKey() })
         // Enables exactly one of the POI / surface car-app services according to the phone setting.
         carComponentSwitcher.bind(appScope, settingsRepository)
         // "Arabam nerede?": remember where the car is when Android Auto disconnects.
