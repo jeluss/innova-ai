@@ -299,8 +299,37 @@ internal fun CarWebView(
                         }
                     }
                     wv.webChromeClient = object : WebChromeClient() {
+                        private var custom: android.view.View? = null
+                        private var customCallback: CustomViewCallback? = null
+
                         override fun onReceivedTitle(view: WebView, title: String?) {
                             state.onPageChanged(view.url, title)
+                        }
+
+                        // Video "full screen" (YouTube and other players): the page hands over its video view, shown
+                        // over the whole browser area. Without this the full-screen button did nothing and the
+                        // video stayed a small box in the page.
+                        override fun onShowCustomView(view: android.view.View, callback: CustomViewCallback) {
+                            if (custom != null) {
+                                callback.onCustomViewHidden()
+                                return
+                            }
+                            custom = view
+                            customCallback = callback
+                            view.setBackgroundColor(android.graphics.Color.BLACK)
+                            container.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                            wv.visibility = android.view.View.INVISIBLE
+                            state.onFullscreenChanged(true) { onHideCustomView() }
+                        }
+
+                        override fun onHideCustomView() {
+                            val v = custom ?: return
+                            container.removeView(v)
+                            custom = null
+                            wv.visibility = android.view.View.VISIBLE
+                            customCallback?.let { runCatching { it.onCustomViewHidden() } }
+                            customCallback = null
+                            state.onFullscreenChanged(false, null)
                         }
                     }
                     container.addView(wv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -344,6 +373,13 @@ private fun configure(wv: WebView) {
         javaScriptCanOpenWindowsAutomatically = false
         setSupportMultipleWindows(false)
         mediaPlaybackRequiresUserGesture = true
+        // Fit pages to the car screen: pages without a mobile viewport are zoomed out to the screen width instead of
+        // being cut off at 980 px; pinch zoom stays possible (no on-screen zoom buttons).
+        useWideViewPort = true
+        loadWithOverviewMode = true
+        setSupportZoom(true)
+        builtInZoomControls = true
+        displayZoomControls = false
         // User agent: the WebView default (mobile Chrome based). Not changed unless a site is shown to break.
     }
     runCatching {

@@ -18,15 +18,21 @@ INNOVA therefore ships three tiers in one APK:
 | Tier | Component | API | Status |
 |---|---|---|---|
 | 1 | `InnovaMediaService` (`:media`) — Media3 `MediaLibraryService` | Official media app API | Always on. Appears in AA media launcher, works in Coolwalk split-screen next to Google Maps, steering-wheel keys. Radio, local music, favourites. |
-| 2 | `InnovaPoiCarAppService` (`:car`) — Car App Library, category **POI** | Official templates | Enabled by default. Fuel, nearby places, weather, trip as list/pane/grid templates; navigation handed to Google Maps via `CarContext.startCarApp(ACTION_NAVIGATE)`. Does not compete with Maps. |
+| 2 | `InnovaPoiCarAppService` (`:car`) — Car App Library, category **POI** | Official templates | Enabled by default. Fuel, nearby places, weather, trip as list/pane/grid templates; navigation handed to the car's navigation app via `CarContext.startCarApp(ACTION_NAVIGATE)` (templates cannot host a map). Does not compete with Maps. |
 | 3 | `InnovaSurfaceCarAppService` (`:car`) — Car App Library, category **NAVIGATION** + `ACCESS_SURFACE` | Official library, non-standard use | **Disabled by default** (`android:enabled="false"`). Phone setting "Gelişmiş araç ekranı (deneysel)" swaps tier 2 ↔ tier 3 with `PackageManager.setComponentEnabledSetting` (never both enabled). Renders the full INNOVA Compose UI (`:ui:car`) into a `VirtualDisplay` + `Presentation`; touch from `SurfaceCallback.onClick/onScroll/onFling/onScale`. Required for video/TV on the car screen. Risk: AA may treat it as the active map app; must be verified on the real car. |
 
 Sideloaded builds: AA "Unknown sources" enables the media tier only; it does not apply to Car App Library apps
 (developer.android.com/training/cars/testing). Tiers 2/3 appear on a real car only when installed from Google Play
 (internal test track / internal app sharing). Documented in COMPATIBILITY.md.
 
-Google Maps is never re-implemented. Destinations are sent with `google.navigation:` intents (phone) or
-`CarContext.ACTION_NAVIGATE` with `geo:` URI (car). We never claim to read Maps' active route.
+Navigation (user decision 2026-12-14: "google maps kullanmıcaz"): INNOVA has its own navigation on TomTom Orbis
+(user key, MapLibre map, address search; docs/NAVIGATION.md). One app-wide `NavigationSession` (`:core:navigation`)
+guides; the phone screen and the Tier-3 car screen show the same session, and every "Yol tarifi" in the phone app and
+in the car Compose UI opens it. Without a TomTom key those screens show the missing-key state (no silent fallback).
+Voice address search uses RECORD_AUDIO, requested only from the phone (Ayarlar › Navigasyon) and only for speech
+recognition while the user taps the microphone. Google Maps is never controlled and its route never read. Remaining Google Maps hand-offs: Tier-2 POI templates
+(`CarContext.ACTION_NAVIGATE` + `geo:` — a POI template app may not draw a map), walking to the parked car, and the
+"Gelişmiş" keyless traffic screen's map link when no in-app navigator exists (isolated tests only).
 
 ## 2. Modules and ownership
 
@@ -39,6 +45,7 @@ Google Maps is never re-implemented. Destinations are sent with `google.navigati
 | `:core:settings` | Backend | DataStore `SettingsRepository`, Keystore-backed `SecretStore`. |
 | `:core:location` | Backend | Location provider (fused, fallback LocationManager), permission state. |
 | `:core:safety` | Android Auto | `SafetyController` implementation. |
+| `:core:navigation` | UI/UX (map, maneuver icons) / Backend (session, engine) | App-wide `NavigationSession` (GPS only while guiding, reroute, arrival), `NavigationEngine`, Turkish `VoiceGuide`, recent destinations, MapLibre `InnovaMap` shared by phone and car. |
 | `:data:fuel/weather/traffic/places/trip/radio` | Backend | Repositories + Room/cache. |
 | `:data:vehicle` | Backend | User's vehicles + maintenance records (JSON file on the phone). |
 | `:data:pharmacy/earthquake/speedlimit/toll` | Backend | Repositories + cache; `tools/toll/` generates `toll_tariffs.json`. |

@@ -27,6 +27,8 @@ import java.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
 
 /**
  * Root of the INNOVA car-screen UI (800×480 … 1920×720 ultra-wide and ~4:3 panels, 120–320 dpi; touch, rotary,
@@ -58,20 +60,20 @@ fun InnovaCarRoot(
     topEndReserved: DpSize = DpSize.Zero,
 ) {
     val context = LocalContext.current
-    val deps = remember(context) {
-        CarUiDeps.from(
-            EntryPointAccessors.fromApplication(context.applicationContext, CarUiEntryPoint::class.java),
-            bookmarks = SharedPrefsBookmarkStore(context),
-        )
-    }
-    val scope = rememberCoroutineScope()
-    val playback = remember(context) { MediaControllerPlayback(context, scope) }
-    DisposableEffect(playback) { onDispose { playback.release() } }
+    // Android Auto recreates the surface (and with it this composition) when the window size changes, e.g. entering or
+    // leaving split screen. The UI state (section, tab, search, playing stream, navigation) lives in a retained session
+    // so the screen comes back exactly as it was instead of restarting.
+    val retained = remember(context) { CarUiRetainer.acquire(context) }
+    DisposableEffect(retained) { onDispose { CarUiRetainer.release(retained) } }
+    val deps = retained.holders.deps
+    val playback = retained.playback
     val clock = remember { minuteTicker() }
     CarApp(
         deps = deps,
         playback = playback,
         clock = clock,
+        holders = retained.holders,
+        nav = retained.nav,
         modifier = modifier,
         visibleInsets = visibleInsets,
         displayTarget = displayTarget,
@@ -127,6 +129,54 @@ internal fun CarApp(
                 showStatusClock = showStatusClock,
                 topEndReserved = topEndReserved,
             )
+        }
+    }
+}
+
+/**
+ * Car UI state that outlives one composition: kept while a car screen shows it and for [GRACE_MS] after the last one
+ * went away (surface recreated for split screen, "Menü" screens), then released (media controller disconnected, state
+ * holders' work cancelled).
+ */
+internal object CarUiRetainer {
+    const val GRACE_MS = 60_000L
+
+    class Retained(val scope: kotlinx.coroutines.CoroutineScope, val holders: CarStateHolders, val nav: CarNavState, val playback: MediaControllerPlayback) {
+        var users = 0
+        var pendingRelease: kotlinx.coroutines.Job? = null
+    }
+
+    private var current: Retained? = null
+    private val main = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
+
+    @androidx.annotation.MainThread
+    fun acquire(context: android.content.Context): Retained {
+        val r = current ?: run {
+            val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
+            val deps = CarUiDeps.from(
+                EntryPointAccessors.fromApplication(context.applicationContext, CarUiEntryPoint::class.java),
+                bookmarks = SharedPrefsBookmarkStore(context.applicationContext),
+            )
+            Retained(scope, CarStateHolders(scope, deps), CarNavState(), MediaControllerPlayback(context.applicationContext, scope)).also { current = it }
+        }
+        r.pendingRelease?.cancel()
+        r.pendingRelease = null
+        r.users++
+        return r
+    }
+
+    @androidx.annotation.MainThread
+    fun release(r: Retained) {
+        r.users = (r.users - 1).coerceAtLeast(0)
+        if (r.users > 0) return
+        r.pendingRelease?.cancel()
+        r.pendingRelease = main.launch {
+            delay(GRACE_MS)
+            if (r.users == 0 && current === r) {
+                current = null
+                r.playback.release()
+                r.scope.cancel()
+            }
         }
     }
 }

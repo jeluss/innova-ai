@@ -61,6 +61,9 @@ data class TomTomIncidentsResponse(val incidents: List<Incident> = emptyList()) 
         val to: String? = null,
         val length: Double? = null,
         val delay: Int? = null,
+        /** Orbis v2 names. */
+        val lengthInMeters: Double? = null,
+        val delayInSeconds: Int? = null,
         val roadNumbers: List<String> = emptyList(),
     )
 
@@ -71,9 +74,10 @@ data class TomTomIncidentsResponse(val incidents: List<Incident> = emptyList()) 
 data class TomTomConfig(val baseUrl: HttpUrl = "https://api.tomtom.com/".toHttpUrl())
 
 /**
- * TomTom Traffic Flow Segment Data v4 and Incident Details v5 (docs/API_RESEARCH.md §6).
- * The key travels only as the `key` query parameter; the client used here must have no HTTP disk cache so the
- * URL (with the key) is never written to disk. Exceptions never contain the URL.
+ * TomTom Traffic Flow Segment Data v4 (no Orbis replacement is documented) and Orbis Incident Details v2
+ * (docs/API_RESEARCH.md §6). Incidents send the key in the `TomTom-Api-Key` header; flow v4 only accepts the `key`
+ * query parameter, so the client used here must have no HTTP disk cache (the URL is never written to disk).
+ * Exceptions never contain the URL.
  */
 class TomTomTrafficClient(
     private val okHttp: OkHttpClient,
@@ -97,19 +101,26 @@ class TomTomTrafficClient(
 
     suspend fun incidents(box: BoundingBox, key: String): TomTomIncidentsResponse {
         val url = config.baseUrl.newBuilder()
-            .addPathSegments("traffic/services/5/incidentDetails")
+            .addPathSegments("maps/orbis/traffic/incidents/details")
+            .addQueryParameter("apiVersion", "2")
             .addQueryParameter("bbox", box.toQuery())
-            .addQueryParameter("fields", FIELDS)
-            .addQueryParameter("language", "tr-TR")
-            .addQueryParameter("timeValidityFilter", "present")
-            .addQueryParameter("key", key)
+            .addQueryParameter("timeValidity", "present")
             .build()
-        return okHttp.fetchJson(Request.Builder().url(url).build(), json, TomTomIncidentsResponse.serializer())
+        val request = Request.Builder()
+            .url(url)
+            .header("TomTom-Api-Key", key)
+            .header("Accept-Language", "tr-TR")
+            .header("Attributes", ATTRIBUTES)
+            .build()
+        return okHttp.fetchJson(request, json, TomTomIncidentsResponse.serializer())
     }
 
     companion object {
-        const val FIELDS = "{incidents{type,geometry{type,coordinates},properties{id,iconCategory,magnitudeOfDelay," +
-            "events{description,code,iconCategory},startTime,endTime,from,to,length,delay,roadNumbers}}}"
+        /** Orbis `Attributes` header (dot notation): only the fields the app maps. */
+        const val ATTRIBUTES = "incidents.type,incidents.geometry,incidents.properties.id,incidents.properties.iconCategory," +
+            "incidents.properties.magnitudeOfDelay,incidents.properties.events,incidents.properties.startTime," +
+            "incidents.properties.endTime,incidents.properties.from,incidents.properties.to," +
+            "incidents.properties.lengthInMeters,incidents.properties.delayInSeconds,incidents.properties.roadNumbers"
     }
 }
 

@@ -186,7 +186,7 @@ class SpeedLimitRepositoryImpl @Inject constructor(
             locationProvider.locationUpdates(intervalMs = 2_000, highAccuracy = true).map { r ->
                 when (r) {
                     is DataResult.Success -> Input.Position(
-                        SpeedLimitQuery(r.data.point, r.data.bearingDegrees, r.data.speedKmh, r.data.accuracyMeters),
+                        SpeedLimitQuery(r.data.point, r.data.bearingDegrees, r.data.speedKmh, r.data.accuracyMeters, r.data.timeMillis),
                     )
                     is DataResult.Error -> Input.Failed(r.error)
                 }
@@ -201,9 +201,11 @@ class SpeedLimitRepositoryImpl @Inject constructor(
     /**
      * At most one lookup per [minIntervalMs], always for the newest sample (a conflated channel drops samples that
      * arrive while a lookup or the pause runs). A running lookup is never cancelled by newer samples, so a slow
-     * Overpass request still completes. Cold: starts on collect, stops on cancel.
+     * Overpass request still completes. Results pass through [SpeedLimitStabilizer]. Cold: starts on collect, stops on cancel.
      */
     private fun throttled(inputs: Flow<Input>): Flow<DataResult<SpeedLimitReading>> = channelFlow {
+        // One stabiliser per collection: a short GPS/network hiccup keeps the confirmed value (see SpeedLimitStabilizer).
+        val stabilizer = SpeedLimitStabilizer()
         val latest = Channel<Input>(Channel.CONFLATED)
         launch {
             try {
@@ -215,8 +217,9 @@ class SpeedLimitRepositoryImpl @Inject constructor(
         for (input in latest) {
             val started = time.nowMillis()
             when (input) {
-                is Input.Position -> send(lookup(input.query))
-                is Input.Failed -> send(DataResult.Error(input.error))
+                // Fix age is judged when the lookup starts: a slow tile download must not make the fix look stale.
+                is Input.Position -> send(stabilizer.accept(lookup(input.query), input.query, started))
+                is Input.Failed -> send(stabilizer.accept(DataResult.Error(input.error), null, started))
             }
             val wait = started + minIntervalMs - time.nowMillis()
             delay(wait.coerceIn(0, minIntervalMs))

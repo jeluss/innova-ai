@@ -40,3 +40,9 @@ fun interface TimeSource { fun nowMillis(): Long }
 object TimeModule {
     @Provides fun timeSource(): TimeSource = TimeSource { System.currentTimeMillis() }
 }
+
+/**
+ * OkHttp client for the in-app map (TomTom Orbis tiles, styles, sprites, fonts): adds the user's TomTom key as a
+ * header (never in URLs or logs) and enforces the local monthly tile budget. Provided by `:data:traffic`.
+ */
+@Qualifier @Retention(AnnotationRetention.BINARY) annotation class TomTomMapHttp

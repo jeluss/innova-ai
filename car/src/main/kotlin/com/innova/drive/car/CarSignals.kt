@@ -96,6 +96,8 @@ class CarSpeedBridge(
             val hardware = carContext.getCarService(CarHardwareManager::class.java)
             hardware.carInfo.addSpeedListener(ContextCompat.getMainExecutor(carContext), listener)
             carInfoListenerRegistered = true
+            ActiveBridges.added()
+            safety.onSpeedListenerCountChanged(+1)
         } catch (e: SecurityException) {
             unavailable("CAR_SPEED permission denied", e)
         } catch (e: HostException) {
@@ -107,18 +109,36 @@ class CarSpeedBridge(
         }
     }
 
-    fun stop() {
-        stopped = true
-        if (carInfoListenerRegistered) {
-            try {
-                carContext.getCarService(CarHardwareManager::class.java).carInfo.removeSpeedListener(listener)
-            } catch (e: RuntimeException) {
-                Log.w(TAG, "removeSpeedListener failed", e)
-            }
-            carInfoListenerRegistered = false
+    /**
+     * Re-registers the listener (e.g. after `CarConnection` reported a reconnect): hosts deliver the current speed right
+     * after registration, while many only report changes afterwards — a parked car would otherwise never send a sample.
+     */
+    fun refresh() {
+        if (stopped || !carInfoListenerRegistered) return
+        removeListener()
+        registerListener()
+    }
+
+    private fun removeListener() {
+        if (!carInfoListenerRegistered) return
+        try {
+            carContext.getCarService(CarHardwareManager::class.java).carInfo.removeSpeedListener(listener)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "removeSpeedListener failed", e)
         }
-        // Without an active listener we no longer know the speed.
-        safety.onCarSpeedUnavailable()
+        carInfoListenerRegistered = false
+        ActiveBridges.removed()
+        safety.onSpeedListenerCountChanged(-1)
+    }
+
+    fun stop() {
+        if (stopped) return
+        stopped = true
+        val hadListener = carInfoListenerRegistered
+        removeListener()
+        // Without any active listener we no longer know the speed. A session that is replaced (its onDestroy can run
+        // after the new session already registered) must not wipe the new session's speed signal.
+        if (!hadListener || ActiveBridges.count() == 0) safety.onCarSpeedUnavailable()
     }
 
     private fun unavailable(reason: String, e: Exception) {
@@ -149,6 +169,15 @@ class CarSpeedBridge(
         private fun CarValue<Float>.successValue(): Float? =
             if (status == CarValue.STATUS_SUCCESS) value?.takeIf { !it.isNaN() } else null
     }
+}
+
+/** Car speed listeners registered across all car sessions of this process. */
+internal object ActiveBridges {
+    private val n = java.util.concurrent.atomic.AtomicInteger(0)
+    fun added() = n.incrementAndGet()
+    fun removed() = n.updateAndGet { (it - 1).coerceAtLeast(0) }
+    fun count() = n.get()
+    fun resetForTest() = n.set(0)
 }
 
 /** Remembers which permissions the car session already asked for in this process. */

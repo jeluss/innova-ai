@@ -134,8 +134,11 @@ class TripRecorder @Inject constructor(
             dao.update(entity(tripId, a, now, endedAt = null))
             lastPersistMillis = now
         }
+        lastSpeedKmh = fix.speedKmh
         _active.value = stats(tripId, a, now, endedAt = null)
     }
+
+    private var lastSpeedKmh: Float? = null
 
     private fun cost(distanceMeters: Double): BigDecimal? =
         pricePerLiter?.let { FuelMath.tripCost(distanceMeters / 1000.0, consumption, it) }
@@ -166,6 +169,7 @@ class TripRecorder @Inject constructor(
         currentAltitudeMeters = a.altitudeMeters,
         currentBearingDegrees = a.bearingDegrees,
         estimatedFuelCostTry = cost(a.distanceMeters),
+        currentSpeedKmh = if (endedAt == null) lastSpeedKmh else null,
     )
 
     companion object {

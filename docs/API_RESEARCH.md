@@ -268,6 +268,17 @@ Documented success shapes (used in tests):
 iconCategory: 1 accident, 2 fog, 3 dangerous conditions, 4 rain, 5 ice, 6 jam, 7 lane closed, 8 road closed,
 9 road works, 10 wind, 11 flooding, 14 broken-down vehicle.
 
+### 6b. TomTom Orbis — routing, map, incidents (2026-12-14)
+Details, quota safeguards and the Android Auto assessment: `docs/NAVIGATION.md`.
+| | |
+|---|---|
+| Routing | `POST /maps/orbis/routing/routes/calculate` (v3, header `TomTom-Api-Version: 3`), headers `TomTom-Api-Key`, `Attributes: routes`, `Accept-Language: tr-TR`; body `traffic: live`, `guidance: instructions`, `instructionPhonetics: ipa`, `maxPathAlternativeRoutes`. Response `routes[].summary` (`lengthInMeters`, `travelDurationInSeconds`, `trafficDelayDurationInSeconds`, `arrivalDateTime`), `legs[].path` (GeoJSON), `instructions[]` (`maneuver`, `instructionMessage`/`message`, `routeOffsetInMeters`, `maneuverPoint`), `sections.speedLimit[].speedRestrictions[type=maximum].inKilometersPerHour`, `sections.traffic[]` (`delayMagnitude`, `delayDurationInSeconds`), `sections.toll[]`. |
+| Map | Assets API v1 style `…/maps/orbis/assets/styles/0.*/style?map=basic_street-dark-driving&trafficFlow=flow_relative-dark&trafficIncidents=incidents_dark` (MapLibre style spec); vector tiles `…/maps/orbis/display/vector/tile/{z}/{x}/{y}` (v2). Key via header from the map OkHttp client. |
+| Search | `GET /maps/orbis/places/search/{query}.json?apiVersion=1` + `key`, `countrySet=TR`, `language=tr-TR`, `typeahead`, `limit`, `lat`/`lon` bias. Response `results[]`: `type` (POI/Street/Point Address/…), `id`, `dist`, `poi.name`, `address.freeformAddress`, `position{lat,lon}`. Shapes from TomTom documentation; ⚠ not verified with a real key (MockWebServer tests). |
+| Incidents | `GET /maps/orbis/traffic/incidents/details?apiVersion=2&bbox=…&timeValidity=present`, headers `TomTom-Api-Key`, `Accept-Language`, `Attributes`; fields `delayInSeconds`, `lengthInMeters`. Replaces classic v5. |
+| Free monthly (docs.tomtom.com/pricing) | Routing 20 K · vector tiles 200 K · traffic tiles 200 K · incidents 2.5 K · flow segment 20 K. Guard stops at 90 %. |
+| Verified | ⚠ Shapes from the official docs (read 2026-12-14) + MockWebServer tests; **no request with a real key was made from here** (container network is allow-listed). Two doc inconsistencies handled leniently: instruction text `message` vs `instructionMessage`. |
+
 ## 7. KGM (Karayolları Genel Müdürlüğü) road status
 
 `https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/CalismaYapilanYollar.aspx` and the "Trafiğe Kapalı

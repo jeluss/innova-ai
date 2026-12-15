@@ -17,7 +17,8 @@ paths:
   MOVING hides and pauses immediately. GPS alone never marks parked. Any change here needs new SafetyController tests.
 - Templates: respect host limits via `ConstraintManager` (list/grid item limits) and the template step quota; handle
   `CarHardwareManager` speed being unavailable; check `carContext.carAppApiLevel` before newer APIs.
-- Navigation is always handed to Google Maps (`startCarApp(ACTION_NAVIGATE, geo:…)`); never claim to read Maps' route.
+- Navigation is INNOVA's own TomTom navigation (`:core:navigation` session, ARCHITECTURE.md §1); Tier-2 templates hand
+  off with `startCarApp(ACTION_NAVIGATE, geo:…)`. Never control Google Maps or claim to read its route.
 - Media: one ExoPlayer, Media3 handles audio focus; browse tree root tabs as documented; errors surface as session errors
   with short Turkish messages; Spotify is never proxied into our session; video never goes through the AA media session.
 - Layout targets are size classes / tiers, not the Hyundai CN7 (test car only).

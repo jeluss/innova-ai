@@ -74,7 +74,7 @@ class TrafficRepositoryImplTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse = when {
                 request.path!!.startsWith("/traffic/services/4/flowSegmentData/absolute/10/json") -> flow
-                request.path!!.startsWith("/traffic/services/5/incidentDetails") -> incidents
+                request.path!!.startsWith("/maps/orbis/traffic/incidents/details") -> incidents
                 else -> MockResponse().setResponseCode(404)
             }
         }
@@ -122,17 +122,23 @@ class TrafficRepositoryImplTest {
     @Test fun requestsCarryKeyBboxAndFields() = runTest {
         ok()
         repo().summary(center, radiusMeters = 5_000)
-        val reqs = (1..2).map { server.takeRequest().requestUrl!! }
+        val recorded = (1..2).map { server.takeRequest() }
+        val reqs = recorded.map { it.requestUrl!! }
         val flowReq = reqs.single { it.encodedPath.contains("flowSegmentData") }
         assertEquals("40.990900,29.030300", flowReq.queryParameter("point"))
         assertEquals("KMPH", flowReq.queryParameter("unit"))
         assertEquals(apiKey, flowReq.queryParameter("key"))
-        val inc = reqs.single { it.encodedPath.contains("incidentDetails") }
+        val incRec = recorded.single { it.requestUrl!!.encodedPath.contains("incidents/details") }
+        val inc = incRec.requestUrl!!
         val bbox = inc.queryParameter("bbox")!!.split(',').map { it.toDouble() }
         assertTrue(bbox[0] < 29.0303 && bbox[2] > 29.0303 && bbox[1] < 40.9909 && bbox[3] > 40.9909)
-        assertEquals("tr-TR", inc.queryParameter("language"))
-        assertEquals("present", inc.queryParameter("timeValidityFilter"))
-        assertTrue(inc.queryParameter("fields")!!.contains("iconCategory"))
+        assertEquals("2", inc.queryParameter("apiVersion"))
+        assertEquals("present", inc.queryParameter("timeValidity"))
+        // Orbis: key and language in headers, never in the URL.
+        assertNull(inc.queryParameter("key"))
+        assertEquals(apiKey, incRec.getHeader("TomTom-Api-Key"))
+        assertEquals("tr-TR", incRec.getHeader("Accept-Language"))
+        assertTrue(incRec.getHeader("Attributes")!!.contains("iconCategory"))
     }
 
     @Test fun radiusLimitsIncidentsAndBoxStaysUnderTomTomLimit() = runTest {

@@ -1,0 +1,182 @@
+{
+ "routes": [
+  {
+   "summary": {
+    "lengthInMeters": 1530,
+    "travelDurationInSeconds": 240,
+    "trafficDelayDurationInSeconds": 45,
+    "trafficLengthInMeters": 300,
+    "departureDateTime": "2026-12-14T14:00:00+03:00",
+    "arrivalDateTime": "2026-12-14T14:04:00+03:00"
+   },
+   "legs": [
+    {
+     "summary": {
+      "lengthInMeters": 1530
+     },
+     "path": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        29.0,
+        41.0
+       ],
+       [
+        29.005,
+        41.0
+       ],
+       [
+        29.01,
+        41.0
+       ],
+       [
+        29.01,
+        41.004
+       ],
+       [
+        29.01,
+        41.006
+       ]
+      ]
+     }
+    }
+   ],
+   "sections": {
+    "speedLimit": [
+     {
+      "startPathIndex": 0,
+      "endPathIndex": 2,
+      "speedRestrictions": [
+       {
+        "type": "maximum",
+        "inKilometersPerHour": 50
+       }
+      ]
+     },
+     {
+      "startPathIndex": 2,
+      "endPathIndex": 4,
+      "speedRestrictions": [
+       {
+        "type": "maximum",
+        "inKilometersPerHour": 82
+       }
+      ]
+     }
+    ],
+    "traffic": [
+     {
+      "startPathIndex": 1,
+      "endPathIndex": 2,
+      "iconCategory": 6,
+      "delayMagnitude": 2,
+      "delayDurationInSeconds": 45,
+      "effectiveSpeedInKilometersPerHour": 18
+     }
+    ],
+    "toll": [
+     {
+      "startPathIndex": 3,
+      "endPathIndex": 4
+     }
+    ]
+   },
+   "instructions": [
+    {
+     "maneuver": "depart",
+     "routeOffsetInMeters": 0,
+     "maneuverPoint": {
+      "latitude": 41.0,
+      "longitude": 29.0
+     },
+     "instructionMessage": "Doğuya doğru ilerleyin"
+    },
+    {
+     "maneuver": "turnLeft",
+     "routeOffsetInMeters": 841,
+     "maneuverPoint": {
+      "latitude": 41.0,
+      "longitude": 29.01
+     },
+     "message": "Sola dönün",
+     "nextRoadInformation": {
+      "streetName": {
+       "text": "Test Caddesi"
+      },
+      "roadShields": [
+       {
+        "roadNumber": {
+         "text": "d100",
+         "phonetic": "x"
+        },
+        "countryCodeIso2": "TR"
+       }
+      ]
+     },
+     "signpost": {
+      "exitNumber": {
+       "text": "3"
+      },
+      "exitName": {
+       "text": "Test Çıkışı"
+      },
+      "towardName": {
+       "text": "Örnek Merkez"
+      }
+     },
+     "maneuverView": {
+      "onRouteAngle": "left",
+      "offRouteAngles": [
+       "straight",
+       "right"
+      ]
+     }
+    },
+    {
+     "maneuver": "arrive",
+     "routeOffsetInMeters": 1530,
+     "maneuverPoint": {
+      "latitude": 41.006,
+      "longitude": 29.01
+     },
+     "instructionMessage": "Varış noktanıza ulaştınız"
+    }
+   ]
+  },
+  {
+   "summary": {
+    "lengthInMeters": 1900,
+    "travelDurationInSeconds": 300,
+    "trafficDelayDurationInSeconds": 0,
+    "deviationDurationInSeconds": 60
+   },
+   "legs": [
+    {
+     "path": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        29.0,
+        41.0
+       ],
+       [
+        29.0,
+        41.006
+       ],
+       [
+        29.01,
+        41.006
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "summary": {
+    "lengthInMeters": 10
+   },
+   "legs": []
+  }
+ ]
+}

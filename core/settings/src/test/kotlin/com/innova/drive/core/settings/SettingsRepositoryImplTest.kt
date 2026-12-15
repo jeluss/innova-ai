@@ -70,6 +70,11 @@ class SettingsRepositoryImplTest {
             advancedCarScreenEnabled = true,
             onboardingCompleted = true,
             demoMode = true,
+            navAvoids = setOf(com.innova.drive.core.model.RouteAvoid.TOLL_ROADS, com.innova.drive.core.model.RouteAvoid.TUNNELS),
+            navRouteType = com.innova.drive.core.model.NavRouteType.EFFICIENT,
+            navVoiceGuidance = false,
+            navBuildings3d = false,
+            navMapTheme = com.innova.drive.core.model.NavMapTheme.LIGHT,
         )
         repo.update { custom }
         assertEquals(custom, repo.settings.first())

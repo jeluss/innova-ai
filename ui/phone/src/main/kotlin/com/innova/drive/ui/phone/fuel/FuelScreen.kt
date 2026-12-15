@@ -179,12 +179,20 @@ fun FuelRoute(onBack: () -> Unit, viewModel: FuelViewModel = hiltViewModel()) {
         onPauseOrDispose { }
     }
     val context = LocalContext.current
+    val inApp = com.innova.drive.ui.phone.common.LocalInAppNavigate.current
     FuelScreen(
         state,
         onBack = onBack,
         onRetry = { viewModel.refresh() },
         onGrantLocation = { PhoneIntents.openAppSettings(context) },
-        onOpenStation = { s -> PhoneIntents.driveTo(context, s.location.latitude, s.location.longitude, s.name) },
+        onOpenStation = { s ->
+            if (inApp != null) {
+                inApp(com.innova.drive.core.model.Destination(s.name, s.location, s.address))
+                true
+            } else {
+                PhoneIntents.driveTo(context, s.location.latitude, s.location.longitude, s.name)
+            }
+        },
     )
 }
 

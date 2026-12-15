@@ -76,6 +76,7 @@ class PharmacyActions(
 fun PharmacyRoute(onBack: () -> Unit, viewModel: PharmacyViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val inApp = com.innova.drive.ui.phone.common.LocalInAppNavigate.current
     LifecycleResumeEffect(viewModel) {
         viewModel.loadIfNeeded()
         onPauseOrDispose { }
@@ -90,6 +91,7 @@ fun PharmacyRoute(onBack: () -> Unit, viewModel: PharmacyViewModel = hiltViewMod
             navigate = { p ->
                 val loc = p.location
                 when {
+                    loc != null && inApp != null -> { inApp(com.innova.drive.core.model.Destination(p.name, loc, p.address)); true }
                     loc != null -> NavigationIntents.launch(context, NavigationTarget(p.name, loc, p.address))
                     p.address != null -> PhoneIntents.mapSearch(context, listOfNotNull(p.name, p.address, p.district).joinToString(", "))
                     else -> false

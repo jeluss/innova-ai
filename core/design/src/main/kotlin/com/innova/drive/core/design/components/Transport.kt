@@ -55,43 +55,57 @@ fun TransportControls(
     compact: Boolean = false,
     spacing: Dp = if (compact) 4.dp else InnovaTheme.spacing.l,
 ) {
-    Row(
-        modifier,
-        horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (shuffle != null) {
+    // Fits any width: buttons and gaps shrink (down to 44 dp hit boxes) before a control would be cut off.
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val minTouch = InnovaTheme.sizes.minTouch
+        val play = if (compact) minTouch else InnovaTheme.sizes.primaryControl
+        val count = 2 + (if (shuffle != null) 1 else 0) + (if (repeat != null) 1 else 0)
+        val needed = play + minTouch * count + spacing * (count)
+        val f = if (maxWidth == Dp.Infinity || maxWidth >= needed) 1f else (maxWidth / needed).coerceIn(0.58f, 1f)
+        val btn = minTouch * f
+        val gap = spacing * f
+        val icon = (if (compact) 28.dp else InnovaTheme.sizes.iconLarge) * f.coerceAtLeast(0.8f)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (shuffle != null) {
+                InnovaIconButton(
+                    icon = InnovaIcons.Shuffle,
+                    contentDescription = stringResource(R.string.innova_shuffle),
+                    onClick = onShuffle,
+                    selected = shuffle,
+                    tint = if (shuffle) InnovaTheme.colors.primary else InnovaTheme.colors.textSecondary,
+                    size = btn,
+                )
+            }
             InnovaIconButton(
-                icon = InnovaIcons.Shuffle,
-                contentDescription = stringResource(R.string.innova_shuffle),
-                onClick = onShuffle,
-                selected = shuffle,
-                tint = if (shuffle) InnovaTheme.colors.primary else InnovaTheme.colors.textSecondary,
+                icon = InnovaIcons.Previous,
+                contentDescription = stringResource(R.string.innova_previous),
+                onClick = onPrevious,
+                enabled = canPrevious,
+                iconSize = icon,
+                size = btn,
             )
-        }
-        InnovaIconButton(
-            icon = InnovaIcons.Previous,
-            contentDescription = stringResource(R.string.innova_previous),
-            onClick = onPrevious,
-            enabled = canPrevious,
-            iconSize = if (compact) 28.dp else InnovaTheme.sizes.iconLarge,
-        )
-        PlayPauseButton(isPlaying, onPlayPause, loading = loading, size = if (compact) InnovaTheme.sizes.minTouch else InnovaTheme.sizes.primaryControl)
-        InnovaIconButton(
-            icon = InnovaIcons.Next,
-            contentDescription = stringResource(R.string.innova_next),
-            onClick = onNext,
-            enabled = canNext,
-            iconSize = if (compact) 28.dp else InnovaTheme.sizes.iconLarge,
-        )
-        if (repeat != null) {
+            PlayPauseButton(isPlaying, onPlayPause, loading = loading, size = play * f)
             InnovaIconButton(
-                icon = if (repeat == RepeatState.ONE) InnovaIcons.RepeatOne else InnovaIcons.Repeat,
-                contentDescription = stringResource(R.string.innova_repeat),
-                onClick = onRepeat,
-                selected = repeat != RepeatState.OFF,
-                tint = if (repeat != RepeatState.OFF) InnovaTheme.colors.primary else InnovaTheme.colors.textSecondary,
+                icon = InnovaIcons.Next,
+                contentDescription = stringResource(R.string.innova_next),
+                onClick = onNext,
+                enabled = canNext,
+                iconSize = icon,
+                size = btn,
             )
+            if (repeat != null) {
+                InnovaIconButton(
+                    icon = if (repeat == RepeatState.ONE) InnovaIcons.RepeatOne else InnovaIcons.Repeat,
+                    contentDescription = stringResource(R.string.innova_repeat),
+                    onClick = onRepeat,
+                    selected = repeat != RepeatState.OFF,
+                    tint = if (repeat != RepeatState.OFF) InnovaTheme.colors.primary else InnovaTheme.colors.textSecondary,
+                    size = btn,
+                )
+            }
         }
     }
 }

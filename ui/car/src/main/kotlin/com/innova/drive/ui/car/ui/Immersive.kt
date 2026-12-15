@@ -7,6 +7,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -111,8 +113,23 @@ internal fun YouTubeKiosk(state: BrowserScreenState, safety: SafetyController, o
             back.goBack = {}
         }
     }
-    Box(Modifier.fillMaxSize().background(InnovaTheme.colors.background).testTag("yt_kiosk")) {
-        VideoGate(safety, Modifier.fillMaxSize()) {
+    val fullscreen by state.fullscreen.collectAsState()
+    // Controls in their own slim column beside the page (they used to float over YouTube's own buttons); hidden while a
+    // video is in full screen so the video gets the whole screen.
+    Row(Modifier.fillMaxSize().background(InnovaTheme.colors.background).testTag("yt_kiosk")) {
+        if (!fullscreen) {
+            Column(Modifier.padding(InnovaTheme.spacing.xs), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                FloatingControl(InnovaIcons.Close, stringResource(R.string.car_kiosk_close), onClick = onClose, modifier = Modifier.testTag("yt_kiosk_close"))
+                if (canBack) FloatingControl(InnovaIcons.Back, stringResource(R.string.car_browser_back), onClick = { webView?.goBack() })
+                Box(contentAlignment = Alignment.Center) {
+                    FloatingControl(InnovaIcons.Refresh, stringResource(R.string.car_browser_reload), onClick = { webView?.reload() }, enabled = webView != null)
+                    if (loading) {
+                        CircularProgressIndicator(Modifier.size(60.dp), color = InnovaTheme.colors.primary, strokeWidth = 2.dp, trackColor = InnovaTheme.colors.primary.copy(alpha = 0f))
+                    }
+                }
+            }
+        }
+        VideoGate(safety, Modifier.weight(1f).fillMaxHeight()) {
             CarWebView(
                 state = state,
                 onView = { webView = it },
@@ -123,16 +140,6 @@ internal fun YouTubeKiosk(state: BrowserScreenState, safety: SafetyController, o
                 onLoading = { loading = it },
                 modifier = Modifier.fillMaxSize(),
             )
-        }
-        Column(Modifier.align(Alignment.TopStart).padding(InnovaTheme.spacing.xs), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-            FloatingControl(InnovaIcons.Close, stringResource(R.string.car_kiosk_close), onClick = onClose, modifier = Modifier.testTag("yt_kiosk_close"))
-            if (canBack) FloatingControl(InnovaIcons.Back, stringResource(R.string.car_browser_back), onClick = { webView?.goBack() })
-            Box(contentAlignment = Alignment.Center) {
-                FloatingControl(InnovaIcons.Refresh, stringResource(R.string.car_browser_reload), onClick = { webView?.reload() }, enabled = webView != null)
-                if (loading) {
-                    CircularProgressIndicator(Modifier.size(60.dp), color = InnovaTheme.colors.primary, strokeWidth = 2.dp, trackColor = InnovaTheme.colors.primary.copy(alpha = 0f))
-                }
-            }
         }
     }
 }

@@ -91,6 +91,24 @@ enum class SpeedLimitStatus {
     AMBIGUOUS,
 }
 
+/**
+ * How settled a shown limit is (stabilised stream from [SpeedLimitRepository.observe]; a single [SpeedLimitRepository.lookup]
+ * is always [CONFIRMED] or [UNKNOWN]).
+ */
+enum class SpeedLimitConfidence {
+    /** The latest lookup agrees with the shown value. */
+    CONFIRMED,
+
+    /** A lookup failed or was inconclusive (network, empty tile, GPS jitter); the last confirmed value of the same road is kept. */
+    REFRESHING,
+
+    /** The car confidently entered another road segment; this is that segment's verified value. */
+    CHANGED,
+
+    /** Nothing trustworthy for the current road. */
+    UNKNOWN,
+}
+
 data class SpeedLimitReading(
     val status: SpeedLimitStatus,
     /** Null unless [status] is OK. */
@@ -99,7 +117,15 @@ data class SpeedLimitReading(
     /** Mapped enforcement within ~1.5 km, nearest first. */
     val cameras: List<SpeedCamera>,
     val at: Instant,
-)
+    val confidence: SpeedLimitConfidence = if (status == SpeedLimitStatus.OK) SpeedLimitConfidence.CONFIRMED else SpeedLimitConfidence.UNKNOWN,
+    /** Where the limit came from: [SOURCE_OSM] or [SOURCE_ROUTE] (TomTom route sections during navigation). */
+    val source: String = SOURCE_OSM,
+) {
+    companion object {
+        const val SOURCE_OSM = "OpenStreetMap"
+        const val SOURCE_ROUTE = "TomTom"
+    }
+}
 
 /** Input sample (decoupled from :core:location). [bearingDegrees] 0–360 clockwise from north, null if unknown. */
 data class SpeedLimitQuery(
@@ -107,6 +133,8 @@ data class SpeedLimitQuery(
     val bearingDegrees: Float?,
     val speedKmh: Float?,
     val accuracyMeters: Float?,
+    /** Wall-clock time of the GPS fix; null = now. Old fixes never change the shown value. */
+    val fixTimeMillis: Long? = null,
 )
 
 /**

@@ -69,7 +69,7 @@ import java.util.Locale
 enum class TripTab { SUMMARY, HISTORY, STATS }
 
 @Composable
-fun TripRoute(viewModel: TripViewModel = hiltViewModel()) {
+fun TripRoute(onOpenTrip: (Long) -> Unit = {}, viewModel: TripViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var mapsFailed by rememberSaveable { mutableStateOf(false) }
@@ -78,6 +78,7 @@ fun TripRoute(viewModel: TripViewModel = hiltViewModel()) {
         state = state,
         onOpenParked = { p -> mapsFailed = !NavigationIntents.launch(context, NavigationTarget(p.note ?: parkedName, p.location)) },
         onDeleteHistory = viewModel::deleteHistory,
+        onOpenTrip = onOpenTrip,
         mapsFailed = mapsFailed,
         onDismissMapsError = { mapsFailed = false },
     )
@@ -88,6 +89,7 @@ fun TripScreen(
     state: TripUiState,
     onOpenParked: (ParkedLocation) -> Unit,
     onDeleteHistory: () -> Unit,
+    onOpenTrip: (Long) -> Unit = {},
     mapsFailed: Boolean = false,
     onDismissMapsError: () -> Unit = {},
 ) {
@@ -153,7 +155,7 @@ fun TripScreen(
                             SettingsGroup(null) {
                                 history.forEachIndexed { i, t ->
                                     if (i > 0) GroupDivider()
-                                    TripRow(t, zone)
+                                    TripRow(t, zone) { onOpenTrip(t.id) }
                                 }
                             }
                         }
@@ -255,7 +257,7 @@ private fun Metric(label: String, value: String, modifier: Modifier) {
 }
 
 @Composable
-private fun TripRow(t: TripStats, zone: java.time.ZoneId) {
+private fun TripRow(t: TripStats, zone: java.time.ZoneId, onClick: () -> Unit) {
     val parts = buildList {
         add(durationText(t.totalDuration))
         add(stringResource(R.string.phone_trip_avg_short, oneDecimal(t.averageSpeedKmh)))
@@ -267,5 +269,7 @@ private fun TripRow(t: TripStats, zone: java.time.ZoneId) {
         leading = { RowIcon(InnovaIcons.Trip) },
         trailingValue = distanceText(t.distanceMeters),
         trailingCaption = stringResource(R.string.phone_trip_max, oneDecimal(t.maxSpeedKmh)),
+        onClick = onClick,
+        modifier = Modifier.testTag("trip_row_${t.id}"),
     )
 }

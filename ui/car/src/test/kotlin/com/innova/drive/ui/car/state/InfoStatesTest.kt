@@ -173,12 +173,12 @@ class InfoStatesTest {
 
     @Test
     fun rail_dropsLowPrioritySections_butKeepsSettings() {
-        assertEquals(CarSection.railOrder, CarSection.railFor(9))
+        assertEquals(CarSection.railOrder, CarSection.railFor(10))
         assertEquals(
-            listOf(CarSection.HOME, CarSection.MEDIA, CarSection.FUEL, CarSection.WEATHER, CarSection.PLACES, CarSection.SETTINGS),
+            listOf(CarSection.HOME, CarSection.NAV, CarSection.MEDIA, CarSection.TRIP, CarSection.FUEL, CarSection.SETTINGS),
             CarSection.railFor(6),
         )
-        assertEquals(listOf(CarSection.HOME, CarSection.MEDIA, CarSection.FUEL, CarSection.SETTINGS), CarSection.railFor(4))
+        assertEquals(listOf(CarSection.HOME, CarSection.NAV, CarSection.MEDIA, CarSection.TRIP), CarSection.railFor(4))
         assertEquals(listOf(CarSection.HOME), CarSection.railFor(0))
     }
 }

@@ -16,6 +16,9 @@ import com.innova.drive.ui.car.CarUiLocationSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.catch
+import com.innova.drive.core.model.TrackPoint
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -117,6 +120,38 @@ class TripScreenState(
 
     fun startTrip() { scope.launch { repository.startTrip() } }
     fun stopTrip() { scope.launch { repository.stopTrip() } }
+
+    // ---------------- History ("Geçmiş")
+
+    val history: StateFlow<List<TripStats>> =
+        repository.history.catch { emit(emptyList()) }.stateIn(scope, SharingStarted.WhileSubscribed(10_000), emptyList())
+
+    /** All recorded kilometres (finished trips + the running one). */
+    val totalMeters: StateFlow<Double> = combine(history, activeTrip) { h, a -> h.sumOf { it.distanceMeters } + (a?.distanceMeters ?: 0.0) }
+        .stateIn(scope, SharingStarted.WhileSubscribed(10_000), 0.0)
+
+    private val _showHistory = MutableStateFlow(false)
+    val showHistory: StateFlow<Boolean> = _showHistory.asStateFlow()
+    fun setShowHistory(on: Boolean) {
+        _showHistory.value = on
+        if (!on) closeTrip()
+    }
+
+    private val _selected = MutableStateFlow<TripStats?>(null)
+    val selected: StateFlow<TripStats?> = _selected.asStateFlow()
+    private val _track = MutableStateFlow<List<TrackPoint>?>(null)
+    val track: StateFlow<List<TrackPoint>?> = _track.asStateFlow()
+
+    fun openTrip(t: TripStats) {
+        _selected.value = t
+        _track.value = null
+        scope.launch { _track.value = runCatching { repository.track(t.id) }.getOrDefault(emptyList()) }
+    }
+
+    fun closeTrip() {
+        _selected.value = null
+        _track.value = null
+    }
 }
 
 /** Car-safe settings subset. Full settings live on the phone. */

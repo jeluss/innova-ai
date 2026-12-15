@@ -2,14 +2,14 @@
 <!-- Keyless traffic (car Compose UI). Separate file so parallel edits of strings.xml do not conflict. -->
 <resources>
     <string name="car_traffic_keyless_title">Trafik</string>
-    <string name="car_traffic_keyless_body">Canlı trafik ve varış süresi Google Maps\'te</string>
+    <string name="car_traffic_keyless_body">Canlı trafikli rota ve varış süresi</string>
     <string name="car_traffic_keyless_no_places">Ev ve iş konumunu telefonda Ayarlar › Trafik bölümünden kaydedin.</string>
     <string name="car_traffic_go_home">Ev</string>
     <string name="car_traffic_go_work">İş</string>
     <string name="car_traffic_home_target">Ev</string>
     <string name="car_traffic_work_target">İş</string>
     <string name="car_traffic_show_map">Haritada trafik</string>
-    <string name="car_traffic_map_failed">Google Maps açılamadı</string>
+    <string name="car_traffic_map_failed">Harita açılamadı</string>
     <string name="car_traffic_invalid_key_note">TomTom anahtarı geçersiz</string>
     <!-- Trafik section (Waze Live Map) -->
     <string name="car_nav_traffic">Trafik</string>

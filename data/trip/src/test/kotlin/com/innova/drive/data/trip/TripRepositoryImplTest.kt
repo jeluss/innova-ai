@@ -107,6 +107,7 @@ class TripRepositoryImplTest {
         assertEquals(36.0, active.maxSpeedKmh, 0.01)
         assertEquals(900.0, active.currentAltitudeMeters!!, 0.0)
         assertEquals(90f, active.currentBearingDegrees!!, 0f)
+        assertEquals(36f, active.currentSpeedKmh!!, 0.01f)
         // 1.0008 km × 6.5 L/100 km × 72.50 TRY/L
         assertEquals(BigDecimal("4.72"), active.estimatedFuelCostTry)
         now = T0 + 120_000
@@ -122,6 +123,14 @@ class TripRepositoryImplTest {
         assertEquals(BigDecimal("4.72"), t.estimatedFuelCostTry)
         // Track sampled: every 10 s / ≥ 25 m → all 11 fixes kept.
         assertEquals(11, db.tripDao().points(t.id).size)
+        // Finished trips carry no live speed; their path comes back in order for the map.
+        assertNull(t.currentSpeedKmh)
+        val track = repo.track(t.id)
+        assertEquals(11, track.size)
+        assertEquals(39.9, track.first().point.latitude, 1e-9)
+        assertTrue(track.zipWithNext().all { (a, b) -> a.timeMillis < b.timeMillis })
+        assertEquals(36f, track.first().speedKmh!!, 0.01f)
+        assertTrue(repo.track(9_999).isEmpty())
     }
 
     @Test fun noFuelPriceMeansNoCost() = runBlocking {

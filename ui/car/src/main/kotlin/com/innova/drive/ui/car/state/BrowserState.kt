@@ -153,6 +153,22 @@ class BrowserScreenState(
     private val _title = MutableStateFlow<String?>(null)
     val title: StateFlow<String?> = _title.asStateFlow()
 
+    private val _fullscreen = MutableStateFlow(false)
+    /** A page video is in full screen (WebChromeClient custom view); Back leaves it first. */
+    val fullscreen: StateFlow<Boolean> = _fullscreen.asStateFlow()
+    private var exitFullscreenAction: (() -> Unit)? = null
+
+    fun onFullscreenChanged(on: Boolean, exit: (() -> Unit)?) {
+        _fullscreen.value = on
+        exitFullscreenAction = if (on) exit else null
+    }
+
+    fun exitFullscreen() {
+        exitFullscreenAction?.invoke()
+        exitFullscreenAction = null
+        _fullscreen.value = false
+    }
+
     fun open(url: String) {
         if (!BrowserDefaults.isWebUrl(url)) return
         _url.value = url

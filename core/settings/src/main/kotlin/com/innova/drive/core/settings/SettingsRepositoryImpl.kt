@@ -70,6 +70,11 @@ class SettingsRepositoryImpl @Inject constructor(
         val SPEED_LIMIT = booleanPreferencesKey("speed_limit_enabled")
         val AUTO_PARKING = booleanPreferencesKey("auto_save_parking")
         val PRE_TRIP_WEATHER = booleanPreferencesKey("pre_trip_weather_alerts")
+        val NAV_AVOIDS = stringSetPreferencesKey("nav_avoids")
+        val NAV_ROUTE_TYPE = stringPreferencesKey("nav_route_type")
+        val NAV_VOICE = booleanPreferencesKey("nav_voice_guidance")
+        val NAV_BUILDINGS = booleanPreferencesKey("nav_buildings_3d")
+        val NAV_MAP_THEME = stringPreferencesKey("nav_map_theme")
     }
 
     internal companion object {
@@ -114,6 +119,12 @@ class SettingsRepositoryImpl @Inject constructor(
             speedLimitEnabled = p[Keys.SPEED_LIMIT] ?: DEFAULTS.speedLimitEnabled,
             autoSaveParking = p[Keys.AUTO_PARKING] ?: DEFAULTS.autoSaveParking,
             preTripWeatherAlerts = p[Keys.PRE_TRIP_WEATHER] ?: DEFAULTS.preTripWeatherAlerts,
+            navAvoids = p[Keys.NAV_AVOIDS]?.mapNotNull { n -> com.innova.drive.core.model.RouteAvoid.entries.firstOrNull { it.name == n } }?.toSet()
+                ?: DEFAULTS.navAvoids,
+            navRouteType = parseEnum(p[Keys.NAV_ROUTE_TYPE], DEFAULTS.navRouteType),
+            navVoiceGuidance = p[Keys.NAV_VOICE] ?: DEFAULTS.navVoiceGuidance,
+            navBuildings3d = p[Keys.NAV_BUILDINGS] ?: DEFAULTS.navBuildings3d,
+            navMapTheme = parseEnum(p[Keys.NAV_MAP_THEME], DEFAULTS.navMapTheme),
         )
 
         /** Rejects values outside sane ranges instead of persisting them. */
@@ -158,6 +169,11 @@ class SettingsRepositoryImpl @Inject constructor(
             p[Keys.SPEED_LIMIT] = s.speedLimitEnabled
             p[Keys.AUTO_PARKING] = s.autoSaveParking
             p[Keys.PRE_TRIP_WEATHER] = s.preTripWeatherAlerts
+            p[Keys.NAV_AVOIDS] = s.navAvoids.map { it.name }.toSet()
+            p[Keys.NAV_ROUTE_TYPE] = s.navRouteType.name
+            p[Keys.NAV_VOICE] = s.navVoiceGuidance
+            p[Keys.NAV_BUILDINGS] = s.navBuildings3d
+            p[Keys.NAV_MAP_THEME] = s.navMapTheme.name
         }
     }
 }

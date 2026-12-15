@@ -106,4 +106,19 @@
     <string name="phone_trips_max_speed">En yüksek hız</string>
     <string name="phone_trips_fuel_cost">Yakıt gideri</string>
     <string name="phone_trips_count">%1$d</string>
+
+    <!-- Diagnostics: video lock -->
+    <string name="phone_diag_car_speed_age">Son araç hızı verisi</string>
+    <string name="phone_diag_gps_age">Son GPS hızı</string>
+    <string name="phone_diag_speed_listeners">Hız dinleyicisi</string>
+    <string name="phone_diag_video_lock">Araç ekranında video</string>
+    <string name="phone_diag_seconds_ago">%1$d sn önce</string>
+    <string name="phone_diag_lock_open">Açık (park halinde)</string>
+    <string name="phone_diag_lock_not_connected">Kilitli: araç bağlı değil</string>
+    <string name="phone_diag_lock_no_speed">Kilitli: araç hız verisi yok</string>
+    <string name="phone_diag_lock_moving">Kilitli: araç hareket ediyor</string>
+    <string name="phone_diag_lock_stale">Kilitli: araç hızı güncel değil, GPS doğrulamıyor</string>
+    <string name="phone_diag_lock_gps">Kilitli: GPS hareket algılıyor</string>
+    <string name="phone_diag_lock_hold">Kilitli: park doğrulanıyor (%1$d sn)</string>
+    <string name="phone_diag_lock_waiting">Kilitli: araç hızı bekleniyor</string>
 </resources>

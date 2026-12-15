@@ -168,6 +168,7 @@ object HomeLinks {
     const val FUEL = "home/fuel"
     const val WEATHER = "home/weather"
     const val ALL = "home/all"
+    const val NAV = "home/nav"
     const val VEHICLE = "vehicle"
     const val MAINTENANCE = "vehicle/maintenance"
 }
@@ -211,7 +212,7 @@ fun HomeScreen(
             GlassTileGrid(
                 listOf(
                     GlassTile("media", InnovaIcons.Media, stringResource(R.string.phone_home_tile_media), accent = true) { onNavigate(HomeLinks.MEDIA) },
-                    GlassTile("nav", InnovaIcons.Navigate, stringResource(R.string.phone_home_tile_nav), accent = true) { onOpenMaps() },
+                    GlassTile("nav", InnovaIcons.Navigate, stringResource(R.string.phone_home_tile_nav), accent = true) { onNavigate(HomeLinks.NAV) },
                     GlassTile("fuel", InnovaIcons.Fuel, stringResource(R.string.phone_home_tile_fuel), accent = true) { onNavigate(HomeLinks.FUEL) },
                     GlassTile("weather", InnovaIcons.Weather, stringResource(R.string.phone_home_tile_weather), accent = true) { onNavigate(HomeLinks.WEATHER) },
                     GlassTile("trip", InnovaIcons.Trip, stringResource(R.string.phone_home_tile_trip), accent = true) { onNavigate(HomeLinks.TRIP) },

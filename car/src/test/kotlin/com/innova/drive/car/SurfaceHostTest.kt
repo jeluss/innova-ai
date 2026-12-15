@@ -232,6 +232,39 @@ class SurfaceHostTest {
     }
 
     @Test
+    fun mapTargetTakesDragsFlingsAndPinchesOnlyWhenItCapturesThem() {
+        val host = CarSurfaceHost(carContext, content, onRequestExit = {})
+        host.onSurfaceAvailable(container())
+        idle()
+        val calls = mutableListOf<String>()
+        val map = object : com.innova.drive.core.common.SurfaceGestures.Target {
+            var captures = true
+            override val capturesScroll get() = captures
+            override fun contains(x: Float, y: Float) = x < 400f
+            override fun scrollBy(dx: Float, dy: Float) { calls += "scroll $dx $dy" }
+            override fun fling(velocityX: Float, velocityY: Float) { calls += "fling" }
+            override fun scaleBy(factor: Float, x: Float, y: Float) { calls += "scale $factor" }
+        }
+        com.innova.drive.core.common.SurfaceGestures.register(map)
+        try {
+            host.onScroll(10f, -20f)
+            host.onFling(100f, 0f)
+            host.onScale(100f, 100f, 1.5f)
+            host.onScale(600f, 100f, 1.5f) // pinch outside the map: ignored
+            assertEquals(listOf("scroll -10.0 20.0", "fling", "scale 1.5"), calls)
+            // Not capturing (destination list beside the map): drags go to the UI as touches again.
+            map.captures = false
+            calls.clear()
+            host.onScroll(0f, 30f)
+            idle()
+            assertTrue(calls.isEmpty())
+        } finally {
+            com.innova.drive.core.common.SurfaceGestures.unregister(map)
+            host.release()
+        }
+    }
+
+    @Test
     fun backGoesToContentBackHandlerFirst() {
         val host = CarSurfaceHost(carContext, contentWithBackHandler, onRequestExit = {})
         host.onSurfaceAvailable(container())
@@ -317,7 +350,9 @@ class SurfaceHostTest {
 
         val template = screen.onGetTemplate() as NavigationTemplate
         val menu = template.actionStrip!!.actions.single()
-        assertEquals("Menü", menu.title.toString())
+        // Icon-only menu button (small round button, no wide "Menü" pill over the screen).
+        assertEquals(null, menu.title)
+        assertNotNull(menu.icon)
         assertEquals(Action.PAN, template.mapActionStrip!!.actions.single())
         assertNotNull(template.panModeDelegate)
 

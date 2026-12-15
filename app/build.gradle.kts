@@ -58,6 +58,7 @@ dependencies {
     implementation(project(":core:network"))
     implementation(project(":core:settings"))
     implementation(project(":core:location"))
+    implementation(project(":core:navigation"))
     implementation(project(":core:safety"))
     implementation(project(":data:radio"))
     implementation(project(":data:fuel"))
@@ -91,5 +92,6 @@ dependencies {
     implementation(libs.hilt.navigation.compose)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.okhttp)
     implementation(libs.media3.session)
 }

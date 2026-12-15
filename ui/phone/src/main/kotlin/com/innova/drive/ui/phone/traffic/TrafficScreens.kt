@@ -127,12 +127,17 @@ fun rememberTrafficActions(state: TrafficUiState, onFailure: () -> Unit): Traffi
     val context = LocalContext.current
     val homeName = stringResource(R.string.phone_traffic_home_target)
     val workName = stringResource(R.string.phone_traffic_work_target)
+    val inApp = com.innova.drive.ui.phone.common.LocalInAppNavigate.current
     return TrafficActions(
-        showMap = { if (!PhoneTrafficIntents.openTrafficMap(context, state.center)) onFailure() },
+        showMap = { if (inApp != null) inApp(null) else if (!PhoneTrafficIntents.openTrafficMap(context, state.center)) onFailure() },
         routeTo = { kind ->
             val place = state.place(kind)
             val name = if (kind == FavoriteKind.WORK) workName else homeName
-            if (place == null || !PhoneTrafficIntents.routeTo(context, name, place)) onFailure()
+            when {
+                place == null -> onFailure()
+                inApp != null -> inApp(com.innova.drive.core.model.Destination(name, place.location, place.address))
+                !PhoneTrafficIntents.routeTo(context, name, place) -> onFailure()
+            }
         },
     )
 }

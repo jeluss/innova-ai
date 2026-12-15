@@ -8,6 +8,11 @@ import androidx.compose.material.icons.outlined.AltRoute
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Toll
+import androidx.compose.material.icons.outlined.EvStation
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.LocalCafe
+import androidx.compose.material.icons.outlined.Hotel
+import androidx.compose.material.icons.outlined.Work
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
@@ -89,6 +94,11 @@ object PhoneIcons {
     val Parking: ImageVector get() = Icons.Outlined.LocalParking
     val Toll: ImageVector get() = Icons.Outlined.Toll
     val Maintenance: ImageVector get() = Icons.Outlined.Build
+    val Work: ImageVector get() = Icons.Outlined.Work
+    val Rest: ImageVector get() = Icons.Outlined.Hotel
+    val Cafe: ImageVector get() = Icons.Outlined.LocalCafe
+    val Restaurant: ImageVector get() = Icons.Outlined.Restaurant
+    val EvCharging: ImageVector get() = Icons.Outlined.EvStation
     val Motorway: ImageVector get() = Icons.Outlined.Route
     val SavedRoute: ImageVector get() = Icons.Outlined.AltRoute
     val Edit: ImageVector get() = Icons.Outlined.Edit

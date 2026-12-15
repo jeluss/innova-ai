@@ -63,7 +63,7 @@ fun Tile(
             TileIcon(icon, tint, if (car && !InnovaTheme.sizes.compact) 28.dp else 24.dp)
             Spacer(Modifier.width(InnovaTheme.spacing.l))
             Column(Modifier.weight(1f)) {
-                Text(title, style = type.titleSmall, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                WordFitText(title, style = type.titleSmall, color = colors.textPrimary, maxLines = 2)
                 if (subtitle != null) {
                     Text(subtitle, style = if (car) type.bodySmall else type.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -89,7 +89,7 @@ fun Tile(
         ) {
             TileIcon(icon, tint, (sizes.launcherIcon * 0.6f).coerceAtLeast(24.dp))
             Spacer(Modifier.height(if (sizes.compact) InnovaTheme.spacing.xs else InnovaTheme.spacing.s))
-            Text(title, style = type.label, color = colors.textPrimary, maxLines = 1, softWrap = false, textAlign = TextAlign.Center)
+            WordFitText(title, style = type.label, color = colors.textPrimary, maxLines = 1, textAlign = TextAlign.Center)
             if (subtitle != null) {
                 Text(subtitle, style = type.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             }

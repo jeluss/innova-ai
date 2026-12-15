@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.innova.drive.core.design.components.EmptyView
 import com.innova.drive.core.design.components.InnovaIconButton
@@ -50,13 +51,8 @@ internal fun PlacesScreen(state: PlacesScreenState) {
         if (c == null) {
             val compact = LocalCarLayout.current.compact
             LazyVerticalGrid(
-                columns = GridCells.Fixed(
-                    when {
-                        LocalCarLayout.current.ultraWide -> 4
-                        compact -> 2
-                        else -> 3
-                    },
-                ),
+                // As many columns as keep "Akaryakıt", "Hastane", "Dinlenme tesisi" whole on one or two lines.
+                columns = GridCells.Adaptive(if (compact) 168.dp else 208.dp),
                 // A menu in columns: icon + label entries over hairlines, not a grid of tiles.
                 horizontalArrangement = Arrangement.spacedBy(GroupGap),
                 modifier = Modifier.fillMaxSize(),
