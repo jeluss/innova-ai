@@ -100,6 +100,18 @@ internal val LocalCarMap = staticCompositionLocalOf<@Composable (MapModel, Modif
 }
 
 /**
+ * Passive map of Home's guidance pane: same renderer, but it never takes Android Auto's drags / pinches (the pane is one
+ * "open the map" target) and draws at most 30 fps.
+ */
+internal val LocalCarPreviewMap = staticCompositionLocalOf<@Composable (MapModel, Modifier) -> Unit> {
+    { model, modifier ->
+        if (Build.FINGERPRINT == "robolectric") RouteSketch(model, modifier) else InnovaMap(
+            model, onLongPress = {}, modifier = modifier, textureMode = true, maxFps = 30, carSurfaceGestures = false,
+        )
+    }
+}
+
+/**
  * Car navigation (TomTom): pick (search / favourites / recents) → route preview with alternatives → guidance.
  * Map-first, like Android Auto's split view: the map fills the content area and everything else floats over it
  * ([navOverlay]): maneuver card top-start, ETA strip bottom, a small media card in the bottom-end corner. Narrow
@@ -114,22 +126,44 @@ internal fun NavScreen(holders: CarStateHolders, playback: CarPlayback, nav: Car
     val picker by state.stopPicker.collectAsState()
     val s = active
     val pk = picker
-    when {
-        pk != null -> StopPickerView(pk, state)
-        s != null -> ActiveGuidance(s, state, holders, playback, nav)
-        key == false -> NavMessage(stringResource(R.string.car_navi_key_title), stringResource(R.string.car_navi_key_body), onRetry = state::refresh)
-        else -> when (val p = phase) {
+    when (val p = navScreenContent(pk != null, s != null, key, phase)) {
+        NavContent.StopPicker -> StopPickerView(requireNotNull(pk) { "stop picker shown without state" }, state)
+        NavContent.Guidance -> ActiveGuidance(requireNotNull(s) { "guidance shown without a session" }, state, holders, playback, nav)
+        NavContent.MissingKey -> NavMessage(stringResource(R.string.car_navi_key_title), stringResource(R.string.car_navi_key_body), onRetry = state::refresh)
+        is NavContent.Phase -> when (val ph = p.phase) {
             CarNavPhase.Pick -> PickDestination(state, holders, playback, nav)
-            is CarNavPhase.Planning -> NavMessage(p.destination.name, stringResource(R.string.car_navi_planning), loading = true)
-            is CarNavPhase.Preview -> RoutePreview(p, state, holders, playback, nav)
+            is CarNavPhase.Planning -> NavMessage(ph.destination.name, stringResource(R.string.car_navi_planning), loading = true)
+            is CarNavPhase.Preview -> RoutePreview(ph, state, holders, playback, nav)
             is CarNavPhase.Failed -> NavMessage(
-                stringResource(navErrorText(p.error)),
-                p.destination?.name,
-                onRetry = { p.destination?.let(state::planTo) ?: state.back() },
+                stringResource(navErrorText(ph.error)),
+                ph.destination?.name,
+                onRetry = { ph.destination?.let(state::planTo) ?: state.back() },
                 onBack = state::back,
             )
         }
     }
+}
+
+/** What the navigation screen shows. */
+internal sealed interface NavContent {
+    data object StopPicker : NavContent
+    data object Guidance : NavContent
+    data object MissingKey : NavContent
+    data class Phase(val phase: CarNavPhase) : NavContent
+}
+
+/**
+ * Stop picker first; then a route being planned / previewed / failed — also while guiding: "Yol tarifi" from another
+ * screen during guidance plans a new route, and before, that preview stayed hidden behind the running guidance (it
+ * popped up only after the guidance ended). Back from it returns to the guidance; "Başlat" replaces the guidance.
+ * Then guidance, then the missing-key state, then the picker. Pure.
+ */
+internal fun navScreenContent(stopPicker: Boolean, guiding: Boolean, keyConfigured: Boolean?, phase: CarNavPhase): NavContent = when {
+    stopPicker -> NavContent.StopPicker
+    phase != CarNavPhase.Pick && (guiding || keyConfigured != false) -> NavContent.Phase(phase)
+    guiding -> NavContent.Guidance
+    keyConfigured == false -> NavContent.MissingKey
+    else -> NavContent.Phase(phase)
 }
 
 private fun navErrorText(e: AppError): Int = when (e) {
@@ -180,7 +214,6 @@ private fun PickDestination(state: NavScreenState, holders: CarStateHolders, pla
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val ov = navOverlay(maxWidth, maxHeight, topEnd, InnovaTheme.sizes.compact, mediaHeight, hasMedia)
         val withMap = ov.wide && maxWidth >= 640.dp && !layout.portraitish
-        val shortFrame = maxHeight < 420.dp
         val list: @Composable (Modifier, Modifier) -> Unit = { m, searchRow ->
             Column(m) {
                 Row(searchRow, verticalAlignment = Alignment.CenterVertically) {
@@ -263,23 +296,20 @@ private fun PickDestination(state: NavScreenState, holders: CarStateHolders, pla
             list(Modifier.fillMaxSize().padding(ScreenPadding), Modifier.padding(end = if (topEnd.height > 0.dp) topEnd.width else 0.dp))
         }
         if (typing && canType) {
-            Box(Modifier.fillMaxSize().background(InnovaTheme.colors.background).padding(ScreenPadding), contentAlignment = Alignment.BottomCenter) {
-                Column {
-                    CarSearchField(value = search.query, hint = stringResource(R.string.car_navi_search_hint), onClick = {}, active = true, onClear = state::clearSearch)
-                    Spacer(Modifier.height(InnovaTheme.spacing.s))
-                    CarKeyboard(
-                        onText = { state.setQuery(search.query + it) },
-                        onBackspace = { state.setQuery(search.query.dropLast(1)) },
-                        onSubmit = {
-                            // Too short to search: the keyboard stays open instead of closing on nothing.
-                            if (state.runSearch()) typing = false
-                        },
-                        onHide = { typing = false },
-                        submitLabel = stringResource(R.string.car_navi_search_go),
-                        keyHeight = if (shortFrame) 44.dp else InnovaTheme.sizes.minTouch,
-                    )
-                }
-            }
+            CarKeyboardOverlay(
+                value = search.query,
+                hint = stringResource(R.string.car_navi_search_hint),
+                // Applied to the state's current query (not this composition's copy): quick taps are never lost.
+                onText = state::appendQuery,
+                onBackspace = state::deleteLast,
+                onSubmit = {
+                    // Too short to search: the keyboard stays open instead of closing on nothing.
+                    if (state.runSearch()) typing = false
+                },
+                onHide = { typing = false },
+                submitLabel = stringResource(R.string.car_navi_search_go),
+                onClear = state::clearSearch,
+            )
         }
     }
 }
@@ -307,7 +337,7 @@ private fun Modifier.mapPanel(): Modifier {
 
 /** Map colours/buildings from Ayarlar › Navigasyon (AUTO follows the head unit's night mode). */
 @Composable
-private fun NavScreenState.look(model: MapModel): MapModel {
+internal fun NavScreenState.look(model: MapModel): MapModel {
     val st by settings.collectAsState()
     val dark = when (st.navMapTheme) {
         NavMapTheme.DARK -> true
@@ -476,8 +506,12 @@ private fun ActiveGuidance(s: NavSession, state: NavScreenState, holders: CarSta
     val topEnd = LocalTopEndBox.current
     val hasMedia = rememberHasAnyMedia(playback, holders.externalMedia)
     val mediaHeight = mediaCardTouch() + 8.dp
+    // The corner media card folds to artwork + play / pause: by the user's choice, else when the host draws its own
+    // dock along an edge (Android Auto's media controls live there, the full card would only repeat them).
+    val foldedChoice by state.mediaCardFolded.collectAsState()
+    val folded = foldedChoice ?: LocalHostDock.current
     BoxWithConstraints(Modifier.fillMaxSize().testTag("navi_active")) {
-        val ov = navOverlay(maxWidth, maxHeight, topEnd, InnovaTheme.sizes.compact, mediaHeight, hasMedia)
+        val ov = navOverlay(maxWidth, maxHeight, topEnd, InnovaTheme.sizes.compact, mediaHeight, hasMedia, mediaFolded = folded)
         val compactCard = !ov.wide || maxHeight < 420.dp
         val large = ov.wide && maxHeight >= 480.dp && ov.cardWidth >= 360.dp
         val speedSize = when {
@@ -517,7 +551,7 @@ private fun ActiveGuidance(s: NavSession, state: NavScreenState, holders: CarSta
         if (ov.wide && !ov.mediaAboveEta) {
             EtaRow(s, state, Modifier.align(Alignment.BottomStart).padding(ov.margin).width(ov.etaWidth))
             if (ov.hasMedia) {
-                NavMediaCard(playback, holders.externalMedia, onOpen = openMedia, modifier = Modifier.align(Alignment.BottomEnd).padding(ov.margin).width(ov.mediaWidth))
+                NavMediaCard(playback, holders.externalMedia, onOpen = openMedia, modifier = Modifier.align(Alignment.BottomEnd).padding(ov.margin).width(ov.mediaWidth), folded = folded, onFold = state::setMediaCardFolded)
             }
         } else {
             Column(
@@ -525,7 +559,7 @@ private fun ActiveGuidance(s: NavSession, state: NavScreenState, holders: CarSta
                 verticalArrangement = Arrangement.spacedBy(ov.margin),
                 horizontalAlignment = Alignment.End,
             ) {
-                if (ov.hasMedia) NavMediaCard(playback, holders.externalMedia, onOpen = openMedia, modifier = Modifier.width(ov.mediaWidth))
+                if (ov.hasMedia) NavMediaCard(playback, holders.externalMedia, onOpen = openMedia, modifier = Modifier.width(ov.mediaWidth), folded = folded, onFold = state::setMediaCardFolded)
                 EtaRow(s, state, if (ov.wide) Modifier.width(ov.etaWidth).align(Alignment.Start) else Modifier.fillMaxWidth())
             }
         }

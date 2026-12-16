@@ -144,6 +144,8 @@ object MapPalette {
     val destination = Color(0xFFFF4D6D)
     val start = Color(0xFFFFFFFF)
     val puck = Color(0xFF3D8BFF)
+    /** Soft shadow under the car arrow. */
+    val puckShadow = Color(0x55000000)
 }
 
 /**
@@ -312,15 +314,12 @@ fun InnovaMap(
         val s = style ?: return@LaunchedEffect
         runCatching { setBuildings3d(s, model.buildings3d) }
     }
-    // Route geometry: only when the routes or the selection change.
-    LaunchedEffect(style, model.routes, model.selected) {
+    // Route geometry + colours: when the routes / selection change and, while guiding, every 10 m of progress (the
+    // driven part is trimmed off). The same source is updated in place, never re-added.
+    val progressStep = model.progressMeters?.takeIf { model.follow }?.let { (it / 10).toInt() } ?: -1
+    LaunchedEffect(style, model.routes, model.selected, model.follow, progressStep) {
         val s = style ?: return@LaunchedEffect
         runCatching { updateRoutes(s, model) }
-    }
-    // Traffic colours + driven part: re-evaluated every 20 m of progress, not every frame.
-    val progressStep = model.progressMeters?.let { (it / 20).toInt() } ?: -1
-    LaunchedEffect(style, model.routes, model.selected, progressStep) {
-        val s = style ?: return@LaunchedEffect
         runCatching { updateRouteGradient(s, model) }
     }
     LaunchedEffect(style, model.track) {
@@ -556,7 +555,7 @@ private fun setBuildings3d(style: Style, on: Boolean) {
             *BUILDING_LOOK,
         )
     layer.minZoom = 15f
-    val below = style.getLayer("innova-route-alt-casing")?.id
+    val below = style.getLayer("innova-track-casing")?.id
     if (below != null) style.addLayerBelow(layer, below) else style.addLayer(layer)
 }
 
@@ -632,6 +631,35 @@ private fun widthByZoom(z10: Float, z14: Float, z18: Float): Expression = Expres
     Expression.stop(10, z10), Expression.stop(14, z14), Expression.stop(18, z18),
 )
 
+/** What a style layer is, for [overlayPlacement]. */
+internal enum class LayerKind { FILL, LINE, FILL_EXTRUSION, SYMBOL, OTHER }
+
+private fun layerKind(l: Layer): LayerKind = when (l) {
+    is FillExtrusionLayer -> LayerKind.FILL_EXTRUSION
+    is FillLayer -> LayerKind.FILL
+    is LineLayer -> LayerKind.LINE
+    is SymbolLayer -> LayerKind.SYMBOL
+    else -> LayerKind.OTHER
+}
+
+/** Insert the route group directly above [above] or below [below]; both null = on top. */
+internal data class OverlayPlacement(val above: String?, val below: String?)
+
+/**
+ * Where the route group goes in the style ([layers] bottom → top): right above the topmost 3D building layer (so walls
+ * never cover the route, labels stay above it); without extrusions, right above the last road / area layer. Pure.
+ */
+internal fun overlayPlacement(layers: List<Pair<String, LayerKind>>): OverlayPlacement {
+    val lastExtrusion = layers.indexOfLast { it.second == LayerKind.FILL_EXTRUSION }
+    if (lastExtrusion >= 0) return OverlayPlacement(above = layers[lastExtrusion].first, below = null)
+    val afterRoads = layers.indexOfLast { it.second == LayerKind.LINE || it.second == LayerKind.FILL } + 1
+    return OverlayPlacement(above = null, below = layers.getOrNull(afterRoads)?.first)
+}
+
+/** Route line width (px at zoom 10 / 14 / 18): wide and round; the casing adds a dark edge on each side. */
+internal val ROUTE_LINE_PX = floatArrayOf(6f, 12f, 24f)
+internal val ROUTE_CASING_PX = floatArrayOf(9f, 17f, 32f)
+
 /** Route (alternatives, casing, gradient line, chevrons), maneuver arrow, destination/start, car marker. */
 private fun addOverlay(style: Style) {
     style.addSource(GeoJsonSource(SRC_ROUTES, FeatureCollection.fromFeatures(emptyList()), GeoJsonOptions().withLineMetrics(true)))
@@ -640,15 +668,14 @@ private fun addOverlay(style: Style) {
     style.addSource(GeoJsonSource(SRC_MANEUVER, FeatureCollection.fromFeatures(emptyList())))
     style.addSource(GeoJsonSource(SRC_MANEUVER_HEAD, FeatureCollection.fromFeatures(emptyList())))
     style.addSource(GeoJsonSource(SRC_TRACK, FeatureCollection.fromFeatures(emptyList())))
-    val layers = style.layers
-    // Route above every road, bridge and traffic-flow line but under the 3D buildings and labels. (The first symbol
-    // layer of the Orbis style is a road-arrow layer far below the traffic lines, which then covered the route.)
-    val buildings = layers.firstOrNull { it is FillExtrusionLayer }?.id
-    val anchor = buildings ?: layers.getOrNull(layers.indexOfLast { it is LineLayer || it is FillLayer } + 1)?.id
+    // Route group (track, alternatives, casing, line, chevrons, junction arrow) above every road, traffic line AND the
+    // 3D buildings, below the labels. Before, the group sat under the extrusion layer: at the 58° guidance tilt the
+    // building walls cut the route into pieces ("rotaları saçma çiziyor").
+    val placement = overlayPlacement(style.layers.map { it.id to layerKind(it) })
     val round = arrayOf(PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND))
     val notSelected = Expression.eq(Expression.get("selected"), false)
     val selected = Expression.eq(Expression.get("selected"), true)
-    val under = listOf(
+    val group = listOf(
         LineLayer("innova-track-casing", SRC_TRACK).withProperties(
             PropertyFactory.lineColor(MapPalette.routeCasing.toArgb()), PropertyFactory.lineWidth(widthByZoom(5f, 9f, 20f)), *round,
         ),
@@ -656,18 +683,18 @@ private fun addOverlay(style: Style) {
             PropertyFactory.lineColor(MapPalette.route.toArgb()), PropertyFactory.lineWidth(widthByZoom(3f, 6f, 14f)), *round,
         ),
         LineLayer("innova-route-alt-casing", SRC_ROUTES).withFilter(notSelected).withProperties(
-            PropertyFactory.lineColor(MapPalette.alternativeCasing.toArgb()), PropertyFactory.lineWidth(widthByZoom(5f, 10f, 22f)), *round,
+            PropertyFactory.lineColor(MapPalette.alternativeCasing.toArgb()), PropertyFactory.lineWidth(widthByZoom(4f, 8f, 16f)), *round,
         ),
         LineLayer("innova-route-alt", SRC_ROUTES).withFilter(notSelected).withProperties(
-            PropertyFactory.lineColor(MapPalette.alternative.toArgb()), PropertyFactory.lineWidth(widthByZoom(3f, 7f, 16f)), *round,
+            PropertyFactory.lineColor(MapPalette.alternative.toArgb()), PropertyFactory.lineWidth(widthByZoom(2.5f, 5f, 11f)), *round,
         ),
         LineLayer("innova-route-casing", SRC_ROUTES).withFilter(selected).withProperties(
-            PropertyFactory.lineColor(MapPalette.routeCasing.toArgb()), PropertyFactory.lineWidth(widthByZoom(8f, 15f, 34f)), *round,
+            PropertyFactory.lineColor(MapPalette.routeCasing.toArgb()), PropertyFactory.lineWidth(widthByZoom(ROUTE_CASING_PX[0], ROUTE_CASING_PX[1], ROUTE_CASING_PX[2])), *round,
         ),
         LineLayer(LAYER_ROUTE, SRC_ROUTES).withFilter(selected).withProperties(
             PropertyFactory.lineColor(MapPalette.route.toArgb()),
             PropertyFactory.lineGradient(Expression.interpolate(Expression.linear(), Expression.lineProgress(), Expression.stop(0, Expression.color(MapPalette.route.toArgb())), Expression.stop(1, Expression.color(MapPalette.route.toArgb())))),
-            PropertyFactory.lineWidth(widthByZoom(5f, 10f, 26f)), *round,
+            PropertyFactory.lineWidth(widthByZoom(ROUTE_LINE_PX[0], ROUTE_LINE_PX[1], ROUTE_LINE_PX[2])), *round,
         ),
         SymbolLayer("innova-route-chevrons", SRC_ROUTES).withFilter(selected).withProperties(
             PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE),
@@ -680,20 +707,24 @@ private fun addOverlay(style: Style) {
             PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
             PropertyFactory.iconOpacity(0.85f),
         ).also { it.minZoom = 13.5f },
+        // Junction arrow on top of the route.
+        LineLayer("innova-maneuver-casing", SRC_MANEUVER).withProperties(
+            PropertyFactory.lineColor(MapPalette.routeCasing.toArgb()), PropertyFactory.lineWidth(widthByZoom(7f, 13f, 30f)), *round,
+        ),
+        LineLayer("innova-maneuver", SRC_MANEUVER).withProperties(
+            PropertyFactory.lineColor(MapPalette.maneuver.toArgb()), PropertyFactory.lineWidth(widthByZoom(4f, 8f, 20f)), *round,
+        ),
     )
-    for (l in under) if (anchor != null) style.addLayerBelow(l, anchor) else style.addLayer(l)
-    // Junction arrow above the buildings: a tall corner building must never hide the turn.
-    val arrowCasing = LineLayer("innova-maneuver-casing", SRC_MANEUVER).withProperties(
-        PropertyFactory.lineColor(MapPalette.routeCasing.toArgb()), PropertyFactory.lineWidth(widthByZoom(7f, 13f, 30f)), *round,
-    )
-    val arrow = LineLayer("innova-maneuver", SRC_MANEUVER).withProperties(
-        PropertyFactory.lineColor(MapPalette.maneuver.toArgb()), PropertyFactory.lineWidth(widthByZoom(4f, 8f, 20f)), *round,
-    )
-    if (buildings != null) {
-        style.addLayerAbove(arrowCasing, buildings)
-        style.addLayerAbove(arrow, arrowCasing.id)
-    } else {
-        for (l in listOf(arrowCasing, arrow)) if (anchor != null) style.addLayerBelow(l, anchor) else style.addLayer(l)
+    var previous: String? = null
+    for (l in group) {
+        val prev = previous
+        when {
+            prev != null -> style.addLayerAbove(l, prev)
+            placement.above != null -> style.addLayerAbove(l, placement.above)
+            placement.below != null -> style.addLayerBelow(l, placement.below)
+            else -> style.addLayer(l)
+        }
+        previous = l.id
     }
     // Above the labels: the arrow head, the destination/start markers and the car.
     style.addLayer(
@@ -746,17 +777,43 @@ private fun addOverlay(style: Style) {
 private fun point(p: GeoPoint): Point = Point.fromLngLat(p.longitude, p.latitude)
 
 private fun updateRoutes(style: Style, model: MapModel) {
-    val routes = model.routes.mapIndexed { i, r ->
-        Feature.fromGeometry(LineString.fromLngLats(r.path.map(::point))).also { it.addBooleanProperty("selected", i == model.selected) }
-    }.sortedBy { it.getBooleanProperty("selected") } // selected drawn last
+    val routes = routeLines(model).map { (pts, sel) ->
+        Feature.fromGeometry(LineString.fromLngLats(pts.map(::point))).also { it.addBooleanProperty("selected", sel) }
+    }
     style.getSourceAs<GeoJsonSource>(SRC_ROUTES)?.setGeoJson(FeatureCollection.fromFeatures(routes))
 }
 
-/** line-gradient over the selected route: driven part grey, then traffic colours on the INNOVA blue. */
+/** The selected route starts this far behind the car while guiding (hidden under the marker, never a gap ahead of it). */
+internal const val TRIM_BEHIND_M = 15.0
+
+/** Where the drawn selected line starts: guidance trims the driven part; null = whole route. Pure. */
+internal fun trimStart(model: MapModel): Double? = model.progressMeters?.takeIf { model.follow }?.let { (it - TRIM_BEHIND_M).coerceAtLeast(0.0) }
+
+/**
+ * Lines to draw ([points], selected), selected last. During guidance only the selected route, from just behind the car
+ * to the end (the driven part is not drawn at all); before guidance alternatives too, thinner and grey. Pure.
+ */
+internal fun routeLines(model: MapModel): List<Pair<List<GeoPoint>, Boolean>> {
+    val sel = model.selected.coerceIn(0, (model.routes.size - 1).coerceAtLeast(0))
+    val out = ArrayList<Pair<List<GeoPoint>, Boolean>>()
+    model.routes.forEachIndexed { i, r ->
+        if (i == sel || model.follow || r.path.size < 2) return@forEachIndexed
+        out += r.path to false
+    }
+    model.routes.getOrNull(sel)?.let { r ->
+        val from = trimStart(model)
+        val pts = if (from != null) RouteGeometry.slice(r, from, r.lengthMeters.coerceAtLeast(r.cumulativeMeters.lastOrNull() ?: 0.0)) else r.path
+        if (pts.size >= 2) out += pts to true
+    }
+    return out
+}
+
+/** line-gradient over the selected (possibly trimmed) route: traffic colours on the INNOVA blue. */
 private fun updateRouteGradient(style: Style, model: MapModel) {
     val layer = style.getLayerAs<LineLayer>(LAYER_ROUTE) ?: return
     val r = model.routes.getOrNull(model.selected) ?: return
-    layer.setProperties(PropertyFactory.lineGradient(RouteColors.gradient(r, model.progressMeters)))
+    val from = trimStart(model)
+    layer.setProperties(PropertyFactory.lineGradient(if (from != null) RouteColors.gradient(r, null, trimmedFrom = from) else RouteColors.gradient(r, model.progressMeters)))
 }
 
 private fun updatePoints(style: Style, model: MapModel) {
@@ -955,7 +1012,8 @@ internal class CameraFollower {
          * ahead never runs under the maneuver card. Pure.
          */
         fun followPadding(w: Double, h: Double, insets: MapInsets): DoubleArray {
-            val top = h * (insets.top + 0.30).coerceAtMost(0.7)
+            // Car in the lower third of the free area: plenty of road ahead at the 58° tilt.
+            val top = h * (insets.top + 0.45).coerceAtMost(0.75)
             val bottom = h * insets.bottom.toDouble().coerceAtMost(0.45)
             val left = w * insets.left.toDouble().coerceIn(0.0, 0.6)
             val right = w * insets.right.toDouble().coerceIn(0.0, 0.6)
@@ -1014,18 +1072,22 @@ fun RouteSketch(model: MapModel, modifier: Modifier = Modifier) {
                 drawCircle(MapPalette.destination, 12f, off(model.track.last()))
             }
             model.stops.forEach { drawCircle(Color.White, 14f, off(it)); drawCircle(MapPalette.trafficSlow, 10f, off(it)) }
-            model.routes.forEachIndexed { i, r ->
-                if (i != model.selected) {
-                    drawPath(path(r.path), MapPalette.alternativeCasing, style = round(16f))
-                    drawPath(path(r.path), MapPalette.alternative, style = round(10f))
-                }
+            // Same rules as the GL map ([routeLines]): alternatives only before guidance, driven part trimmed.
+            val lines = routeLines(model)
+            lines.filter { !it.second }.forEach { (pts, _) ->
+                drawPath(path(pts), MapPalette.alternativeCasing, style = round(14f))
+                drawPath(path(pts), MapPalette.alternative, style = round(8f))
             }
             model.routes.getOrNull(model.selected)?.let { r ->
-                drawPath(path(r.path), MapPalette.routeCasing, style = round(24f))
-                drawPath(path(r.path), MapPalette.route, style = round(14f))
+                val drawn = lines.firstOrNull { it.second }?.first ?: r.path
+                val from = trimStart(model)
+                drawPath(path(drawn), MapPalette.routeCasing, style = round(26f))
+                drawPath(path(drawn), MapPalette.route, style = round(16f))
                 val len = r.cumulativeMeters.lastOrNull() ?: 0.0
-                RouteColors.bands(r, model.progressMeters).forEach { b ->
-                    drawPath(path(RouteGeometry.slice(r, b.from * len, b.to * len)), b.color, style = round(14f))
+                val start = from ?: 0.0
+                RouteColors.bands(r, if (from == null) model.progressMeters else null, trimmedFrom = from).forEach { b ->
+                    val rest = len - start
+                    drawPath(path(RouteGeometry.slice(r, start + b.from * rest, start + b.to * rest)), b.color, style = round(16f))
                 }
                 val off = model.nextManeuver?.routeOffsetMeters
                 if (off != null && (model.distanceToNextMeters ?: Double.MAX_VALUE) <= 800.0) {
@@ -1041,13 +1103,22 @@ fun RouteSketch(model: MapModel, modifier: Modifier = Modifier) {
             }
             model.here?.let {
                 val o = off(it)
-                drawCircle(Color.White, 20f, o)
-                drawCircle(MapPalette.puck, 16f, o)
                 val heading = model.headingDegrees
                 if (heading != null) {
-                    rotate(heading, o) {
-                        drawPath(Path().apply { moveTo(o.x, o.y - 11f); lineTo(o.x + 8f, o.y + 9f); lineTo(o.x, o.y + 4f); lineTo(o.x - 8f, o.y + 9f); close() }, Color.White)
+                    // The GL marker: navigation arrow, white outline, soft shadow ([MapIcons.puck]).
+                    val half = MapIcons.ARROW_DP.dp.toPx() / 2f
+                    fun arrow(dy: Float) = Path().apply {
+                        moveTo(o.x, o.y - half + dy); lineTo(o.x + half * 0.78f, o.y + half + dy)
+                        lineTo(o.x, o.y + half * 0.48f + dy); lineTo(o.x - half * 0.78f, o.y + half + dy); close()
                     }
+                    rotate(heading, o) {
+                        drawPath(arrow(2.5.dp.toPx()), MapPalette.puckShadow, style = Stroke(7.dp.toPx(), join = StrokeJoin.Round))
+                        drawPath(arrow(0f), Color.White, style = Stroke(5.dp.toPx(), join = StrokeJoin.Round))
+                        drawPath(arrow(0f), MapPalette.puck)
+                    }
+                } else {
+                    drawCircle(Color.White, 14.dp.toPx(), o)
+                    drawCircle(MapPalette.puck, 10.dp.toPx(), o)
                 }
             }
         }

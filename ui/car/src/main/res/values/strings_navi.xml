@@ -48,4 +48,7 @@
     <string name="car_navi_media_next">Sonraki</string>
     <string name="car_navi_search_failed">Arama yapılamadı</string>
     <string name="car_navi_remaining">%1$s · %2$s</string>
+    <string name="car_navi_media_fold">Medya kartını küçült</string>
+    <string name="car_navi_media_unfold">Medya kartını büyüt</string>
+    <string name="car_navi_open_map">Haritayı aç</string>
 </resources>

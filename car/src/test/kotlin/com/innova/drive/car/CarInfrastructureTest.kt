@@ -147,7 +147,48 @@ class CarInfrastructureTest {
         assertEquals(480 * 0.85f, down.third, 0.01f) // starts near the bottom for an upward drag
         assertEquals(down.third - 60f, rec.events[2].third, 0.01f)
         shadowOf(Looper.getMainLooper()).idleFor(TouchInjector.SCROLL_IDLE_MS + 10, TimeUnit.MILLISECONDS)
-        assertEquals(MotionEvent.ACTION_UP, rec.actions().last())
+        // Cancelled, not lifted: the made-up start point must never become a click.
+        assertEquals(MotionEvent.ACTION_CANCEL, rec.actions().last())
+        assertTrue(MotionEvent.ACTION_UP !in rec.actions())
+    }
+
+    /**
+     * Regression (CN7 keyboard "tam algılamıyor"): a tap whose finger wobbled arrives from the host as a tiny onScroll.
+     * Before, the drag went down at a fixed point in the bottom area and was lifted with UP there — a phantom press of
+     * whatever key sat at that point. Now nothing but DOWN/MOVE/CANCEL is sent, so no view sees a click.
+     */
+    @Test
+    fun wobblyTapReportedAsScrollNeverClicksTheFixedStartPoint() {
+        val rec = Recorder()
+        val inj = injector(rec)
+        inj.scroll(0f, 3f)
+        shadowOf(Looper.getMainLooper()).idleFor(TouchInjector.SCROLL_IDLE_MS + 10, TimeUnit.MILLISECONDS)
+        assertEquals(listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_CANCEL), rec.actions())
+    }
+
+    /** Clicks map 1:1 from surface pixels to the window (virtual display = surface size), including the edges. */
+    @Test
+    fun clickCoordinatesAreSurfacePixelsUnchangedAtEveryEdge() {
+        val corners = listOf(0f to 0f, 799f to 0f, 0f to 479f, 799f to 479f, 400.5f to 240.25f)
+        corners.forEach { (x, y) ->
+            val rec = Recorder()
+            // Active area = content area under the host's insets; clicks are never clamped into it.
+            TouchInjector(Handler(Looper.getMainLooper()), rec.dispatch) { clock }.apply { setActiveArea(Rect(0, 76, 800, 390)) }.click(x, y)
+            assertEquals(listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP), rec.actions())
+            assertTrue("($x,$y) moved", rec.events.all { it.second == x && it.third == y })
+        }
+    }
+
+    /** Two quick taps (fast typing): each one is a full DOWN/UP pair at its own point, in order, times monotonic. */
+    @Test
+    fun quickTapsStaySeparatePairs() {
+        val times = mutableListOf<Pair<Int, Long>>()
+        val inj = TouchInjector(Handler(Looper.getMainLooper()), { times += it.actionMasked to it.eventTime; true }) { clock }
+            .apply { setActiveArea(Rect(0, 0, 800, 480)) }
+        inj.click(100f, 400f)
+        inj.click(160f, 400f) // same clock: within the first tap's 40 ms
+        assertEquals(listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP, MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP), times.map { it.first })
+        assertTrue(times.zipWithNext().all { (a, b) -> b.second >= a.second })
     }
 
     @Test
@@ -183,7 +224,7 @@ class CarInfrastructureTest {
         inj.scroll(10f, 0f)
         inj.click(5f, 5f)
         assertEquals(
-            listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP, MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP),
+            listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP),
             rec.actions(),
         )
     }

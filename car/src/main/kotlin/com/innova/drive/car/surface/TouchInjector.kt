@@ -13,12 +13,21 @@ import kotlin.math.abs
  *
  * - `onClick(x, y)` → ACTION_DOWN + ACTION_UP at (x, y).
  * - `onScroll(dx, dy)` (GestureDetector convention: distance = previous − current) → a drag:
- *   DOWN near the edge opposite to the scroll direction, MOVEs following the deltas, UP after
+ *   DOWN near the edge opposite to the scroll direction, MOVEs following the deltas, CANCEL after
  *   [SCROLL_IDLE_MS] without further scroll events. If the finger would leave the active area the
- *   drag is lifted and restarted so long lists keep scrolling.
- * - `onFling(vx, vy)` → ends an ongoing drag with a short tail of MOVEs at the host's velocity (so the view's
+ *   drag is cancelled and restarted so long lists keep scrolling.
+ *
+ *   Why CANCEL and not UP: Android Auto gives no position for a scroll, so the synthetic finger goes down at a fixed
+ *   point (e.g. the middle of the bottom area) — on the car keyboard or Home that is a button. A host "scroll" is often
+ *   just a tap whose finger wobbled past the host's touch slop; ending it with UP made the button under that fixed
+ *   point fire (phantom key presses while typing, a missed real tap). After [SCROLL_IDLE_MS] of stillness an UP would
+ *   not fling anything anyway (the velocity is ~0), so a cancel loses nothing for lists and maps.
+ * - `onFling(vx, vy)` → ends an ongoing drag with a short tail of MOVEs at the host's velocity and an UP (so the view's
  *   velocity tracker flings at the speed the user flung, not at whatever the binder arrival times of the MOVEs
- *   suggest) or, without a drag, synthesizes a short fast drag in the fling direction. Best effort.
+ *   suggest) or, without a drag, synthesizes a short fast drag in the fling direction. Best effort. A fling's
+ *   tail moves the finger well past any button's bounds, so its UP does not click.
+ * - `onClick(x, y)` coordinates are surface pixels and go through unchanged: the virtual display has the surface's
+ *   pixel size and the Presentation window fills it, so surface px == window px (no scale, no offset).
  *
  * Event times are kept monotonic: synthetic tails lie slightly in the future, and the next gesture never starts
  * before them.
@@ -58,8 +67,8 @@ class TouchInjector(
         var nx = x - distanceX
         var ny = y - distanceY
         if (!inside(nx, ny)) {
-            // Lift and re-grab at the opposite edge so the content keeps moving.
-            send(MotionEvent.ACTION_UP, downTime, t, x, y)
+            // Re-grab at the opposite edge so the content keeps moving (cancel: never a click where the finger was).
+            send(MotionEvent.ACTION_CANCEL, downTime, t, x, y)
             dragging = false
             startDrag(t, distanceX, distanceY)
             nx = (x - distanceX).coerceIn(area.left.toFloat(), (area.right - 1).toFloat())
@@ -96,12 +105,15 @@ class TouchInjector(
         dragging = false
     }
 
-    /** Lifts any ongoing drag (surface gone, click, idle). */
+    /**
+     * Ends any ongoing drag (surface gone, click, idle) with ACTION_CANCEL: a synthetic drag never clicks what happens
+     * to be under its made-up start point.
+     */
     fun endDrag() {
         handler.removeCallbacks(endDragRunnable)
         if (!dragging) return
         dragging = false
-        send(MotionEvent.ACTION_UP, downTime, now(), x, y)
+        send(MotionEvent.ACTION_CANCEL, downTime, now(), x, y)
     }
 
     fun cancel() {

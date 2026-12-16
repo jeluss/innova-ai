@@ -60,11 +60,21 @@ class NavigationSessionImpl @Inject constructor(
 
     private var job: Job? = null
     private var engine: NavigationEngine? = null
+    /** Reroute in flight; cancelled by a newer reroute, a new session and [stop]. */
+    private var rerouteJob: Job? = null
+    /** "Arrived" hold before guidance ends; cancelled by a new session and [stop]. */
+    private var arrivalJob: Job? = null
 
     override fun start(destination: Destination, route: Route) = start(destination, route, emptyList())
 
     override fun start(destination: Destination, route: Route, stops: List<Destination>) {
         job?.cancel()
+        // A reroute or arrival hold of the previous session must never touch this one (before: a slow reroute of the
+        // old route replaced the new route and engine; the old arrival hold could end the new guidance).
+        rerouteJob?.cancel()
+        rerouteJob = null
+        arrivalJob?.cancel()
+        arrivalJob = null
         val muted = _session.value?.muted ?: !prefs.value.navVoiceGuidance
         val e = NavigationEngine(route, time.nowMillis())
         engine = e
@@ -100,7 +110,8 @@ class NavigationSessionImpl @Inject constructor(
                         if (!cur.muted) voice.speak("Varış noktanıza ulaştınız")
                         _session.update { it?.copy(arrived = true) }
                         // Arrival stays on screen briefly, then guidance (and GPS) ends.
-                        scope.launch {
+                        arrivalJob?.cancel()
+                        arrivalJob = scope.launch {
                             delay(ARRIVED_HOLD_MS)
                             if (_session.value?.arrived == true) stop()
                         }
@@ -116,12 +127,20 @@ class NavigationSessionImpl @Inject constructor(
         val cur = _session.value ?: return
         if (cur.rerouting) return
         _session.value = cur.copy(rerouting = true)
-        scope.launch {
+        rerouteJob?.cancel()
+        rerouteJob = scope.launch {
             val stops = _session.value?.stops.orEmpty()
             val req = RouteRequest(from, destination.location, heading, alternatives = 0, waypoints = stops.map { it.location }).withPreferences(prefs.value)
-            when (val r = navigation.calculate(req)) {
+            val r = navigation.calculate(req)
+            // The session may have ended (stop / arrival) while the request ran: nothing to apply then.
+            if (_session.value?.destination != destination) return@launch
+            when (r) {
                 is DataResult.Success -> {
-                    val route = r.data.routes.first()
+                    val route = r.data.routes.firstOrNull()
+                    if (route == null) {
+                        _session.update { it?.copy(rerouting = false) }
+                        return@launch
+                    }
                     engine = NavigationEngine(route, time.nowMillis())
                     _session.update { it?.copy(route = route, rerouting = false, progress = null) }
                     if (_session.value?.muted == false) voice.speak("Rota yeniden hesaplandı")
@@ -155,6 +174,10 @@ class NavigationSessionImpl @Inject constructor(
     override fun stop() {
         job?.cancel()
         job = null
+        rerouteJob?.cancel()
+        rerouteJob = null
+        arrivalJob?.cancel()
+        arrivalJob = null
         engine = null
         _session.value = null
         voice.stop()
