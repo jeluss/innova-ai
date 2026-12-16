@@ -119,10 +119,27 @@ sealed interface TvFilter {
     data class Group(val group: ChannelGroup) : TvFilter
 }
 
+/** How a video picture uses its area. */
+enum class VideoScale {
+    /** Whole picture, as large as the area allows (black bars on the short sides). */
+    FIT,
+
+    /** Picture covers the whole area; the overflowing edges are cropped. */
+    FILL,
+}
+
 class TvScreenState(
     private val scope: CoroutineScope,
     private val repository: TvRepository,
 ) {
+    private val _videoScale = MutableStateFlow(VideoScale.FIT)
+    /** Full-screen picture scaling; kept for the car session (also across channel changes and surface re-creation). */
+    val videoScale: StateFlow<VideoScale> = _videoScale.asStateFlow()
+
+    fun toggleVideoScale() {
+        _videoScale.value = if (_videoScale.value == VideoScale.FIT) VideoScale.FILL else VideoScale.FIT
+    }
+
     val playlists: StateFlow<List<Playlist>?> = repository.playlists.stateIn(scope, SharingStarted.Eagerly, null)
 
     /** Id of the built-in "Türkiye ücretsiz kanallar" playlist (community list), if present. */

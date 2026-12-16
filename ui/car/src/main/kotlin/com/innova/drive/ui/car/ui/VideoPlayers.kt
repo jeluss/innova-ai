@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +30,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -41,6 +43,7 @@ import com.innova.drive.core.design.components.LiveBadge
 import com.innova.drive.core.design.components.PlayPauseButton
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.ui.car.R
+import com.innova.drive.ui.car.state.VideoScale
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
@@ -66,6 +69,8 @@ internal fun StreamVideoPlayer(
     onPosition: (Long) -> Unit = {},
     /** Picture shape: rounded in a pane, square corners full screen. */
     rounded: Boolean = true,
+    /** Fit the whole picture (black bars) or fill the area (edges cropped). */
+    scale: VideoScale = VideoScale.FIT,
     /**
      * Controls drawn over the whole player area. Null = default (play/pause bottom-start, LIVE top-end).
      * Receives whether the stream is playing and a play/pause toggle.
@@ -96,6 +101,8 @@ internal fun StreamVideoPlayer(
     var buffering by remember(url) { mutableStateOf(true) }
     var playing by remember(url) { mutableStateOf(false) }
     var lastError by remember(url) { mutableStateOf<StreamError?>(null) }
+    // Display aspect of the decoded picture (4:3 SD news channels exist): 16:9 until the first frame says otherwise.
+    var aspect by remember(url) { mutableFloatStateOf(DefaultVideoAspect) }
 
     DisposableEffect(player, url) {
         val listener = object : Player.Listener {
@@ -113,6 +120,10 @@ internal fun StreamVideoPlayer(
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
                 if (isPlaying) attempt = 0
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                aspect = videoAspect(videoSize.width, videoSize.height, videoSize.pixelWidthHeightRatio)
             }
         }
         player.addListener(listener)
@@ -156,7 +167,8 @@ internal fun StreamVideoPlayer(
     }
 
     val shape = RoundedCornerShape(if (rounded) InnovaTheme.shapes.small else 0.dp)
-    Box(modifier.clip(shape).background(colors.background), contentAlignment = Alignment.Center) {
+    // Black canvas (not the theme background): bars around the picture must not read as a grey frame, day or night.
+    Box(modifier.clip(shape).background(colors.videoCanvas), contentAlignment = Alignment.Center) {
         if (failed) {
             StreamErrorPanel(lastError, onRetry = {
                 failed = false
@@ -167,10 +179,11 @@ internal fun StreamVideoPlayer(
                 player.prepare()
             })
         } else {
-            // 16:9 picture centred in the area (letter-/pillar-boxed), never stretched.
+            // The picture at its real aspect, centred: FIT = largest whole picture (bars), FILL = covers the area
+            // (cropped by the clip above). Never stretched.
             PlayerSurface(
                 player = player,
-                modifier = Modifier.fitAspect(16f / 9f),
+                modifier = Modifier.videoFrame(aspect, scale),
                 surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
             )
             if (buffering || errored) {
@@ -211,6 +224,8 @@ internal fun YouTubeVideoPlayer(
     onStart: () -> Unit = {},
     onProgress: (Float) -> Unit = {},
     onError: () -> Unit = {},
+    /** Rounded in a pane, square corners full screen. */
+    rounded: Boolean = true,
 ) {
     val context = LocalContext.current
     var ytPlayer by remember { mutableStateOf<YouTubePlayer?>(null) }
@@ -244,7 +259,12 @@ internal fun YouTubeVideoPlayer(
         onStart()
         p.loadVideo(videoId, startSeconds)
     }
-    AndroidView(factory = { view }, modifier = modifier.clip(RoundedCornerShape(InnovaTheme.shapes.small)))
+    AndroidView(
+        factory = { view },
+        modifier = modifier
+            .clip(RoundedCornerShape(if (rounded) InnovaTheme.shapes.small else 0.dp))
+            .background(InnovaTheme.colors.videoCanvas),
+    )
 }
 
 /** Backing for a small label drawn over video (legible on any frame): `background` at 82 %, radius 8. */

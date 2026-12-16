@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Full-screen video and browser chrome (car screen). -->
+    <string name="car_video_scale_fit">Sığdır</string>
+    <string name="car_video_scale_fill">Ekranı doldur</string>
+    <string name="car_browser_fullscreen">Tam ekran</string>
+    <string name="car_browser_fullscreen_exit">Tam ekrandan çık</string>
+    <string name="car_kiosk_search">YouTube\'da ara</string>
+    <string name="car_kiosk_search_go">Ara</string>
+    <string name="car_kiosk_recent_searches">Son aramalar</string>
+    <string name="car_kiosk_open_home">YouTube ana sayfası</string>
+    <string name="car_kiosk_start_empty">Aramak istediğinizi yazın</string>
+    <string name="car_kiosk_remove_recent">Aramayı kaldır</string>
+    <string name="car_yt_fullscreen">Tam ekran</string>
+    <string name="car_yt_fullscreen_exit">Tam ekrandan çık</string>
+</resources>

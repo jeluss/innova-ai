@@ -62,6 +62,7 @@ import com.innova.drive.ui.car.R
 import com.innova.drive.ui.car.playback.CarPlayback
 import com.innova.drive.ui.car.state.TvFilter
 import com.innova.drive.ui.car.state.TvScreenState
+import com.innova.drive.ui.car.state.VideoScale
 import com.innova.drive.ui.car.state.videoLockReason
 import kotlinx.coroutines.delay
 
@@ -99,6 +100,7 @@ internal fun TvScreen(
     val nowNext by state.nowNext.collectAsState()
     val defaultLoading by state.defaultLoading.collectAsState()
     val defaultError by state.defaultError.collectAsState()
+    val videoScale by state.videoScale.collectAsState()
     val lock by rememberVideoLock(safety.state)
     val locked = lock != null
     val lowData = LocalLowDataMode.current
@@ -130,7 +132,9 @@ internal fun TvScreen(
         LocalCarLayout.current.compact -> 0.44f
         else -> 0.36f
     }
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 0.dp else GroupGap)) {
+    // Full screen: the whole area is the black video canvas (no themed frame around the picture).
+    val area = if (fullscreen) Modifier.fillMaxSize().background(InnovaTheme.colors.videoCanvas).testTag("tv_fullscreen_canvas") else Modifier.fillMaxSize()
+    Row(area, horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 0.dp else GroupGap)) {
         if (!fullscreen) {
             Column(Modifier.weight(listWeight).fillMaxHeight()) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
@@ -181,8 +185,10 @@ internal fun TvScreen(
                             live = true,
                             onStart = playback::pause,
                             rounded = !fullscreen,
-                            // Largest 16:9 box that fits the pane either way (narrow compact panes: width-bound).
+                            // Full screen: the player is the whole area and the picture is fitted (or, by choice, fills
+                            // it). In the pane: the largest 16:9 box that fits either way (narrow compact panes: width-bound).
                             modifier = if (fullscreen) Modifier.fillMaxSize() else Modifier.aspectRatio(16f / 9f),
+                            scale = if (fullscreen) videoScale else VideoScale.FIT,
                             overlay = { playing, toggle ->
                                 if (fullscreen) {
                                     FullscreenOverlay(
@@ -192,6 +198,8 @@ internal fun TvScreen(
                                         onExit = { onFullscreen(false) },
                                         onPrevious = { state.step(-1) },
                                         onNext = { state.step(1) },
+                                        scale = videoScale,
+                                        onToggleScale = state::toggleVideoScale,
                                     )
                                 } else {
                                     LiveBadge(Modifier.align(Alignment.TopEnd).padding(InnovaTheme.spacing.m).then(VideoOverlayLabel))
@@ -240,6 +248,8 @@ private fun BoxScope.FullscreenOverlay(
     onExit: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    scale: VideoScale,
+    onToggleScale: () -> Unit,
 ) {
     var visible by remember { mutableStateOf(true) }
     var touches by remember { mutableIntStateOf(0) }
@@ -261,8 +271,10 @@ private fun BoxScope.FullscreenOverlay(
     )
     if (visible) {
         val colors = InnovaTheme.colors
+        // The host's top-end box (Android Auto "Menü") may lie over the picture: the top row ends before it.
+        val hostBox = LocalTopEndBox.current
         Row(
-            Modifier.align(Alignment.TopStart).fillMaxWidth().padding(InnovaTheme.spacing.s),
+            Modifier.align(Alignment.TopStart).fillMaxWidth().padding(InnovaTheme.spacing.s).padding(end = hostBox.width),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FloatingControl(InnovaIcons.FullscreenExit, stringResource(R.string.car_tv_fullscreen_exit), onClick = onExit, modifier = Modifier.testTag("tv_fullscreen_exit"))
@@ -291,6 +303,14 @@ private fun BoxScope.FullscreenOverlay(
             PlayPauseButton(isPlaying = playing, onClick = { onTogglePlay(); touches++ }, size = InnovaTheme.sizes.minTouch)
             FloatingControl(InnovaIcons.ChannelUp, stringResource(R.string.car_tv_channel_next), onClick = { onNext(); touches++ })
         }
+        // Fit (whole picture) ↔ fill (no bars, edges cropped); the choice is kept for the session.
+        val fill = scale == VideoScale.FILL
+        FloatingControl(
+            if (fill) InnovaIcons.VideoFit else InnovaIcons.VideoFill,
+            stringResource(if (fill) R.string.car_video_scale_fit else R.string.car_video_scale_fill),
+            onClick = { onToggleScale(); touches++ },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(InnovaTheme.spacing.s).testTag("tv_scale"),
+        )
     }
 }
 

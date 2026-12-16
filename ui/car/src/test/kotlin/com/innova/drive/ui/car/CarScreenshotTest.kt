@@ -175,6 +175,16 @@ class CarScreenshotTest {
         capture(name)
     }
 
+    private fun browser(name: String, fullscreen: Boolean = false) {
+        show(CarNavState(CarSection.MEDIA, MediaTab.BROWSER), parked = true, playing = false)
+        rule.waitForIdle()
+        if (fullscreen) {
+            rule.onNodeWithTag("browser_fullscreen").performClick()
+            rule.waitForIdle()
+        }
+        capture(name)
+    }
+
     private fun tvLockedSmall(name: String) {
         show(CarNavState(CarSection.MEDIA, MediaTab.TV))
         capture(name)
@@ -389,4 +399,21 @@ class CarScreenshotTest {
     @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun homeMenuPill_800x390() = homeMenuPill("home_menu_pill_800x390")
     @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun fuelMenuPill_800x390() = fuelMenuPill("fuel_menu_pill_800x390")
     @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun tvFullscreenMenuPill_800x390() = tvFullscreen("tv_fullscreen_menu_pill_800x390", reserved = true)
+
+    // Real-car feedback round (TV full screen, slim browser, kiosk search): media_* at the three reference canvases.
+    @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun mediaTvFullscreen_800x480() = tvFullscreen("media_tv_fullscreen_800x480")
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun mediaTvFullscreen_1280x720() = tvFullscreen("media_tv_fullscreen_1280x720")
+    @Test @Config(qualifiers = "w1920dp-h720dp-land-mdpi") fun mediaTvFullscreen_1920x720() = tvFullscreen("media_tv_fullscreen_1920x720")
+    @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun mediaBrowser_800x480() = browser("media_browser_800x480")
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun mediaBrowser_1280x720() = browser("media_browser_1280x720")
+    @Test @Config(qualifiers = "w1920dp-h720dp-land-mdpi") fun mediaBrowser_1920x720() = browser("media_browser_1920x720")
+    @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun mediaBrowserFullscreen_800x480() = browser("media_browser_fullscreen_800x480", fullscreen = true)
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun mediaBrowserFullscreen_1280x720() = browser("media_browser_fullscreen_1280x720", fullscreen = true)
+    @Test @Config(qualifiers = "w1920dp-h720dp-land-mdpi") fun mediaBrowserFullscreen_1920x720() = browser("media_browser_fullscreen_1920x720", fullscreen = true)
+    @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun mediaKioskSearch_800x480() = youtubeKiosk("media_youtube_kiosk_search_800x480")
+    @Test @Config(qualifiers = "w1280dp-h720dp-land-mdpi") fun mediaKioskSearch_1280x720() = youtubeKiosk("media_youtube_kiosk_search_1280x720")
+    @Test @Config(qualifiers = "w1920dp-h720dp-land-mdpi") fun mediaKioskSearch_1920x720() = youtubeKiosk("media_youtube_kiosk_search_1920x720")
+    @Test @Config(qualifiers = "w520dp-h300dp-land-mdpi") fun mediaKioskSearch_520x300() = youtubeKiosk("media_youtube_kiosk_search_520x300")
+    @Test @Config(qualifiers = "w520dp-h300dp-land-mdpi") fun mediaBrowser_520x300() = browser("media_browser_520x300")
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun mediaTvFullscreenMenuPill_800x390() = tvFullscreen("media_tv_fullscreen_menu_pill_800x390", reserved = true)
 }
