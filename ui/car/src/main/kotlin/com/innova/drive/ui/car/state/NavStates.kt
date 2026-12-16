@@ -141,6 +141,33 @@ class NavScreenState(
     }
 
     /**
+     * Keyboard input. Applied to the current query held here, never to a copy the screen read at its last
+     * recomposition: two taps delivered before the screen recomposes (fast typing over Android Auto) both count.
+     */
+    fun appendQuery(text: String) {
+        if (text.isEmpty()) return
+        setQuery(_search.value.query + text)
+    }
+
+    /** Keyboard backspace on the current query (see [appendQuery]). */
+    fun deleteLast() {
+        val q = _search.value.query
+        if (q.isNotEmpty()) setQuery(q.dropLast(1))
+    }
+
+    /**
+     * Whether the guidance screen's corner media card is folded to a single play / pause button. Null = not chosen
+     * yet: the screen then folds it when the host draws its own dock along an edge (Android Auto's own media controls
+     * live there). Kept for the car session, so leaving and re-opening the map keeps the choice.
+     */
+    private val _mediaCardFolded = MutableStateFlow<Boolean?>(null)
+    val mediaCardFolded: StateFlow<Boolean?> = _mediaCardFolded.asStateFlow()
+
+    fun setMediaCardFolded(folded: Boolean) {
+        _mediaCardFolded.value = folded
+    }
+
+    /**
      * Searches the current text; false when it is too short (nothing happens, the keyboard stays open). A newer search
      * or [clearSearch] wins over an older one still in flight: a slow answer for an old query is dropped, never shown.
      */

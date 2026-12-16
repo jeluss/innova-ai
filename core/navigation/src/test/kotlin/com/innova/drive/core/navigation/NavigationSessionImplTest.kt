@@ -24,7 +24,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.consumeAsFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.TestScope
@@ -66,7 +66,7 @@ class NavigationSessionImplTest {
         override suspend fun currentLocation(maxAgeMs: Long, timeoutMs: Long): DataResult<LocationFix> = DataResult.Error(AppError.LocationUnavailable)
         override fun locationUpdates(intervalMs: Long, highAccuracy: Boolean): Flow<DataResult<LocationFix>> {
             this.highAccuracy = highAccuracy
-            return fixes.consumeAsFlow().onStart { active++ }.onCompletion { active-- }
+            return fixes.receiveAsFlow().onStart { active++ }.onCompletion { active-- }
         }
         fun send(p: GeoPoint) = fixes.trySend(DataResult.Success(LocationFix(p, 5f, 10f, 0f, null, 0, 0, "gps"), DataProvenance("gps", Instant.EPOCH)))
     }
@@ -198,5 +198,82 @@ class NavigationSessionImplTest {
         runCurrent()
         assertEquals(before, voice.spoken.size)
         assertTrue(voice.stops > 0)
+    }
+
+    /** Routing that answers only when the test completes [gate] (a slow TomTom reroute). */
+    private inner class SlowRoutes : NavigationRepository {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var calls = 0
+        override suspend fun calculate(request: RouteRequest): DataResult<RoutePlan> {
+            calls++
+            gate.await()
+            return DataResult.Success(RoutePlan(request, listOf(route.copy(id = 77)), Instant.EPOCH), DataProvenance("t", Instant.EPOCH))
+        }
+        override suspend fun quota(): List<QuotaStatus> = emptyList()
+    }
+
+    /** Regression: a reroute still running when a new route is started must not replace the new route. */
+    @Test fun staleRerouteIsDroppedWhenANewSessionStarts() = runTest {
+        val loc = FakeLocation()
+        val routes = SlowRoutes()
+        val s = session(loc, FakeVoice(), routes)
+        s.start(dest, route)
+        runCurrent()
+        advanceTimeBy(NavigationEngine.REROUTE_MIN_INTERVAL_MS + 1)
+        repeat(NavigationEngine.OFF_ROUTE_SAMPLES) { loc.send(GeoPoint(41.003, 29.01)) }
+        runCurrent()
+        assertEquals(1, routes.calls)
+        assertTrue(s.session.value!!.rerouting)
+        val other = Destination("Başka Hedef", pts[6])
+        s.start(other, route.copy(id = 5))
+        runCurrent()
+        routes.gate.complete(Unit)
+        runCurrent()
+        assertEquals(5, s.session.value!!.route.id)
+        assertEquals("Başka Hedef", s.session.value!!.destination.name)
+        assertFalse(s.session.value!!.rerouting)
+    }
+
+    /** Regression: stopping while a reroute runs leaves the session ended (the late answer is ignored). */
+    @Test fun stopDuringRerouteStaysStopped() = runTest {
+        val loc = FakeLocation()
+        val routes = SlowRoutes()
+        val s = session(loc, FakeVoice(), routes)
+        s.start(dest, route)
+        runCurrent()
+        advanceTimeBy(NavigationEngine.REROUTE_MIN_INTERVAL_MS + 1)
+        repeat(NavigationEngine.OFF_ROUTE_SAMPLES) { loc.send(GeoPoint(41.003, 29.01)) }
+        runCurrent()
+        s.stop()
+        routes.gate.complete(Unit)
+        runCurrent()
+        assertNull(s.session.value)
+        assertEquals(0, loc.active)
+    }
+
+    /** Regression: the arrival hold of a finished guidance never ends the next guidance early. */
+    @Test fun oldArrivalHoldDoesNotEndTheNextSession() = runTest {
+        val loc = FakeLocation()
+        val s = session(loc, FakeVoice())
+        s.start(dest, route)
+        runCurrent()
+        loc.send(pts.last())
+        runCurrent()
+        assertTrue(s.session.value!!.arrived)
+        advanceTimeBy(5_000)
+        val next = Destination("Yakın Hedef", pts.last())
+        s.start(next, route)
+        runCurrent()
+        advanceTimeBy(1_000)
+        loc.send(pts.last())
+        runCurrent()
+        assertTrue(s.session.value!!.arrived)
+        // 20 s after the FIRST arrival: the second guidance (arrived 6 s later) must still be on screen.
+        advanceTimeBy(NavigationSessionImpl.ARRIVED_HOLD_MS - 6_000 + 100)
+        runCurrent()
+        assertEquals("Yakın Hedef", s.session.value?.destination?.name)
+        advanceTimeBy(6_000)
+        runCurrent()
+        assertNull(s.session.value)
     }
 }

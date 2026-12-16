@@ -17,9 +17,21 @@ object RouteColors {
         RouteTrafficLevel.FREE, RouteTrafficLevel.UNKNOWN -> null
     }
 
-    /** Non-overlapping bands as fractions 0..1 of the route length, sorted, covering only coloured parts. */
-    fun bands(route: Route, drivenMeters: Double?): List<Band> {
+    /**
+     * Non-overlapping bands as fractions 0..1 of the route length, sorted, covering only coloured parts. With
+     * [trimmedFrom] the line drawn starts there (guidance trims the driven part): no driven band, fractions of the
+     * remaining line.
+     */
+    fun bands(route: Route, drivenMeters: Double?, trimmedFrom: Double? = null): List<Band> {
         val len = route.cumulativeMeters.lastOrNull()?.takeIf { it > 0 } ?: return emptyList()
+        if (trimmedFrom != null) {
+            val start = trimmedFrom.coerceIn(0.0, len)
+            val rest = len - start
+            if (rest <= 0.0) return emptyList()
+            return bands(route, start, null).filter { it.color != MapPalette.travelled }.map { b ->
+                Band(((b.from * len - start) / rest).coerceIn(0.0, 1.0), ((b.to * len - start) / rest).coerceIn(0.0, 1.0), b.color)
+            }.filter { it.to > it.from }
+        }
         val cum = route.cumulativeMeters
         fun frac(i: Int) = cum[i.coerceIn(0, cum.lastIndex)] / len
         val driven = ((drivenMeters ?: 0.0) / len).coerceIn(0.0, 1.0)
@@ -35,11 +47,11 @@ object RouteColors {
     }
 
     /** `line-gradient` for MapLibre: sharp band edges via paired stops on line-progress. */
-    fun gradient(route: Route, drivenMeters: Double?): Expression {
+    fun gradient(route: Route, drivenMeters: Double?, trimmedFrom: Double? = null): Expression {
         val base = MapPalette.route
         val stops = ArrayList<Pair<Double, Color>>()
         stops += 0.0 to base
-        for (b in bands(route, drivenMeters)) {
+        for (b in bands(route, drivenMeters, trimmedFrom)) {
             stops += b.from to base
             stops += b.from + EPS to b.color
             stops += b.to to b.color

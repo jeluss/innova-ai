@@ -187,6 +187,20 @@ internal fun topEndBox(reserved: DpSize, width: Dp, height: Dp): DpSize {
  */
 internal val LocalTopEndBox = staticCompositionLocalOf { DpSize.Zero }
 
+/**
+ * True when the host keeps a bar of its own along the left, right or bottom edge (inside the surface, reported through
+ * the insets): Android Auto's dock with its clock, launcher and media controls. Screens then avoid repeating what that
+ * dock already shows (the guidance media card folds). False when unknown.
+ */
+internal val LocalHostDock = staticCompositionLocalOf { false }
+
+/** A host bar at least this thick on a side / bottom edge counts as a dock ([LocalHostDock]). */
+internal val HostDockMinInset = 40.dp
+
+/** Whether the host's (clamped) insets contain a dock-sized bar on the left, right or bottom edge. Pure. */
+internal fun hasHostDock(insets: FrameInsets): Boolean =
+    insets.left >= HostDockMinInset || insets.right >= HostDockMinInset || insets.bottom >= HostDockMinInset
+
 /** Whether a frame of [height] (after insets) uses the compact tier. Pure. */
 internal fun useCompactTier(height: Dp): Boolean = height < CompactTierMaxHeight
 
@@ -513,12 +527,13 @@ internal fun CarFrame(
                             // moves up here.
                             speedSign = if (compactTier && onHome) holders else null,
                             endInset = reserve.statusEnd,
-                            // Guiding while another screen is open: next turn in the status row, tap → map.
-                            navChip = navSession?.takeIf { nav.section != CarSection.NAV }?.let { ns -> { NavChip(ns, onClick = { nav.open(CarSection.NAV) }) } },
+                            // Guiding while another screen is open: next turn in the status row, tap → map. Home shows
+                            // the full guidance card / map pane instead.
+                            navChip = navSession?.takeIf { nav.section != CarSection.NAV && !onHome }?.let { ns -> { NavChip(ns, onClick = { nav.open(CarSection.NAV) }) } },
                         )
                     }
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = if (mapFirst) 0.dp else reserve.contentTop)) {
-                        CompositionLocalProvider(LocalCarLayout provides CarLayout(maxWidth, maxHeight), LocalTopEndBox provides mapTopEndBox) {
+                        CompositionLocalProvider(LocalCarLayout provides CarLayout(maxWidth, maxHeight), LocalTopEndBox provides mapTopEndBox, LocalHostDock provides hasHostDock(safe)) {
                             if (motion.enabled) {
                                 AnimatedContent(
                                     targetState = nav.section,

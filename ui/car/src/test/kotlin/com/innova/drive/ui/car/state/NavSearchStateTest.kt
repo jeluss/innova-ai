@@ -144,4 +144,47 @@ class NavSearchStateTest {
         val p = s.phase.value
         assertTrue(p is CarNavPhase.Failed && p.error == AppError.LocationUnavailable)
     }
+
+    /**
+     * Regression (car keyboard "tam algılamıyor"): two key taps applied before the screen recomposes. The keyboard
+     * used to build `query + key` from the screen's last composed copy, so the second tap overwrote the first.
+     * appendQuery / deleteLast work on the state's own current text.
+     */
+    @Test fun quickKeyTapsAllCount() = runTest(UnconfinedTestDispatcher()) {
+        val s = state(GatedSearch())
+        val composedCopy = s.searchState.value.query // what a not-yet-recomposed screen would still hold
+        s.appendQuery("k")
+        s.appendQuery("a")
+        s.appendQuery("ş")
+        assertEquals("kaş", s.searchState.value.query)
+        assertEquals("", composedCopy)
+        s.deleteLast()
+        s.deleteLast()
+        assertEquals("k", s.searchState.value.query)
+        s.deleteLast()
+        s.deleteLast() // nothing left: no-op
+        assertEquals("", s.searchState.value.query)
+    }
+
+    @Test fun typingAfterResultsDropsThemAndKeepsAllLetters() = runTest(UnconfinedTestDispatcher()) {
+        val search = GatedSearch()
+        val s = state(search)
+        "moda".forEach { s.appendQuery(it.toString()) }
+        assertTrue(s.runSearch())
+        search.answer("moda", "Moda Sahili")
+        advanceUntilIdle()
+        s.appendQuery(" ")
+        s.appendQuery("s")
+        assertEquals("moda s", s.searchState.value.query)
+        assertEquals(null, s.searchState.value.results)
+    }
+
+    @Test fun mediaCardFoldChoiceIsKept() = runTest(UnconfinedTestDispatcher()) {
+        val s = state(GatedSearch())
+        assertEquals(null, s.mediaCardFolded.value)
+        s.setMediaCardFolded(true)
+        assertEquals(true, s.mediaCardFolded.value)
+        s.setMediaCardFolded(false)
+        assertEquals(false, s.mediaCardFolded.value)
+    }
 }

@@ -88,6 +88,8 @@ import com.innova.drive.ui.car.state.ExternalMediaState
 import com.innova.drive.ui.car.state.MediaTab
 import com.innova.drive.ui.car.state.SpeedSign
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * Home (v4): one screen that never scrolls, nothing boxed. The media hero dominates the left; a 1 dp hairline
@@ -123,8 +125,35 @@ internal fun HomeScreen(holders: CarStateHolders, playback: CarPlayback, nav: Ca
     val gap = if (glass) (if (compact) 8.dp else 16.dp) else GroupGap
     val cardPad = if (compact) 6.dp else 12.dp
 
+    // Reduced to "guiding or not": the session itself (position every second) is read only by the guidance pane.
+    val guiding by remember(holders) {
+        holders.navigation.active.map { it != null }.distinctUntilChanged()
+    }.collectAsState(initial = holders.navigation.active.value != null)
+
     BoxWithConstraints(Modifier.fillMaxSize().padding(ScreenPadding).testTag("home_root")) {
         RecompositionProbe("home")
+        if (guiding) {
+            HomeGuidanceLayout(
+                state = holders.navigation,
+                weather = weather,
+                fuel = bestFuel,
+                onRetryFuel = holders.home::refresh,
+                nav = nav,
+                shortcuts = shortcuts,
+                media = { m ->
+                    HomeMedia(
+                        source = mediaSource,
+                        own = playbackState,
+                        playback = playback,
+                        external = holders.externalMedia,
+                        externalAccess = externalAccess,
+                        nav = nav,
+                        modifier = m,
+                    )
+                },
+            )
+            return@BoxWithConstraints
+        }
         val heroWeight = when {
             maxWidth < 640.dp -> 0.56f
             maxWidth < 1000.dp -> 0.6f

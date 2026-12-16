@@ -4,7 +4,28 @@ import com.innova.drive.core.design.theme.GlassTokens
 import com.innova.drive.core.design.components.Tile
 import com.innova.drive.core.design.components.glassPanel
 import com.innova.drive.core.design.components.LocalGlass
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import com.innova.drive.core.design.components.FitLine
+import com.innova.drive.core.design.components.WeatherGlyph
+import com.innova.drive.core.design.components.innovaClickable
+import com.innova.drive.core.navigation.GuidanceColors
+import com.innova.drive.core.navigation.ManeuverGlyph
+import com.innova.drive.core.navigation.MapInsets
+import com.innova.drive.core.navigation.MapModel
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -147,5 +168,226 @@ internal fun AllAppsScreen(shortcuts: List<HomeShortcut>) {
                 }
             }
         }
+    }
+}
+
+// ---------------- Home while guiding ----------------
+
+/**
+ * Home's layout while a route is being guided: [sideBySide] = map pane ([mapWidth]) beside a side panel (media, glance
+ * tiles); otherwise (split windows, portrait, narrow) a guidance card on top of the usual media + dock.
+ */
+@Immutable
+internal data class HomeGuidanceSplit(val sideBySide: Boolean, val mapWidth: Dp, val panelWidth: Dp)
+
+/**
+ * Landscape areas ≥ 560 dp wide (aspect ≥ 1.3): the map takes ~60–65 % and the side panel the rest — at least 240 dp
+ * (one media card) and at most 640 dp (ultra-wide panels give the extra width to the map). Pure, unit tested.
+ */
+internal fun homeGuidanceSplit(width: Dp, height: Dp, gap: Dp): HomeGuidanceSplit {
+    val aspect = if (height.value <= 0f) 2f else width.value / height.value
+    if (width < 560.dp || aspect < 1.3f) return HomeGuidanceSplit(false, width, width)
+    val panel = (width * 0.38f).coerceIn(240.dp, 640.dp)
+    return HomeGuidanceSplit(true, width - gap - panel, panel)
+}
+
+/**
+ * Home while guiding (user: "navi açıkken ana sayfada dursun, ekranı naviye göre böl"). Wide areas: the live map with
+ * the next maneuver and the arrival time on the left, the media card and glance tiles on the right; the whole map pane
+ * opens the navigation screen. Narrow areas: a guidance card (maneuver, distance, street, arrival) over media + dock.
+ */
+@Composable
+internal fun HomeGuidanceLayout(
+    state: com.innova.drive.ui.car.state.NavScreenState,
+    weather: com.innova.drive.core.model.UiState<com.innova.drive.core.model.WeatherReport>,
+    fuel: com.innova.drive.core.model.UiState<com.innova.drive.ui.car.state.BestFuel>,
+    onRetryFuel: () -> Unit,
+    nav: CarNavState,
+    shortcuts: List<HomeShortcut>,
+    media: @Composable (Modifier) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val compact = InnovaTheme.sizes.compact
+    val gap = if (compact) 8.dp else 12.dp
+    val openMap = { nav.open(CarSection.NAV) }
+    BoxWithConstraints(modifier.fillMaxSize().testTag("home_guidance")) {
+        val split = homeGuidanceSplit(maxWidth, maxHeight, gap)
+        val areaHeight = maxHeight
+        if (split.sideBySide) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                HomeMapPane(state, onOpen = openMap, modifier = Modifier.width(split.mapWidth).fillMaxHeight())
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                    media(Modifier.weight(1f).fillMaxWidth().glassPanel().padding(if (compact) 6.dp else 10.dp))
+                    val tileH = InnovaTheme.sizes.minTouch + (if (compact) 8.dp else 16.dp)
+                    // Glance tiles only where the media card keeps its transport row above them.
+                    if (areaHeight - tileH - gap >= 168.dp) {
+                        val three = split.panelWidth >= 400.dp
+                        Row(Modifier.fillMaxWidth().height(tileH), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                            if (three) WeatherTile(weather, onOpen = { nav.open(CarSection.WEATHER) }, modifier = Modifier.weight(1f).fillMaxHeight())
+                            androidx.compose.foundation.layout.Box(
+                                Modifier.weight(1f).fillMaxHeight().glassPanel().padding(horizontal = 12.dp, vertical = 4.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                FuelGlance(fuel, onClick = { nav.open(CarSection.FUEL) }, onRetry = onRetryFuel, modifier = Modifier.fillMaxWidth(), smallPrice = true)
+                            }
+                            Tile(InnovaIcons.AllApps, stringResource(R.string.car_tile_all), { nav.allAppsOpen = true }, Modifier.weight(1f).fillMaxHeight().glassPanel(), compact = true)
+                        }
+                    }
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                HomeGuidanceCard(state, onOpen = openMap, modifier = Modifier.fillMaxWidth())
+                media(Modifier.weight(1f).fillMaxWidth().glassPanel().padding(if (compact) 6.dp else 10.dp))
+                ShortcutDock(shortcuts, onAll = { nav.allAppsOpen = true })
+            }
+        }
+    }
+}
+
+/** Temperature + condition as one glass tile (real weather only; nothing when it is not loaded). */
+@Composable
+private fun WeatherTile(
+    weather: com.innova.drive.core.model.UiState<com.innova.drive.core.model.WeatherReport>,
+    onOpen: () -> Unit,
+    modifier: Modifier,
+) {
+    val report = (weather as? com.innova.drive.core.model.UiState.Ready)?.data
+    if (report == null) {
+        Spacer(modifier)
+        return
+    }
+    val c = report.current
+    Row(
+        modifier
+            .glassPanel()
+            .innovaClickable(shape = GlassTokens.shape, onClick = onOpen)
+            .padding(horizontal = 12.dp)
+            .testTag("home_guidance_weather"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        WeatherGlyph(c.condition, c.isDay, Modifier.size(36.dp))
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Text(stringResource(R.string.car_temp_c, c.temperatureC.roundToInt()), style = InnovaTheme.typography.titleSmall, color = InnovaTheme.colors.textPrimary, maxLines = 1, softWrap = false)
+            Text(conditionLabel(c.condition), style = InnovaTheme.typography.caption, color = InnovaTheme.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/**
+ * Live map of the running guidance with the next maneuver on top and the arrival at the bottom. Passive (no map
+ * gestures): one tap anywhere on the pane opens the navigation screen. Reads the session itself, so GPS updates
+ * recompose only this pane.
+ */
+@Composable
+internal fun HomeMapPane(state: com.innova.drive.ui.car.state.NavScreenState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val session by state.active.collectAsState()
+    val s = session ?: return
+    val openLabel = stringResource(R.string.car_navi_open_map)
+    val shape = GlassTokens.shape
+    BoxWithConstraints(modifier.clip(shape).border(1.dp, GuidanceColors.panelStroke, shape).testTag("home_nav_map")) {
+        val h = maxHeight.value.coerceAtLeast(1f)
+        val cardH = if (maxHeight < 300.dp) 64.dp else 84.dp
+        val model = state.look(
+            MapModel(
+                s.position, s.headingDegrees, listOf(s.route), 0, s.destination.location,
+                follow = !s.arrived,
+                insets = MapInsets(0.04f, ((cardH + 16.dp).value / h).coerceAtMost(0.4f), 0.04f, ((56.dp + 16.dp).value / h).coerceAtMost(0.35f)),
+                progressMeters = s.progress?.alongMeters, nextManeuver = s.progress?.next,
+                distanceToNextMeters = s.progress?.distanceToNextMeters, speedKmh = s.speedKmh,
+                stops = s.stops.map { it.location },
+            ),
+        )
+        LocalCarPreviewMap.current(model, Modifier.fillMaxSize())
+        // A card of readable width (ultra-wide panes do not stretch it across the map).
+        GuidanceSummary(s, Modifier.align(Alignment.TopStart).padding(8.dp).widthIn(max = 460.dp).fillMaxWidth().height(cardH), glyph = cardH - 20.dp, big = cardH >= 84.dp)
+        ArrivalStrip(s, Modifier.align(Alignment.BottomStart).padding(8.dp))
+        // Top-most: the whole pane is one target (the map under it takes no touches).
+        androidx.compose.foundation.layout.Box(
+            Modifier
+                .fillMaxSize()
+                .innovaClickable(shape = shape, onClickLabel = openLabel, onClick = onOpen)
+                .semantics { contentDescription = openLabel }
+                .testTag("home_nav_open"),
+        )
+    }
+}
+
+/** Narrow Home while guiding: maneuver glyph, distance and street, arrival at the end; tap → navigation screen. */
+@Composable
+internal fun HomeGuidanceCard(state: com.innova.drive.ui.car.state.NavScreenState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val session by state.active.collectAsState()
+    val s = session ?: return
+    val openLabel = stringResource(R.string.car_navi_open_map)
+    val h = if (InnovaTheme.sizes.compact) 72.dp else 88.dp
+    Row(
+        modifier
+            .height(h)
+            .mapCard()
+            .innovaClickable(shape = MapCardShape, onClickLabel = openLabel, onClick = onOpen)
+            .testTag("home_nav_card_active"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GuidanceSummary(s, Modifier.weight(1f).fillMaxHeight(), glyph = h - 24.dp, framed = false, big = !InnovaTheme.sizes.compact)
+        ArrivalColumn(s, Modifier.padding(end = 14.dp))
+    }
+}
+
+/** Next maneuver: glyph, distance (hero numeral) and street; "Vardınız" / rerouting replace them. */
+@Composable
+private fun GuidanceSummary(s: com.innova.drive.core.model.NavSession, modifier: Modifier, glyph: Dp, framed: Boolean = true, big: Boolean = false) {
+    val p = s.progress
+    val next = p?.next
+    Row(
+        (if (framed) modifier.mapCard() else modifier).padding(horizontal = 12.dp).testTag("home_nav_maneuver"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ManeuverGlyph(next, Modifier.size(glyph.coerceIn(36.dp, 64.dp)))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            when {
+                s.arrived -> Text(stringResource(R.string.car_navi_arrived), style = InnovaTheme.typography.title.copy(fontWeight = FontWeight.SemiBold), color = GuidanceColors.signText, maxLines = 1)
+                s.rerouting -> Text(stringResource(R.string.car_navi_rerouting), style = InnovaTheme.typography.body.copy(fontWeight = FontWeight.SemiBold), color = GuidanceColors.signText, maxLines = 2)
+                else -> {
+                    p?.distanceToNextMeters?.let {
+                        FitLine(distanceText(it), (if (big) InnovaTheme.typography.headline else InnovaTheme.typography.title).copy(fontWeight = FontWeight.SemiBold), GuidanceColors.signText, Modifier.testTag("home_nav_distance"))
+                    }
+                    val road = next?.streetName ?: next?.message ?: s.destination.name
+                    Text(road, style = InnovaTheme.typography.bodySmall, color = GuidanceColors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("home_nav_street"))
+                }
+            }
+        }
+    }
+}
+
+/** Arrival clock over "12 dk · 4,1 km" — one small card at the map's bottom edge. */
+@Composable
+private fun ArrivalStrip(s: com.innova.drive.core.model.NavSession, modifier: Modifier) {
+    Row(modifier.mapCard().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        ArrivalColumn(s, Modifier)
+    }
+}
+
+@Composable
+private fun ArrivalColumn(s: com.innova.drive.core.model.NavSession, modifier: Modifier) {
+    val zone = LocalCarZone.current
+    val p = s.progress
+    val arrival = p?.arrival ?: s.route.arrival
+    Column(modifier.testTag("home_nav_eta"), horizontalAlignment = Alignment.End) {
+        Text(
+            arrival?.let { formatClock(it, zone) } ?: "—",
+            style = InnovaTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = GuidanceColors.signText,
+            maxLines = 1,
+            softWrap = false,
+        )
+        Text(
+            durationText(p?.remaining ?: s.route.travelTime) + " · " + distanceText(p?.remainingMeters ?: s.route.lengthMeters),
+            style = InnovaTheme.typography.caption,
+            color = GuidanceColors.textSecondary,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }

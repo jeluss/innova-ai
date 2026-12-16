@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -116,7 +118,10 @@ internal val MinCardWidth = 240.dp
 /** Arrival + remaining + three 56–76 dp actions. */
 internal val MinEtaWidth = 340.dp
 
-internal fun navOverlay(width: Dp, height: Dp, topEnd: DpSize, compact: Boolean, mediaHeight: Dp, hasMedia: Boolean): NavOverlay {
+/** Width of the folded corner media card: artwork + play / pause. */
+internal val FoldedMediaWidth = 132.dp
+
+internal fun navOverlay(width: Dp, height: Dp, topEnd: DpSize, compact: Boolean, mediaHeight: Dp, hasMedia: Boolean, mediaFolded: Boolean = false): NavOverlay {
     val margin = if (compact) 8.dp else 12.dp
     val landscape = height.value <= 0f || width.value / height.value >= 1.25f
     val wide = width >= 600.dp && landscape
@@ -130,7 +135,11 @@ internal fun navOverlay(width: Dp, height: Dp, topEnd: DpSize, compact: Boolean,
         val cardWidth = if (cardFits) card else (width * 0.36f).coerceIn(MinCardWidth, 420.dp)
         val cardTop = if (cardFits || reserveH <= 0.dp) margin else reserveH + margin
         val panel = (width * 0.40f).coerceIn(300.dp, 460.dp).let { if (cardFits) it.coerceAtMost(besideReserve.coerceAtLeast(cardWidth)) else it }
-        val media = if (hasMedia) (width * 0.30f).coerceIn(300.dp, 380.dp) else 0.dp
+        val media = when {
+            !hasMedia -> 0.dp
+            mediaFolded -> FoldedMediaWidth
+            else -> (width * 0.30f).coerceIn(300.dp, 380.dp)
+        }
         val etaWanted = maxOf(cardWidth, MinEtaWidth)
         val oneRow = width - margin * 2 - (if (media > 0.dp) media + margin else 0.dp)
         // ETA + media on one bottom row when both fit; otherwise the media card moves up above the ETA strip.
@@ -146,7 +155,11 @@ internal fun navOverlay(width: Dp, height: Dp, topEnd: DpSize, compact: Boolean,
         else -> full to (reserveH + margin)
     }
     // Media card above the ETA strip only where it leaves a usable map band.
-    val media = if (hasMedia && height >= 400.dp) full.coerceAtMost(340.dp) else 0.dp
+    val media = when {
+        !hasMedia || height < 400.dp -> 0.dp
+        mediaFolded -> FoldedMediaWidth
+        else -> full.coerceAtMost(340.dp)
+    }
     return NavOverlay(false, margin, cardWidth, cardTop, full, full, media, mediaHeight)
 }
 
@@ -174,6 +187,10 @@ internal fun NavMediaCard(
     external: ExternalMediaState,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Folded: artwork + play / pause only (Android Auto's own dock already has the full controls). */
+    folded: Boolean = false,
+    /** Fold / unfold toggle; null = no toggle (pick and preview phases). */
+    onFold: ((Boolean) -> Unit)? = null,
 ) {
     val own by playback.rememberPlaybackMeta()
     val ext by external.playback.collectAsState()
@@ -194,6 +211,8 @@ internal fun NavMediaCard(
                 onPlayPause = playback::togglePlayPause,
                 onNext = playback::next,
                 onOpen = onOpen,
+                folded = folded,
+                onFold = onFold,
                 modifier = modifier.testTag("navi_media_own"),
             )
         }
@@ -222,6 +241,8 @@ internal fun NavMediaCard(
                 onPlayPause = external::playPause,
                 onNext = external::next,
                 onOpen = onOpen,
+                folded = folded,
+                onFold = onFold,
                 modifier = modifier.testTag("navi_media_external"),
             )
         }
@@ -239,38 +260,76 @@ private fun MediaCardShell(
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onOpen: () -> Unit,
+    folded: Boolean,
+    onFold: ((Boolean) -> Unit)?,
     modifier: Modifier,
 ) {
     val touch = mediaCardTouch()
-    val openLabel = stringResource(R.string.car_navi_open_media)
-    Row(modifier.mapCard().height(touch + 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Artwork + titles are one target: open the media screen.
-        Row(
-            Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .innovaClickable(onClickLabel = openLabel, shape = MapCardShape, onClick = onOpen)
-                .padding(start = 8.dp, end = 4.dp)
-                .testTag("navi_media_open"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            art(touch - 12.dp)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = InnovaTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium), color = GuidanceColors.signText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                subtitle?.let { Text(it, style = InnovaTheme.typography.caption, color = GuidanceColors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    if (folded) {
+        // Folded: the artwork (tap = unfold) and play / pause; nothing else competes with the map.
+        val unfold = stringResource(R.string.car_navi_media_unfold)
+        Box(modifier) {
+            Row(Modifier.mapCard().height(touch + 8.dp).testTag("navi_media_folded"), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(touch + 8.dp)
+                        .innovaClickable(onClickLabel = unfold, shape = MapCardShape, onClick = { if (onFold != null) onFold(false) else onOpen() })
+                        .testTag("navi_media_unfold"),
+                    contentAlignment = Alignment.Center,
+                ) { art(touch - 12.dp) }
+                PlayPauseButton(isPlaying, onPlayPause, loading = loading, size = touch)
+                Spacer(Modifier.width(4.dp))
             }
         }
-        PlayPauseButton(isPlaying, onPlayPause, loading = loading, size = touch)
-        Spacer(Modifier.width(4.dp))
-        InnovaIconButton(
-            InnovaIcons.Next,
-            stringResource(R.string.car_navi_media_next),
-            onClick = onNext,
-            enabled = canNext,
-            size = touch,
-            tint = GuidanceColors.signText,
-        )
-        Spacer(Modifier.width(4.dp))
+        return
+    }
+    val openLabel = stringResource(R.string.car_navi_open_media)
+    BoxWithConstraints(modifier) {
+        // Next only where the title keeps a readable width beside three buttons.
+        val showNext = onFold == null || maxWidth >= 340.dp
+        Row(Modifier.mapCard().height(touch + 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Artwork + titles are one target: open the media screen.
+            Row(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .innovaClickable(onClickLabel = openLabel, shape = MapCardShape, onClick = onOpen)
+                    .padding(start = 8.dp, end = 4.dp)
+                    .testTag("navi_media_open"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                art(touch - 12.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = InnovaTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium), color = GuidanceColors.signText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    subtitle?.let { Text(it, style = InnovaTheme.typography.caption, color = GuidanceColors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+            }
+            PlayPauseButton(isPlaying, onPlayPause, loading = loading, size = touch)
+            if (showNext) {
+                Spacer(Modifier.width(4.dp))
+                InnovaIconButton(
+                    InnovaIcons.Next,
+                    stringResource(R.string.car_navi_media_next),
+                    onClick = onNext,
+                    enabled = canNext,
+                    size = touch,
+                    tint = GuidanceColors.signText,
+                )
+            }
+            if (onFold != null) {
+                InnovaIconButton(
+                    InnovaIcons.Chevron,
+                    stringResource(R.string.car_navi_media_fold),
+                    onClick = { onFold(true) },
+                    size = touch,
+                    iconSize = 22.dp,
+                    tint = GuidanceColors.textSecondary,
+                    modifier = Modifier.rotate(90f).testTag("navi_media_fold"),
+                )
+            } else {
+                Spacer(Modifier.width(4.dp))
+            }
+        }
     }
 }

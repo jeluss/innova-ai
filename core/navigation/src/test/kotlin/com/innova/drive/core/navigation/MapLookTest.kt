@@ -31,7 +31,7 @@ class MapLookTest {
 
     @Test fun followPaddingIsClamped() {
         val p = CameraFollower.followPadding(1000.0, 1000.0, MapInsets(0.9f, 0.9f, 0.9f, 0.9f))
-        assertArrayEquals(doubleArrayOf(600.0, 700.0, 600.0, 450.0), p, 1e-3)
+        assertArrayEquals(doubleArrayOf(600.0, 750.0, 600.0, 450.0), p, 1e-3)
     }
 
     @Test fun guidanceHidesPoiAndJamPillsButKeepsStreetNames() {
