@@ -117,6 +117,8 @@ internal data class NavOverlay(
 internal val MinCardWidth = 240.dp
 /** Arrival + remaining + three 56–76 dp actions. */
 internal val MinEtaWidth = 340.dp
+/** Preferred ETA strip width on wide frames (arrival + delay + remaining beside the actions without shrinking). */
+internal val EtaComfortWidth = 400.dp
 
 /** Width of the folded corner media card: artwork + play / pause. */
 internal val FoldedMediaWidth = 132.dp
@@ -140,7 +142,8 @@ internal fun navOverlay(width: Dp, height: Dp, topEnd: DpSize, compact: Boolean,
             mediaFolded -> FoldedMediaWidth
             else -> (width * 0.30f).coerceIn(300.dp, 380.dp)
         }
-        val etaWanted = maxOf(cardWidth, MinEtaWidth)
+        // Room for the arrival clock + traffic delay beside three actions when the row has it.
+        val etaWanted = maxOf(cardWidth, EtaComfortWidth)
         val oneRow = width - margin * 2 - (if (media > 0.dp) media + margin else 0.dp)
         // ETA + media on one bottom row when both fit; otherwise the media card moves up above the ETA strip.
         val stacked = media > 0.dp && oneRow < MinEtaWidth

@@ -57,6 +57,8 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
+import com.innova.drive.core.design.components.innovaClickable
+import androidx.compose.foundation.border
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
@@ -341,7 +343,7 @@ fun InnovaMap(
     val maneuverKey = model.nextManeuver?.takeIf { (model.distanceToNextMeters ?: Double.MAX_VALUE) <= MANEUVER_ARROW_M }?.routeOffsetMeters
     LaunchedEffect(style, maneuverKey, model.routes, model.selected) {
         val s = style ?: return@LaunchedEffect
-        runCatching { updateManeuverArrow(s, model.routes.getOrNull(model.selected), maneuverKey) }
+        runCatching { updateManeuverArrow(s, model.routes.getOrNull(model.selected), maneuverPathMeters(model)) }
     }
     // Car marker + follow camera: one animator per view.
     LaunchedEffect(map, style) {
@@ -426,18 +428,21 @@ fun InnovaMap(
                     .align(Alignment.BottomEnd)
                     .padding(end = 12.dp, bottom = 12.dp + recenterBottom)
                     .size(56.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xE6141820))
-                    .clickable { follower.resume() }
+                    .clip(RecenterShape)
+                    .background(GuidanceColors.panel, RecenterShape)
+                    .border(1.dp, GuidanceColors.panelStroke, RecenterShape)
+                    .innovaClickable(shape = RecenterShape, onClickLabel = stringResource(R.string.nav_recenter)) { follower.resume() }
                     .testTag("map_recenter"),
                 contentAlignment = Alignment.Center,
             ) {
+                // Shown only after the user moved the map; tap = follow the car again.
                 Icon(Icons.Filled.Navigation, stringResource(R.string.nav_recenter), tint = MapPalette.puck, modifier = Modifier.size(28.dp))
             }
         }
     }
 }
 
+private val RecenterShape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
 private const val SRC_ROUTES = "innova-routes"
 private const val SRC_POINTS = "innova-points"
 private const val SRC_PUCK = "innova-puck"
@@ -832,6 +837,17 @@ private fun updatePoints(style: Style, model: MapModel) {
     style.getSourceAs<GeoJsonSource>(SRC_POINTS)?.setGeoJson(FeatureCollection.fromFeatures(points))
 }
 
+/**
+ * Where the next maneuver's junction arrow goes, in path metres of the selected route (TomTom's offset placed on the
+ * drawn geometry by [RouteMetrics]; the raw offset drifted beside the junction on long routes). Null = no arrow.
+ */
+internal fun maneuverPathMeters(model: MapModel): Double? {
+    val next = model.nextManeuver ?: return null
+    if ((model.distanceToNextMeters ?: Double.MAX_VALUE) > MANEUVER_ARROW_M) return null
+    val route = model.routes.getOrNull(model.selected) ?: return null
+    return RouteMetrics.of(route).positionOf(next)
+}
+
 private fun updateManeuverArrow(style: Style, route: Route?, offset: Double?) {
     val line = style.getSourceAs<GeoJsonSource>(SRC_MANEUVER) ?: return
     val head = style.getSourceAs<GeoJsonSource>(SRC_MANEUVER_HEAD) ?: return
@@ -890,6 +906,8 @@ internal class CameraFollower {
     private var follow = false
     private var zoom = 16.5
     private var targetZoom = 16.5
+    private var tilt = TILT
+    private var targetTilt = TILT
     private var insets = MapInsets.PHONE
     private var pausedUntil = 0L
     private var lastFixAt = 0L
@@ -930,6 +948,7 @@ internal class CameraFollower {
             paused = false
         }
         targetZoom = zoomFor(model.speedKmh, model.distanceToNextMeters)
+        targetTilt = tiltFor(model.speedKmh, model.distanceToNextMeters)
         val here = model.here
         if (here == null) {
             style?.getSourceAs<GeoJsonSource>(SRC_PUCK)?.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
@@ -988,6 +1007,7 @@ internal class CameraFollower {
             paused = false
         }
         zoom += (targetZoom - zoom) * 0.06
+        tilt += (targetTilt - tilt) * 0.06
         runCatching { m.moveCamera(CameraUpdateFactory.newCameraPosition(position(m, lat, lon, bearing))) }
     }
 
@@ -996,7 +1016,7 @@ internal class CameraFollower {
         return CameraPosition.Builder()
             .target(LatLng(lat, lon))
             .zoom(zoom)
-            .tilt(TILT)
+            .tilt(tilt)
             .bearing(bearing.toDouble())
             .padding(p[0], p[1], p[2], p[3])
             .build()
@@ -1031,8 +1051,17 @@ internal class CameraFollower {
                 // Motorway: still above the 3D building min zoom (15), so towns along the road keep their volume.
                 else -> 15.5
             }
-            return if (toNextMeters != null && toNextMeters < 200.0) maxOf(z, 17.0) else z
+            // Approaching a junction (the card shows its diagram): up to one level closer, back after the maneuver.
+            val near = z + Junctions.closeness(toNextMeters, speedKmh) * JUNCTION_ZOOM
+            return if (toNextMeters != null && toNextMeters < 200.0) maxOf(near, 17.0) else near
         }
+
+        /** Camera pitch: a little steeper near a junction (MapLibre's maximum is 60°). */
+        fun tiltFor(speedKmh: Float?, toNextMeters: Double?): Double =
+            (TILT + Junctions.closeness(toNextMeters, speedKmh) * JUNCTION_TILT).coerceAtMost(60.0)
+
+        const val JUNCTION_ZOOM = 1.0
+        const val JUNCTION_TILT = 2.0
 
         fun lerpAngle(a: Float, b: Float, f: Float): Float {
             var d = ((b - a) % 360f + 540f) % 360f - 180f
@@ -1089,7 +1118,7 @@ fun RouteSketch(model: MapModel, modifier: Modifier = Modifier) {
                     val rest = len - start
                     drawPath(path(RouteGeometry.slice(r, start + b.from * rest, start + b.to * rest)), b.color, style = round(16f))
                 }
-                val off = model.nextManeuver?.routeOffsetMeters
+                val off = maneuverPathMeters(model)
                 if (off != null && (model.distanceToNextMeters ?: Double.MAX_VALUE) <= 800.0) {
                     val pts = RouteGeometry.slice(r, off - ARROW_BEFORE_M, off + ARROW_AFTER_M)
                     drawPath(path(pts), MapPalette.routeCasing, style = round(14f))

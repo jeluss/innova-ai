@@ -6,23 +6,40 @@ import com.innova.drive.core.model.RouteInstruction
 import com.innova.drive.core.model.RouteProgress
 import java.time.Duration
 import java.time.Instant
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 
-/** A spoken announcement for [instruction] at [band]. */
-data class Announcement(val instruction: RouteInstruction, val band: Int, val distanceMeters: Double)
+/**
+ * A spoken announcement for [instruction] at [band] (0 = at the maneuver, 1 = approaching, 2 = early preparation on fast
+ * roads). [then] is the maneuver right after it when [Junctions.chained] ("…, ardından sola dönün").
+ */
+data class Announcement(
+    val instruction: RouteInstruction,
+    val band: Int,
+    val distanceMeters: Double,
+    val then: RouteInstruction? = null,
+)
 
 /**
  * Turn-by-turn state for one route. Feed GPS samples to [update]; it snaps to the route (searching forward from the last
  * position, so a parallel road or an earlier part of the route is never picked), decides announcements and whether a
  * reroute is needed. Pure apart from its own state; time is passed in.
  *
+ * Distances and times come from [RouteMetrics] (instructions placed on the path, traffic-weighted remaining time).
+ * Readouts stay calm: the position along the route never steps back by GPS jitter (< [BACKTRACK_M]), and the arrival
+ * time only moves when the new estimate differs by at least [ARRIVAL_HYSTERESIS_MS], so the "HH:mm" never flickers
+ * between two minutes; remaining time is arrival − now, so both always agree.
+ *
  * Reroute rule: off the route by more than max([OFF_ROUTE_MIN_M], 1.5 × accuracy) for [OFF_ROUTE_SAMPLES] samples in a
  * row (one bad GPS fix never reroutes), and not sooner than [REROUTE_MIN_INTERVAL_MS] after the previous reroute.
  */
 class NavigationEngine(val route: Route, private val startedAtMs: Long) {
+    private val metrics = RouteMetrics.of(route)
     private var lastIndex = 0
+    private var lastAlong = -1.0
+    private var arrivalMs: Long? = null
     private var offCount = 0
     private val announced = HashSet<Pair<Double, Int>>()
     private var lastRerouteMs: Long = startedAtMs
@@ -30,8 +47,23 @@ class NavigationEngine(val route: Route, private val startedAtMs: Long) {
     data class Update(val progress: RouteProgress, val announcements: List<Announcement>, val rerouteNeeded: Boolean)
 
     fun update(position: GeoPoint, accuracyMeters: Float?, speedKmh: Float?, nowMs: Long): Update {
-        val p = progress(route, position, lastIndex, nowMs)
-        lastIndex = p.pathIndex
+        val snap = snap(route, position, lastIndex)
+        // GPS jitter while crawling / standing must not move the car (and the readouts) backwards.
+        val backtrack = lastAlong - snap.along
+        val held = backtrack > 0 && backtrack < BACKTRACK_M
+        val along = if (held) lastAlong else snap.along
+        val index = if (held) lastIndex.coerceAtLeast(snap.index) else snap.index
+        lastAlong = along
+        lastIndex = index
+        val raw = build(metrics, index, along, snap.off, nowMs)
+        val prev = arrivalMs
+        val rawArrival = raw.arrival.toEpochMilli()
+        val shownArrival = if (prev != null && abs(rawArrival - prev) < ARRIVAL_HYSTERESIS_MS && !raw.arrived) prev else rawArrival
+        arrivalMs = shownArrival
+        val p = raw.copy(
+            arrival = Instant.ofEpochMilli(shownArrival),
+            remaining = Duration.ofMillis((shownArrival - nowMs).coerceAtLeast(0)),
+        )
         val threshold = max(OFF_ROUTE_MIN_M, (accuracyMeters ?: 10f) * 1.5)
         offCount = if (p.offRouteMeters > threshold) offCount + 1 else 0
         val reroute = !p.arrived && offCount >= OFF_ROUTE_SAMPLES && nowMs - lastRerouteMs >= REROUTE_MIN_INTERVAL_MS
@@ -43,33 +75,58 @@ class NavigationEngine(val route: Route, private val startedAtMs: Long) {
         return Update(p, announcements, reroute)
     }
 
-    /** Bands (m) at which an instruction is spoken; the first band is used only at higher speeds. */
+    /**
+     * Bands (m) at which an instruction is spoken, by speed: city "300 metre sonra" + "Şimdi"; fast roads add an early
+     * "1,5 kilometre" preparation and speak "Şimdi" a few seconds before the junction.
+     */
     private fun announcementsFor(p: RouteProgress, speedKmh: Float?): List<Announcement> {
         val next = p.next ?: return emptyList()
         val d = p.distanceToNextMeters ?: return emptyList()
-        val fast = (speedKmh ?: 0f) >= 70f
+        val v = speedKmh ?: 0f
+        val fast = v >= FAST_KMH
+        val nowBand = if (fast) max(NOW_M, v / 3.6 * NOW_SECONDS) else NOW_M
         val band = when {
-            d <= 60 -> 0
-            d <= 350 -> 1
-            fast && d <= 1_200 -> 2
+            d <= nowBand -> 0
+            d <= (if (fast) NEAR_FAST_M else NEAR_M) -> 1
+            fast && d <= PREP_M -> 2
             else -> return emptyList()
         }
         val key = next.routeOffsetMeters to band
         // Only the closest due band is spoken; skipped farther bands are marked done too.
         if (!announced.add(key)) return emptyList()
         for (b in band + 1..2) announced.add(next.routeOffsetMeters to b)
-        return listOf(Announcement(next, band, d))
+        // A maneuver right after this one is said together with it ("…, ardından sola dönün"), close to the junction.
+        val then = p.then?.takeIf { band <= 1 }?.takeIf { Junctions.chained(it, metrics.positionOf(it) - metrics.positionOf(next), speedKmh) }
+        return listOf(Announcement(next, band, d, then))
     }
+
+    private data class Snap(val index: Int, val along: Double, val off: Double)
 
     companion object {
         const val OFF_ROUTE_MIN_M = 40.0
         const val OFF_ROUTE_SAMPLES = 3
         const val REROUTE_MIN_INTERVAL_MS = 20_000L
         const val ARRIVAL_M = 30.0
+        /** Backward jumps along the route smaller than this are GPS jitter (a real U-turn leaves the route anyway). */
+        const val BACKTRACK_M = 40.0
+        /** The shown arrival time moves only for changes at least this big. */
+        const val ARRIVAL_HYSTERESIS_MS = 20_000L
+        const val FAST_KMH = 70f
+        const val NOW_M = 60.0
+        const val NOW_SECONDS = 4.0
+        const val NEAR_M = 350.0
+        const val NEAR_FAST_M = 600.0
+        const val PREP_M = 1_600.0
         /** How far ahead (in path points) a sample may jump; keeps loops/parallel parts of the route out. */
         private const val SEARCH_WINDOW = 400
 
+        /** One-shot progress for [position] (no smoothing): previews, tests and the first fix. */
         fun progress(route: Route, position: GeoPoint, fromIndex: Int, nowMs: Long): RouteProgress {
+            val s = snap(route, position, fromIndex)
+            return build(RouteMetrics.of(route), s.index, s.along, s.off, nowMs)
+        }
+
+        private fun snap(route: Route, position: GeoPoint, fromIndex: Int): Snap {
             val path = route.path
             val lat0 = position.latitude
             val mx = cos(Math.toRadians(lat0)) * 111_320.0
@@ -96,25 +153,27 @@ class NavigationEngine(val route: Route, private val startedAtMs: Long) {
                 }
             }
             val segLen = route.cumulativeMeters[bestI + 1] - route.cumulativeMeters[bestI]
-            val along = route.cumulativeMeters[bestI] + segLen * bestT
-            val length = route.cumulativeMeters.last()
-            val remaining = (length - along).coerceAtLeast(0.0)
-            val share = if (length > 0) remaining / length else 0.0
-            val remainingTime = Duration.ofSeconds((route.travelTime.seconds * share).toLong())
-            val upcoming = route.instructions.filter { it.routeOffsetMeters > along + 5 }
-            val next = upcoming.firstOrNull()
+            return Snap(bestI, route.cumulativeMeters[bestI] + segLen * bestT, bestD)
+        }
+
+        private fun build(metrics: RouteMetrics, index: Int, along: Double, off: Double, nowMs: Long): RouteProgress {
+            val route = metrics.route
+            val pathRemaining = (metrics.pathLength - along).coerceAtLeast(0.0)
+            val remainingTime = Duration.ofSeconds(Math.round(metrics.remainingSeconds(along)))
+            val n = metrics.nextInstructionIndex(along)
+            val next = route.instructions.getOrNull(n)
             return RouteProgress(
-                pathIndex = bestI,
+                pathIndex = index,
                 alongMeters = along,
-                offRouteMeters = bestD,
-                remainingMeters = remaining,
+                offRouteMeters = off,
+                remainingMeters = metrics.remainingMeters(along),
                 remaining = remainingTime,
                 arrival = Instant.ofEpochMilli(nowMs).plus(remainingTime),
                 next = next,
-                distanceToNextMeters = next?.let { it.routeOffsetMeters - along },
-                then = upcoming.getOrNull(1),
-                speedLimitKmh = route.speedLimitAt(bestI),
-                arrived = remaining <= ARRIVAL_M,
+                distanceToNextMeters = if (next != null) metrics.instructionAt[n] - along else null,
+                then = if (n >= 0) route.instructions.getOrNull(n + 1) else null,
+                speedLimitKmh = route.speedLimitAt(index),
+                arrived = pathRemaining <= ARRIVAL_M,
             )
         }
     }

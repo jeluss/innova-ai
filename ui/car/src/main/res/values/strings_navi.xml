@@ -51,4 +51,16 @@
     <string name="car_navi_media_fold">Medya kartını küçült</string>
     <string name="car_navi_media_unfold">Medya kartını büyüt</string>
     <string name="car_navi_open_map">Haritayı aç</string>
+    <string name="car_navi_dist_m">%1$s m</string>
+    <string name="car_navi_dist_km">%1$s km</string>
+    <string name="car_navi_dur_m">%1$d dk</string>
+    <string name="car_navi_dur_h">%1$d sa</string>
+    <string name="car_navi_dur_h_m">%1$d sa %2$d dk</string>
+    <string name="car_navi_traffic_delay">+%1$s</string>
+    <string name="car_navi_traffic_delay_cd">Trafik gecikmesi %1$s</string>
+    <string name="car_navi_traffic_bar_cd">Kalan rotada trafik</string>
+    <string name="car_navi_exit">Çıkış %1$s</string>
+    <string name="car_navi_toward">%1$s yönü</string>
+    <string name="car_navi_then_chip">Sonra</string>
+    <string name="car_navi_arrival_cd">Varış saati %1$s</string>
 </resources>

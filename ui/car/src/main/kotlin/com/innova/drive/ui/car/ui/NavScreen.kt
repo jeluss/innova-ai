@@ -82,7 +82,18 @@ import com.innova.drive.core.navigation.VoiceSearch
 import com.innova.drive.core.model.PlaceCategory
 import com.innova.drive.core.model.NavMapTheme
 import java.time.Duration
+import java.time.Instant
 import java.time.ZoneId
+import kotlin.math.roundToLong
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.innova.drive.core.navigation.JunctionDiagram
+import com.innova.drive.core.navigation.Junctions
+import com.innova.drive.core.navigation.RouteMetrics
+import com.innova.drive.core.navigation.RouteTrafficBar
+import com.innova.drive.core.navigation.SpokenPhrases
+import com.innova.drive.core.navigation.hasTraffic
+import com.innova.drive.core.navigation.isMotorwayManeuver
 
 /**
  * Map renderer of the car navigation screen. The real GL map (MapLibre + TomTom) by default; the route sketch where GL
@@ -513,6 +524,8 @@ private fun ActiveGuidance(s: NavSession, state: NavScreenState, holders: CarSta
     BoxWithConstraints(Modifier.fillMaxSize().testTag("navi_active")) {
         val ov = navOverlay(maxWidth, maxHeight, topEnd, InnovaTheme.sizes.compact, mediaHeight, hasMedia, mediaFolded = folded)
         val compactCard = !ov.wide || maxHeight < 420.dp
+        // Junction diagram in its own band where the frame has the height for it.
+        val bigDiagram = (ov.wide && !compactCard && maxHeight >= 560.dp) || (!ov.wide && maxHeight >= 700.dp)
         val large = ov.wide && maxHeight >= 480.dp && ov.cardWidth >= 360.dp
         val speedSize = when {
             large -> 64.dp
@@ -520,7 +533,8 @@ private fun ActiveGuidance(s: NavSession, state: NavScreenState, holders: CarSta
             else -> 44.dp
         }
         // Estimated card heights for the camera's free area (the camera only needs them roughly).
-        val cardHeight = (if (compactCard) 84.dp else if (large) 168.dp else 136.dp) + speedSize + 8.dp
+        val diagramShown = bigDiagram && Junctions.showDiagram(p?.next, p?.distanceToNextMeters, s.speedKmh)
+        val cardHeight = (if (compactCard) 84.dp else if (large) 168.dp else 136.dp) + speedSize + 8.dp + (if (diagramShown) 126.dp else 0.dp)
         val etaHeight = if (InnovaTheme.sizes.compact) 72.dp else 88.dp
         val model = state.look(
             MapModel(
@@ -538,13 +552,28 @@ private fun ActiveGuidance(s: NavSession, state: NavScreenState, holders: CarSta
         val speedBeside = ov.wide && maxHeight < 480.dp && roomBeside >= speedWidth
         if (speedBeside) {
             Row(Modifier.padding(start = ov.margin, top = ov.cardTop), horizontalArrangement = Arrangement.spacedBy(ov.margin)) {
-                ManeuverCard(s, Modifier.width(ov.cardWidth), compact = compactCard, large = large)
+                ManeuverCard(s, Modifier.width(ov.cardWidth), compact = compactCard, large = large, bigDiagram = bigDiagram)
                 SpeedCluster(s, Modifier, speedSize)
             }
         } else {
             Column(Modifier.padding(start = ov.margin, top = ov.cardTop).width(ov.cardWidth)) {
-                ManeuverCard(s, Modifier.fillMaxWidth(), compact = compactCard, large = large)
+                ManeuverCard(s, Modifier.fillMaxWidth(), compact = compactCard, large = large, bigDiagram = bigDiagram)
                 SpeedCluster(s, Modifier.padding(top = 8.dp), speedSize)
+            }
+        }
+        val traffic = remember(s.route) { hasTraffic(s.route) }
+        val trafficCd = stringResource(R.string.car_navi_traffic_bar_cd)
+        if (traffic && ov.wide) {
+            // Right edge of the map, between the host's top-end box and the recenter button above the bottom cards.
+            val top = (if (topEnd.height > 0.dp) topEnd.height else 0.dp) + ov.margin
+            val recenterTop = maxHeight - (maxHeight * model.insets.bottom.coerceIn(0f, 0.6f) + 4.dp) - 12.dp - 56.dp
+            val h = minOf(maxHeight * 0.4f, recenterTop - ov.margin - top)
+            if (h >= 72.dp) {
+                RouteTrafficBar(
+                    s.route, { s.progress?.alongMeters ?: 0.0 }, vertical = true,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = top, end = ov.margin + 4.dp).width(10.dp).height(h),
+                    contentDescription = trafficCd,
+                )
             }
         }
         val openMedia = openMediaAction(playback, nav)
@@ -560,6 +589,13 @@ private fun ActiveGuidance(s: NavSession, state: NavScreenState, holders: CarSta
                 horizontalAlignment = Alignment.End,
             ) {
                 if (ov.hasMedia) NavMediaCard(playback, holders.externalMedia, onOpen = openMedia, modifier = Modifier.width(ov.mediaWidth), folded = folded, onFold = state::setMediaCardFolded)
+                if (traffic && !ov.wide) {
+                    RouteTrafficBar(
+                        s.route, { s.progress?.alongMeters ?: 0.0 }, vertical = false,
+                        modifier = Modifier.fillMaxWidth().height(10.dp).padding(horizontal = 4.dp),
+                        contentDescription = trafficCd,
+                    )
+                }
                 EtaRow(s, state, if (ov.wide) Modifier.width(ov.etaWidth).align(Alignment.Start) else Modifier.fillMaxWidth())
             }
         }
@@ -578,28 +614,45 @@ private fun SpeedCluster(s: NavSession, modifier: Modifier, size: androidx.compo
 
 private val GuidancePanel = GuidanceColors.panel
 
+/**
+ * Top-start maneuver card: big junction glyph, distance to the maneuver, the road to take and what to do there; a
+ * motorway / city signpost when TomTom has one (green on motorways). Close to the junction (≤ 300 m in town, ≤ 800 m on
+ * fast roads) the glyph becomes a large junction diagram with a bar filling up to the junction; a maneuver following
+ * right after it is shown as a "Sonra" row.
+ */
 @Composable
-private fun ManeuverCard(s: NavSession, modifier: Modifier, compact: Boolean = false, large: Boolean = false) {
+private fun ManeuverCard(s: NavSession, modifier: Modifier, compact: Boolean = false, large: Boolean = false, bigDiagram: Boolean = false) {
     val p = s.progress
     val next = p?.next
+    val d = p?.distanceToNextMeters
+    val junction = !s.arrived && !s.rerouting && Junctions.showDiagram(next, d, s.speedKmh)
     val glyph = when {
-        compact -> 44.dp
+        compact -> if (junction) 60.dp else 44.dp
         large -> 84.dp
+        junction -> 80.dp
         else -> 64.dp
     }
+    val pad = if (compact) 10.dp else 14.dp
     Column(modifier.mapCard().testTag("navi_maneuver")) {
-        Row(Modifier.padding(if (compact) 10.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            ManeuverGlyph(next, Modifier.size(glyph))
-            Spacer(Modifier.width(if (compact) 10.dp else 14.dp))
+        // Roomy frames: the diagram gets its own band above the text, as wide as the card.
+        if (junction && bigDiagram && next != null) {
+            JunctionDiagram(next, Modifier.fillMaxWidth().height(if (large) 150.dp else 116.dp).padding(top = 10.dp))
+        }
+        Row(Modifier.padding(pad), verticalAlignment = Alignment.CenterVertically) {
+            when {
+                junction && next != null && !bigDiagram -> JunctionDiagram(next, Modifier.size(glyph))
+                !(junction && bigDiagram) -> ManeuverGlyph(next, Modifier.size(glyph))
+            }
+            if (!(junction && bigDiagram)) Spacer(Modifier.width(pad))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 when {
                     s.arrived -> Text(stringResource(R.string.car_navi_arrived), style = InnovaTheme.typography.title, color = Color.White)
                     s.rerouting -> Text(stringResource(R.string.car_navi_rerouting), style = InnovaTheme.typography.title, color = Color.White)
                     else -> {
-                        p?.distanceToNextMeters?.let {
-                            FitLine(distanceText(it), InnovaTheme.typography.numericLarge.copy(fontWeight = FontWeight.SemiBold), Color.White)
-                        }
-                        val road = next?.streetName ?: next?.message ?: s.route.instructions.firstOrNull()?.message ?: s.destination.name
+                        d?.let { FitLine(navDistanceText(it), InnovaTheme.typography.numericLarge.copy(fontWeight = FontWeight.SemiBold), Color.White) }
+                        // What to do, short (the signpost below carries exit number and direction).
+                        val action = next?.let { SpokenPhrases.action(it.copy(signpost = null), withStreet = false) }?.replaceFirstChar { it.titlecase(TurkishLocale) }
+                        val road = next?.streetName ?: action ?: s.destination.name
                         Text(
                             road,
                             style = (if (compact) InnovaTheme.typography.body else InnovaTheme.typography.title).copy(fontWeight = FontWeight.SemiBold),
@@ -607,50 +660,87 @@ private fun ManeuverCard(s: NavSession, modifier: Modifier, compact: Boolean = f
                             maxLines = if (compact) 1 else 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (!compact && next?.streetName != null && next.message != null) {
-                            Text(next.message!!, style = InnovaTheme.typography.bodySmall, color = GuidanceColors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (!compact && action != null && action != road) {
+                            Text(action, style = InnovaTheme.typography.bodySmall, color = GuidanceColors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        SignpostRow(next?.signpost, next?.roadNumber, Modifier.padding(top = 4.dp), textSize = if (compact) 12 else 14)
+                        SignpostRow(next?.signpost, next?.roadNumber, Modifier.padding(top = 4.dp), textSize = if (compact) 12 else 14, motorway = isMotorwayManeuver(next?.maneuver))
                     }
                 }
             }
         }
+        if (junction) {
+            val fill = Junctions.closeness(d, s.speedKmh)
+            RouteProgressBar({ fill }, Modifier.padding(start = pad, end = pad, bottom = pad).testTag("navi_junction_bar"))
+        }
         val then = p?.then
-        if (!compact && !s.arrived && then != null && next != null) {
-            val gap = then.routeOffsetMeters - next.routeOffsetMeters
-            Row(
-                Modifier.fillMaxWidth().background(Color(0x14FFFFFF)).padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.car_navi_then_short), style = InnovaTheme.typography.bodySmall, color = GuidanceColors.textSecondary, maxLines = 1)
-                Spacer(Modifier.width(8.dp))
-                Icon(maneuverIcon(then.maneuver), null, tint = Color.White, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    if (gap in 0.0..2_000.0) distanceText(gap) else (then.streetName ?: then.message ?: ""),
-                    style = InnovaTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        if (!s.arrived && then != null && next != null) {
+            val metrics = remember(s.route) { RouteMetrics.of(s.route) }
+            val gap = metrics.positionOf(then) - metrics.positionOf(next)
+            if (Junctions.chained(then, gap, s.speedKmh)) {
+                Row(
+                    Modifier.fillMaxWidth().background(GuidanceColors.panelRaised).padding(horizontal = pad, vertical = if (compact) 4.dp else 8.dp).testTag("navi_then"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.car_navi_then_chip), style = InnovaTheme.typography.bodySmall, color = GuidanceColors.textSecondary, maxLines = 1)
+                    Spacer(Modifier.width(8.dp))
+                    Icon(maneuverIcon(then.maneuver), null, tint = Color.White, modifier = Modifier.size(if (compact) 20.dp else 24.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        navDistanceText(gap),
+                        style = InnovaTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
 }
 
+/**
+ * Bottom ETA strip: arrival clock big, remaining time and distance beside it, the traffic delay still ahead when TomTom
+ * reports one, the next stop; then add stop / mute / end. Before the first GPS fix (and right after a reroute) the
+ * route's own totals are shown from now, never the planning-time arrival.
+ */
 @Composable
 private fun EtaRow(s: NavSession, state: NavScreenState, modifier: Modifier) {
-    val zone = remember { ZoneId.systemDefault() }
+    val zone = LocalCarZone.current
+    val now = carNow() ?: Instant.now()
     val p = s.progress
+    val arrival = p?.arrival ?: now.plus(s.route.travelTime)
+    val remainingMeters = p?.remainingMeters ?: s.route.lengthMeters
+    val metrics = remember(s.route) { RouteMetrics.of(s.route) }
+    val delayMin = (metrics.remainingDelaySeconds(p?.alongMeters ?: 0.0) / 60.0).roundToLong()
+    val clock = formatClock(arrival, zone)
+    val arrivalCd = stringResource(R.string.car_navi_arrival_cd, clock)
     Column(modifier.mapCard().testTag("navi_eta")) {
         Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                val arrival = p?.arrival ?: s.route.arrival
-                FitLine(arrival?.let { formatClock(it, zone) } ?: "—", InnovaTheme.typography.title.copy(fontWeight = FontWeight.SemiBold), Color.White)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    FitLine(
+                        clock,
+                        InnovaTheme.typography.title.copy(fontWeight = FontWeight.SemiBold, fontSize = InnovaTheme.typography.title.fontSize * 1.25f),
+                        Color.White,
+                        Modifier.weight(1f, fill = false).semantics { contentDescription = arrivalCd }.testTag("navi_arrival"),
+                    )
+                    if (delayMin >= 1) {
+                        val delay = navMinutesText(delayMin)
+                        val cd = stringResource(R.string.car_navi_traffic_delay_cd, delay)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            stringResource(R.string.car_navi_traffic_delay, delay),
+                            style = InnovaTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (delayMin >= 10) MapPalette.trafficQueue else MapPalette.trafficSlow,
+                            maxLines = 1,
+                            modifier = Modifier.padding(bottom = 2.dp).semantics { contentDescription = cd }.testTag("navi_delay"),
+                        )
+                    }
+                }
                 FitLine(
-                    durationText(p?.remaining ?: s.route.travelTime) + " · " + distanceText(p?.remainingMeters ?: s.route.lengthMeters),
+                    navMinutesText(navRemainingMinutes(arrival, now, zone)) + " · " + navDistanceText(remainingMeters),
                     InnovaTheme.typography.bodySmall,
                     GuidanceColors.textSecondary,
+                    Modifier.testTag("navi_remaining"),
                 )
                 s.stops.firstOrNull()?.let { st ->
                     Text(stringResource(R.string.car_navi_stop_line, st.name), style = InnovaTheme.typography.bodySmall, color = MapPalette.trafficSlow, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("navi_next_stop"))
@@ -663,10 +753,9 @@ private fun EtaRow(s: NavSession, state: NavScreenState, modifier: Modifier) {
                 state::toggleMute,
                 modifier = Modifier.testTag("navi_mute"),
             )
-            InnovaIconButton(InnovaIcons.Close, stringResource(R.string.car_navi_stop), state::stop, modifier = Modifier.testTag("navi_stop"))
+            InnovaIconButton(InnovaIcons.Close, stringResource(R.string.car_navi_stop), state::stop, tint = InnovaTheme.colors.danger, modifier = Modifier.testTag("navi_stop"))
         }
-        val len = s.route.lengthMeters
-        RouteProgressBar({ ((p?.alongMeters ?: 0.0) / len.coerceAtLeast(1.0)).toFloat() }, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp))
+        RouteProgressBar({ (((p?.alongMeters ?: 0.0) / metrics.pathLength.coerceAtLeast(1.0))).toFloat() }, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp))
     }
 }
 
@@ -686,6 +775,6 @@ internal fun NavChip(s: NavSession, onClick: () -> Unit, modifier: Modifier = Mo
     ) {
         Icon(maneuverIcon(p?.next?.maneuver), null, tint = Color.White, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(6.dp))
-        Text(p?.distanceToNextMeters?.let { distanceText(it) } ?: s.destination.name, style = InnovaTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1)
+        Text(p?.distanceToNextMeters?.let { navDistanceText(it) } ?: s.destination.name, style = InnovaTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1)
     }
 }

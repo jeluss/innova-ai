@@ -99,7 +99,7 @@ class NavigationSessionImpl @Inject constructor(
                 // A stop counts as reached within 60 m; later reroutes no longer pass through it.
                 val stops = cur.stops
                 val reached = stops.firstOrNull()?.takeIf { it.location.distanceTo(fix.point) <= STOP_REACHED_M }
-                if (reached != null && !cur.muted) voice.speak("Durağa ulaştınız")
+                if (reached != null && !cur.muted) voice.speak("Durağınıza ulaştınız")
                 _session.value = cur.copy(
                     progress = u.progress, position = shown, headingDegrees = heading, speedKmh = speed,
                     stops = if (reached != null) stops.drop(1) else stops,
@@ -107,7 +107,7 @@ class NavigationSessionImpl @Inject constructor(
                 if (!cur.muted) u.announcements.forEach { a -> spokenText(a)?.let(voice::speak) }
                 when {
                     u.progress.arrived -> {
-                        if (!cur.muted) voice.speak("Varış noktanıza ulaştınız")
+                        if (!cur.muted) voice.speak("Hedefinize ulaştınız")
                         _session.update { it?.copy(arrived = true) }
                         // Arrival stays on screen briefly, then guidance (and GPS) ends.
                         arrivalJob?.cancel()

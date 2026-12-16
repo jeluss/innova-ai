@@ -40,24 +40,36 @@ object GuidanceColors {
     val sign = Color(0xFF1F5FD1)
     val signText = Color.White
     val progressTrack = Color(0x26FFFFFF)
+    /** Motorway (otoyol) signs are green in Turkey; city / state road signs blue ([sign]). */
+    val signMotorway = Color(0xFF00744A)
+    /** Junction diagram: roads not taken, and the faint road bed under every arm. */
+    val junctionDim = Color(0x73FFFFFF)
+    val junctionRoad = Color(0x1FFFFFFF)
+    /** Secondary row inside a guidance card ("Sonra", lane hints). */
+    val panelRaised = Color(0x14FFFFFF)
 }
+
+/** Maneuvers that only exist on motorways (their signposts are green). */
+fun isMotorwayManeuver(maneuver: String?): Boolean = maneuver != null &&
+    (maneuver.startsWith("exitMotorway") || maneuver.startsWith("switchMotorway") || maneuver.startsWith("enterMotorway") || maneuver == "takeExit")
 
 /** Motorway sign look: road number badge and/or "Çıkış 3 · Kadıköy" on blue. Nothing when TomTom sent neither. */
 @Composable
-fun SignpostRow(signpost: Signpost?, roadNumber: String?, modifier: Modifier = Modifier, textSize: Int = 14) {
+fun SignpostRow(signpost: Signpost?, roadNumber: String?, modifier: Modifier = Modifier, textSize: Int = 14, motorway: Boolean = false) {
+    val signColor = if (motorway) GuidanceColors.signMotorway else GuidanceColors.sign
     val toward = listOfNotNull(signpost?.toward, signpost?.exitName?.takeIf { signpost.toward == null }).firstOrNull()
     val exit = signpost?.exitNumber
     if (toward == null && exit == null && roadNumber == null) return
     val style = TextStyle(color = GuidanceColors.signText, fontSize = textSize.sp, fontWeight = FontWeight.SemiBold)
     Row(modifier.testTag("navi_signpost"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (roadNumber != null) {
-            Box(Modifier.clip(RoundedCornerShape(4.dp)).background(GuidanceColors.sign).border(1.5.dp, Color.White, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp)) {
+            Box(Modifier.clip(RoundedCornerShape(4.dp)).background(signColor).border(1.5.dp, Color.White, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp)) {
                 Text(roadNumber, style = style, maxLines = 1)
             }
         }
         if (toward != null || exit != null) {
             Row(
-                Modifier.weight(1f, fill = false).clip(RoundedCornerShape(4.dp)).background(GuidanceColors.sign).padding(horizontal = 8.dp, vertical = 2.dp),
+                Modifier.weight(1f, fill = false).clip(RoundedCornerShape(4.dp)).background(signColor).border(1.dp, GuidanceColors.signText.copy(alpha = 0.85f), RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (exit != null) {

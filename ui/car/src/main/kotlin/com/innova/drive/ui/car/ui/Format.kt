@@ -233,3 +233,47 @@ internal fun compactCount(n: Long): String = when {
     n >= 1_000 -> stringResource(R.string.car_count_thousand, oneDecimal(n / 1e3))
     else -> n.toString()
 }
+
+// ---------------- Guidance readouts (navigation only; additive, the generic helpers above stay as they are)
+
+/**
+ * Guidance distance as (number, isKm): 10 m steps below 300 m, 50 m steps below 1 km, then "1,0"–"99,9" km with a
+ * Turkish decimal comma and whole km from 100 km. A value that rounds to 1000 m is shown as "1,0 km", never "1000 m".
+ * Pure.
+ */
+internal fun navDistanceParts(meters: Double): Pair<String, Boolean> {
+    val m = meters.coerceAtLeast(0.0)
+    val rounded = if (m < 300) (m / 10).roundToInt() * 10 else (m / 50).roundToInt() * 50
+    if (rounded < 1000) return rounded.toString() to false
+    val km = m / 1000.0
+    return (if (km >= 99.95) km.roundToInt().toString() else oneDecimal(km)) to true
+}
+
+@Composable
+internal fun navDistanceText(meters: Double): String {
+    val (n, km) = navDistanceParts(meters)
+    return stringResource(if (km) R.string.car_navi_dist_km else R.string.car_navi_dist_m, n)
+}
+
+/**
+ * Whole minutes left until [arrival] as the two clocks on screen show them: minute of [arrival] − minute of [now] in
+ * [zone], so "14:26" and "12 dk" never disagree with the status clock; at least 1 while time remains. Pure.
+ */
+internal fun navRemainingMinutes(arrival: Instant, now: Instant, zone: ZoneId): Long {
+    if (!arrival.isAfter(now)) return 0
+    val a = arrival.atZone(zone).truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
+    val n = now.atZone(zone).truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
+    return Duration.between(n, a).toMinutes().coerceAtLeast(1)
+}
+
+/** "12 dk", "1 sa 5 dk", "2 sa". */
+@Composable
+internal fun navMinutesText(minutes: Long): String {
+    val h = minutes / 60
+    val m = minutes % 60
+    return when {
+        h == 0L -> stringResource(R.string.car_navi_dur_m, m.toInt())
+        m == 0L -> stringResource(R.string.car_navi_dur_h, h.toInt())
+        else -> stringResource(R.string.car_navi_dur_h_m, h.toInt(), m.toInt())
+    }
+}
