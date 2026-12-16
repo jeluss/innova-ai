@@ -294,7 +294,7 @@ private fun BrowsePanel(state: NavUiState, actions: NavActions) {
     state.results?.let { res ->
         when (res) {
             UiState.Loading -> InlineLoading()
-            is UiState.Failed -> Text(stringResource(R.string.phone_nav_err_search), color = colors.textSecondary, style = PhoneTheme.typography.bodySmall)
+            is UiState.Failed -> Text(stringResource(searchErrorRes(res.error)), color = colors.textSecondary, style = PhoneTheme.typography.bodySmall, modifier = Modifier.testTag("nav_search_error"))
             is UiState.Ready -> if (res.data.isEmpty()) {
                 Text(stringResource(R.string.phone_nav_no_results), color = colors.textSecondary, style = PhoneTheme.typography.bodySmall)
             } else {
@@ -333,7 +333,7 @@ private fun BrowsePanel(state: NavUiState, actions: NavActions) {
         Spacer(Modifier.height(10.dp))
         when (places) {
             UiState.Loading -> InlineLoading()
-            is UiState.Failed -> Text(stringResource(R.string.phone_nav_err_generic), color = colors.textSecondary, style = PhoneTheme.typography.bodySmall)
+            is UiState.Failed -> Text(stringResource(searchErrorRes(places.error)), color = colors.textSecondary, style = PhoneTheme.typography.bodySmall)
             is UiState.Ready -> if (places.data.isEmpty()) {
                 Text(stringResource(R.string.phone_nav_no_places), color = colors.textSecondary, style = PhoneTheme.typography.bodySmall)
             } else {
@@ -440,7 +440,7 @@ private fun PreviewPanel(p: NavPhase.Preview, actions: NavActions) {
         Spacer(Modifier.height(8.dp))
         when (st) {
             UiState.Loading -> InlineLoading()
-            is UiState.Failed -> Text(stringResource(R.string.phone_nav_err_generic), color = colors.textSecondary, style = PhoneTheme.typography.bodySmall)
+            is UiState.Failed -> Text(stringResource(searchErrorRes(st.error)), color = colors.textSecondary, style = PhoneTheme.typography.bodySmall)
             is UiState.Ready -> if (st.data.isEmpty()) {
                 Text(stringResource(R.string.phone_nav_stations_empty), color = colors.textSecondary, style = PhoneTheme.typography.bodySmall)
             } else {
@@ -639,7 +639,7 @@ private fun StopPickerPanel(p: PhoneStopPicker, actions: NavActions) {
     }
     when (val pl = p.places) {
         null, UiState.Loading -> InlineLoading()
-        is UiState.Failed -> Text(stringResource(R.string.phone_nav_err_generic), color = colors.textSecondary, style = PhoneTheme.typography.bodySmall)
+        is UiState.Failed -> Text(stringResource(searchErrorRes(pl.error)), color = colors.textSecondary, style = PhoneTheme.typography.bodySmall)
         is UiState.Ready -> if (pl.data.isEmpty()) {
             Text(stringResource(R.string.phone_nav_no_places_near), color = colors.textSecondary, style = PhoneTheme.typography.bodySmall)
         } else {
@@ -668,6 +668,19 @@ private fun KeyMissing(actions: NavActions) {
     Text(stringResource(R.string.phone_nav_err_key_body), color = InnovaTheme.colors.textSecondary, style = PhoneTheme.typography.bodySmall)
     Spacer(Modifier.height(10.dp))
     PrimaryButton(stringResource(R.string.phone_nav_open_keys), actions.onOpenKeys, Modifier.fillMaxWidth().testTag("nav_open_keys"))
+}
+
+/**
+ * One line for a failed search / nearby list: key, quota, network and location say so; anything else is "Arama
+ * yapılamadı" (before, nearby-place errors read "Rota alınamadı" and every search error the same generic line).
+ */
+internal fun searchErrorRes(e: AppError): Int = when (e) {
+    is AppError.MissingApiKey -> R.string.phone_nav_err_key
+    is AppError.InvalidApiKey -> R.string.phone_nav_err_key_invalid
+    is AppError.RateLimited -> R.string.phone_nav_err_quota
+    AppError.NoNetwork, AppError.Timeout -> R.string.phone_nav_err_network
+    AppError.LocationUnavailable, is AppError.PermissionDenied -> R.string.phone_nav_err_location
+    else -> R.string.phone_nav_err_search
 }
 
 @Composable

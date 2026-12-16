@@ -178,21 +178,29 @@ class NavigationViewModel @Inject constructor(
 
     /** Address / place search (debounced; TomTom Search). */
     fun setQuery(text: String) {
+        val before = _state.value
         _state.update { it.copy(query = text) }
+        val q = normalizeQuery(text)
+        // The IME re-sends the same text (composition commit) or only whitespace changed: keep the current results.
+        if (q == normalizeQuery(before.query) && (before.results is UiState.Ready || searching?.isActive == true)) return
         searching?.cancel()
-        if (text.trim().length < 3) {
+        if (q.length < MIN_QUERY) {
             _state.update { it.copy(results = null) }
             return
         }
+        // Results of the previous text never stay under a new one: loading at once, the request after the debounce.
+        _state.update { it.copy(results = UiState.Loading) }
         searching = viewModelScope.launch {
             delay(SEARCH_DEBOUNCE_MS)
-            _state.update { it.copy(results = UiState.Loading) }
-            val r = search.search(text, _state.value.here).toUiState()
-            _state.update { if (it.query == text) it.copy(results = r) else it }
+            val r = search.search(q, _state.value.here).toUiState().let { u ->
+                if (u is UiState.Ready) UiState.Ready(u.data.distinctBy { it.id }, u.provenance, u.staleError) else u
+            }
+            _state.update { if (normalizeQuery(it.query) == q) it.copy(results = r) else it }
         }
     }
 
     fun pick(result: SearchResult) {
+        searching?.cancel()
         _state.update { it.copy(query = "", results = null) }
         navigateTo(Destination(result.name, result.location, result.address))
     }
@@ -381,6 +389,10 @@ class NavigationViewModel @Inject constructor(
 
     companion object {
         const val SEARCH_DEBOUNCE_MS = 700L
+        const val MIN_QUERY = 3
+
+        /** Trimmed, inner whitespace collapsed; case kept (TomTom matches İ/ı itself). Pure. */
+        fun normalizeQuery(text: String): String = text.trim().replace(Regex("\\s+"), " ")
         private const val KEY_CONSUMED = "nav_args_consumed"
 
         /** Liters × price for [lengthMeters]; null without a consumption or a price. Pure. */

@@ -167,12 +167,25 @@ internal data class TopEndReserve(
  * and a bad value can take at most half the width / 40 % of the height. Pure, unit tested.
  */
 internal fun topEndReserve(reserved: DpSize, width: Dp, height: Dp, statusRow: Boolean): TopEndReserve {
-    if (!reserved.isSpecified) return TopEndReserve(0.dp, 0.dp)
+    val box = topEndBox(reserved, width, height)
+    if (box == DpSize.Zero) return TopEndReserve(0.dp, 0.dp)
+    return if (statusRow) TopEndReserve(statusEnd = box.width, contentTop = 0.dp) else TopEndReserve(statusEnd = 0.dp, contentTop = box.height)
+}
+
+/** The host's top-end box clamped like [topEndReserve] (≤ half the width, ≤ 40 % of the height); Zero when none. Pure. */
+internal fun topEndBox(reserved: DpSize, width: Dp, height: Dp): DpSize {
+    if (!reserved.isSpecified) return DpSize.Zero
     val w = reserved.width.coerceIn(0.dp, (width * 0.5f).coerceAtLeast(0.dp))
     val h = reserved.height.coerceIn(0.dp, (height * 0.4f).coerceAtLeast(0.dp))
-    if (w <= 0.dp || h <= 0.dp) return TopEndReserve(0.dp, 0.dp)
-    return if (statusRow) TopEndReserve(statusEnd = w, contentTop = 0.dp) else TopEndReserve(statusEnd = 0.dp, contentTop = h)
+    if (w <= 0.dp || h <= 0.dp) return DpSize.Zero
+    return DpSize(w, h)
 }
+
+/**
+ * Map-first screens (Navigasyon) fill the whole content area, top band included; this is the host's top-end box
+ * (Android Auto's "Menü" pill) inside that area, which their overlays keep free. Zero elsewhere.
+ */
+internal val LocalTopEndBox = staticCompositionLocalOf { DpSize.Zero }
 
 /** Whether a frame of [height] (after insets) uses the compact tier. Pure. */
 internal fun useCompactTier(height: Dp): Boolean = height < CompactTierMaxHeight
@@ -305,31 +318,14 @@ internal fun CarFrame(
     val navStopPicker by holders.navigation.stopPicker.collectAsState()
 
     // One level up inside the current section; null at a section root. Immersive states are left first.
-    val subBack: (() -> Unit)? = when (nav.section) {
-        CarSection.HOME -> if (nav.allAppsOpen) { { nav.allAppsOpen = false } } else null
-        CarSection.MEDIA -> when {
-            nav.youtubeKiosk && kioskFullscreen -> { { holders.youtubeKiosk.exitFullscreen() } }
-            nav.youtubeKiosk -> { { if (kioskBack.canGoBack) kioskBack.goBack() else nav.youtubeKiosk = false } }
-            nav.mediaTab == MediaTab.BROWSER && browserFullscreen -> { { holders.browser.exitFullscreen() } }
-            nav.tvFullscreen && nav.mediaTab == MediaTab.TV -> { { nav.tvFullscreen = false } }
-            nav.nowPlayingOpen -> { { nav.nowPlayingOpen = false } }
-            nav.mediaTab == MediaTab.YOUTUBE && ytSelected != null -> { { holders.youtube.closePlayer() } }
-            nav.mediaTab == MediaTab.LOCAL && (localFolder != null || localVideo != null) -> { { holders.local.back() } }
-            nav.mediaTab == MediaTab.SPOTIFY && spotifyStack.isNotEmpty() -> { { holders.spotify.back() } }
-            else -> null
-        }
-        CarSection.PLACES -> if (placesCategory != null) { { holders.places.back() } } else null
-        CarSection.NAV -> if (navStopPicker != null || navPhase != com.innova.drive.ui.car.state.CarNavPhase.Pick || navSearch.results != null) {
-            {
-                when {
-                    navStopPicker != null -> holders.navigation.back()
-                    navPhase != com.innova.drive.ui.car.state.CarNavPhase.Pick -> holders.navigation.back()
-                    else -> holders.navigation.clearSearch()
-                }
-            }
-        } else null
-        else -> null
-    }
+    // Built in a plain function: lambdas created in conditional branches of this composable are memoized in
+    // conditional groups, and toggling them (search results shown / cleared, route preview, stop picker…) made the
+    // whole frame content — the navigation map included — be disposed and recreated.
+    val subBack: (() -> Unit)? = frameSubBack(
+        nav, holders, kioskBack, kioskFullscreen, browserFullscreen, ytSelected != null, localFolder != null || localVideo != null,
+        spotifyStack.isNotEmpty(), placesCategory != null, navStopPicker != null, navPhase != com.innova.drive.ui.car.state.CarNavPhase.Pick,
+        navSearch.results != null,
+    )
 
     // "Yol tarifi" anywhere in the car UI opens INNOVA's own TomTom navigation (route preview), not another app.
     val ownNavigator = remember(holders, nav) {
@@ -372,7 +368,10 @@ internal fun CarFrame(
             val safe = clampInsets(raw, maxWidth, maxHeight)
             val frameHeight = maxHeight - safe.top - safe.bottom
             val compactTier = useCompactTier(frameHeight)
-            val reserve = topEndReserve(topEndReserved, maxWidth - safe.left - safe.right, frameHeight, statusRow = !nav.immersive)
+            // Navigasyon is map-first: no status row, the map runs to the top and the overlays avoid the host's box.
+            val mapFirst = nav.section == CarSection.NAV && !nav.immersive
+            val reserve = topEndReserve(topEndReserved, maxWidth - safe.left - safe.right, frameHeight, statusRow = !nav.immersive && !mapFirst)
+            val mapTopEndBox = if (mapFirst) topEndBox(topEndReserved, maxWidth - safe.left - safe.right, frameHeight) else DpSize.Zero
             // Full-size rail items only when every section fits at that size; otherwise the compact 56 dp rail.
             val railTouch = if (!compactTier && navRailCapacity(frameHeight, InnovaTheme.sizes.minTouch) >= CarSection.railOrder.size) {
                 InnovaTheme.sizes.minTouch
@@ -383,7 +382,7 @@ internal fun CarFrame(
             val railSections = rail.sections
             val inRail = nav.section in railSections
             // Sections that left the rail (short screens) get a back arrow to Home.
-            val back: (() -> Unit)? = subBack ?: if (!inRail) { { nav.open(CarSection.HOME) } } else null
+            val back: (() -> Unit)? = subBack ?: homeBack(nav, inRail)
 
             // Touch screens have no focused control, so the host's back reaches us through the dispatcher.
             BackHandler(enabled = back != null || nav.section != CarSection.HOME) {
@@ -500,7 +499,7 @@ internal fun CarFrame(
                         CarSection.PLACES -> placesCategory?.let { placeCategoryLabel(it) } ?: sectionLabel(CarSection.PLACES)
                         else -> sectionLabel(nav.section)
                     }
-                    if (!immersive) {
+                    if (!immersive && !mapFirst) {
                         val onHome = nav.section == CarSection.HOME && !nav.allAppsOpen
                         FrameStatusBar(
                             clock = nowState.takeIf { showStatusClock },
@@ -518,8 +517,8 @@ internal fun CarFrame(
                             navChip = navSession?.takeIf { nav.section != CarSection.NAV }?.let { ns -> { NavChip(ns, onClick = { nav.open(CarSection.NAV) }) } },
                         )
                     }
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = reserve.contentTop)) {
-                        CompositionLocalProvider(LocalCarLayout provides CarLayout(maxWidth, maxHeight)) {
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = if (mapFirst) 0.dp else reserve.contentTop)) {
+                        CompositionLocalProvider(LocalCarLayout provides CarLayout(maxWidth, maxHeight), LocalTopEndBox provides mapTopEndBox) {
                             if (motion.enabled) {
                                 AnimatedContent(
                                     targetState = nav.section,
@@ -586,6 +585,44 @@ internal fun CarFrame(
             }
         }
     }
+}
+
+private fun homeBack(nav: CarNavState, inRail: Boolean): (() -> Unit)? = if (!inRail) { { nav.open(CarSection.HOME) } } else null
+
+/** One level up inside the current section; null at a section root. Immersive states are left first. Not composable. */
+private fun frameSubBack(
+    nav: CarNavState,
+    holders: CarStateHolders,
+    kioskBack: KioskBack,
+    kioskFullscreen: Boolean,
+    browserFullscreen: Boolean,
+    ytSelected: Boolean,
+    localDeep: Boolean,
+    spotifyDeep: Boolean,
+    placesCategory: Boolean,
+    navStopPicker: Boolean,
+    navPlanning: Boolean,
+    navResults: Boolean,
+): (() -> Unit)? = when (nav.section) {
+    CarSection.HOME -> if (nav.allAppsOpen) { { nav.allAppsOpen = false } } else null
+    CarSection.MEDIA -> when {
+        nav.youtubeKiosk && kioskFullscreen -> { { holders.youtubeKiosk.exitFullscreen() } }
+        nav.youtubeKiosk -> { { if (kioskBack.canGoBack) kioskBack.goBack() else nav.youtubeKiosk = false } }
+        nav.mediaTab == MediaTab.BROWSER && browserFullscreen -> { { holders.browser.exitFullscreen() } }
+        nav.tvFullscreen && nav.mediaTab == MediaTab.TV -> { { nav.tvFullscreen = false } }
+        nav.nowPlayingOpen -> { { nav.nowPlayingOpen = false } }
+        nav.mediaTab == MediaTab.YOUTUBE && ytSelected -> { { holders.youtube.closePlayer() } }
+        nav.mediaTab == MediaTab.LOCAL && localDeep -> { { holders.local.back() } }
+        nav.mediaTab == MediaTab.SPOTIFY && spotifyDeep -> { { holders.spotify.back() } }
+        else -> null
+    }
+    CarSection.PLACES -> if (placesCategory) { { holders.places.back() } } else null
+    CarSection.NAV -> when {
+        navStopPicker || navPlanning -> { { holders.navigation.back() } }
+        navResults -> { { holders.navigation.clearSearch() } }
+        else -> null
+    }
+    else -> null
 }
 
 private enum class BackdropKind { PLAIN, HOME_SKY, WEATHER }

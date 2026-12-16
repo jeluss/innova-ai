@@ -121,6 +121,11 @@ object MapPalette {
     val water = Color(0xFF15263A)
     val building = Color(0xFF232933)
     val building3d = Color(0xFF2B3340)
+    /** 3D buildings in the night style: low blocks dark, towers lighter (reads as depth, not as a flat slab). */
+    val building3dLow = Color(0xFF262D39)
+    val building3dMid = Color(0xFF2F3847)
+    val building3dHigh = Color(0xFF3B4658)
+    val building3dTower = Color(0xFF4A586E)
     val roadMinor = Color(0xFF2A303A)
     val roadMajor = Color(0xFF384150)
     val roadMotorway = Color(0xFF4A5566)
@@ -204,6 +209,8 @@ fun InnovaMap(
     /** Car screen: take Android Auto drags/pinches directly ([SurfaceGestures]); drags only when [capturesScroll]. */
     carSurfaceGestures: Boolean = false,
     capturesScroll: Boolean = false,
+    /** Car: floating cards cover the bottom of the map — keep the recenter button above [MapModel.insets] bottom. */
+    recenterAboveInsets: Boolean = false,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -296,6 +303,11 @@ fun InnovaMap(
         failed = false
         runCatching { loadStyle(context, m, dark) { s -> style = s; failures = 0 } }
     }
+    // Guidance: POI icons, house numbers and jam pills step back; street names stay.
+    LaunchedEffect(style, model.follow) {
+        val s = style ?: return@LaunchedEffect
+        runCatching { setGuidanceDeclutter(s, model.follow) }
+    }
     LaunchedEffect(style, model.buildings3d) {
         val s = style ?: return@LaunchedEffect
         runCatching { setBuildings3d(s, model.buildings3d) }
@@ -387,10 +399,11 @@ fun InnovaMap(
             onDispose { target?.let(SurfaceGestures::unregister) }
         }
     }
-    Box(modifier.onGloballyPositioned { c ->
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.onGloballyPositioned { c ->
         val r = c.boundsInWindow()
         bounds[0] = r.left; bounds[1] = r.top; bounds[2] = r.right; bounds[3] = r.bottom
     }) {
+        val recenterBottom = if (recenterAboveInsets) maxHeight * model.insets.bottom.coerceIn(0f, 0.6f) + 4.dp else 0.dp
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize().testTag("innova_map"))
         if (failed) {
             Box(Modifier.fillMaxSize().background(MapPalette.canvas).testTag("map_failed"), contentAlignment = Alignment.Center) {
@@ -412,7 +425,7 @@ fun InnovaMap(
             Box(
                 Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 12.dp, bottom = 12.dp)
+                    .padding(end = 12.dp, bottom = 12.dp + recenterBottom)
                     .size(56.dp)
                     .clip(CircleShape)
                     .background(Color(0xE6141820))
@@ -443,10 +456,13 @@ private const val AUTO_RETRIES = 2
 private const val RETRY_DELAY_MS = 2_000L
 /** The junction arrow appears this far before the maneuver. */
 private const val MANEUVER_ARROW_M = 800.0
+private const val ARROW_BEFORE_M = 45.0
+private const val ARROW_AFTER_M = 30.0
 
 private fun loadStyle(context: Context, m: MapLibreMap, dark: Boolean, onLoaded: (Style) -> Unit) {
     m.setStyle(Style.Builder().fromUri(if (dark) TOMTOM_STYLE_URL else TOMTOM_STYLE_URL_LIGHT)) { s ->
         if (dark) runCatching { restyle(s) }
+        runCatching { setLight(s, dark) }
         runCatching { addImages(context, s) }
         runCatching { addOverlay(s) }
         onLoaded(s)
@@ -475,13 +491,11 @@ private fun restyleLayer(layer: Layer, roadColor: Expression) {
         is BackgroundLayer -> layer.setProperties(PropertyFactory.backgroundColor(MapPalette.canvas.toArgb()))
         is FillLayer -> when (layer.sourceLayer) {
             "water" -> layer.setProperties(PropertyFactory.fillColor(MapPalette.water.toArgb()))
-            "buildings" -> layer.setProperties(PropertyFactory.fillColor(MapPalette.building.toArgb()))
+            // The style's drop shadow and underground footprints keep their own (darker) colours.
+            "buildings" -> if (!isBuildingShadow(layer.id)) layer.setProperties(PropertyFactory.fillColor(MapPalette.building.toArgb()))
             "land_use", "land_cover", "earth_cover", "built_up_areas" -> layer.setProperties(PropertyFactory.fillColor(MapPalette.land.toArgb()))
         }
-        is FillExtrusionLayer -> layer.setProperties(
-            PropertyFactory.fillExtrusionColor(MapPalette.building3d.toArgb()),
-            PropertyFactory.fillExtrusionOpacity(0.85f),
-        )
+        is FillExtrusionLayer -> layer.setProperties(PropertyFactory.fillExtrusionColor(buildingHeightColor()))
         is LineLayer -> if (layer.sourceLayer == "roads") {
             val id = layer.id.lowercase()
             if ("outline" in id || "casing" in id || "border" in id) {
@@ -514,7 +528,7 @@ private fun setBuildings3d(style: Style, on: Boolean) {
             // TomTom ships "3D - Building" switched off twice: visibility none AND a literal `false` inside its "all"
             // filter (verified on the Orbis style, 2026-12-16). Visibility alone never draws a building.
             if (on) runCatching { layer.setFilter(buildings3dFilter()) }
-            layer.setProperties(vis)
+            layer.setProperties(vis, *BUILDING_LOOK)
         }
         return
     }
@@ -536,14 +550,62 @@ private fun setBuildings3d(style: Style, on: Boolean) {
         .withSourceLayer(footprints.sourceLayer)
         .withFilter(Expression.any(Expression.has("height"), Expression.has("render_height"), Expression.has("building_height")))
         .withProperties(
-            PropertyFactory.fillExtrusionColor(MapPalette.building3d.toArgb()),
+            PropertyFactory.fillExtrusionColor(buildingHeightColor()),
             PropertyFactory.fillExtrusionHeight(height),
             PropertyFactory.fillExtrusionBase(base),
-            PropertyFactory.fillExtrusionOpacity(0.85f),
+            *BUILDING_LOOK,
         )
     layer.minZoom = 15f
     val below = style.getLayer("innova-route-alt-casing")?.id
     if (below != null) style.addLayerBelow(layer, below) else style.addLayer(layer)
+}
+
+/** Shading shared by every extrusion: nearly opaque, darker at the base (reads as volume in both themes). */
+private val BUILDING_LOOK = arrayOf(
+    PropertyFactory.fillExtrusionOpacity(0.92f),
+    PropertyFactory.fillExtrusionVerticalGradient(true),
+)
+
+internal fun isBuildingShadow(layerId: String): Boolean = layerId.lowercase().let { "shadow" in it || "underground" in it }
+
+/** Night building colour by height: low blocks recede, towers catch more light. */
+private fun buildingHeightColor(): Expression = Expression.interpolate(
+    Expression.linear(),
+    Expression.coalesce(Expression.toNumber(Expression.get("height")), Expression.literal(4)),
+    Expression.stop(0, Expression.color(MapPalette.building3dLow.toArgb())),
+    Expression.stop(20, Expression.color(MapPalette.building3dMid.toArgb())),
+    Expression.stop(60, Expression.color(MapPalette.building3dHigh.toArgb())),
+    Expression.stop(150, Expression.color(MapPalette.building3dTower.toArgb())),
+)
+
+/** Soft key light from the upper left of the screen so extruded walls get distinct shades (no shadows, no cost). */
+private fun setLight(style: Style, dark: Boolean) {
+    val light = style.light ?: return
+    light.anchor = Property.ANCHOR_VIEWPORT
+    light.setColor(android.graphics.Color.WHITE)
+    light.intensity = if (dark) 0.4f else 0.3f
+    light.position = org.maplibre.android.style.light.Position(1.2f, 200f, 40f)
+}
+
+/**
+ * Layers hidden while guiding so the route, the junction arrow and street names carry the map: POI icons, house
+ * numbers, neighbourhood names and TomTom's jam pills (the route itself is coloured by traffic). Matched by source
+ * layer first, then by the ids of the Orbis style (verified 2026-12-16). Pure.
+ */
+internal fun hiddenWhileGuiding(id: String, sourceLayer: String?): Boolean {
+    val l = id.lowercase()
+    return sourceLayer == "poi" || sourceLayer == "address_points" ||
+        (sourceLayer == "places" && "neighbourhood" in l) ||
+        ("trafficincidents" in l && "jam" in l && "marker" in l)
+}
+
+private fun setGuidanceDeclutter(style: Style, guiding: Boolean) {
+    val vis = PropertyFactory.visibility(if (guiding) Property.NONE else Property.VISIBLE)
+    for (layer in style.layers) {
+        if (layer !is SymbolLayer) continue
+        val sourceLayer = runCatching { layer.sourceLayer }.getOrNull()
+        if (hiddenWhileGuiding(layer.id, sourceLayer)) runCatching { layer.setProperties(vis) }
+    }
 }
 
 /**
@@ -578,7 +640,11 @@ private fun addOverlay(style: Style) {
     style.addSource(GeoJsonSource(SRC_MANEUVER, FeatureCollection.fromFeatures(emptyList())))
     style.addSource(GeoJsonSource(SRC_MANEUVER_HEAD, FeatureCollection.fromFeatures(emptyList())))
     style.addSource(GeoJsonSource(SRC_TRACK, FeatureCollection.fromFeatures(emptyList())))
-    val firstLabel = style.layers.firstOrNull { it is SymbolLayer }?.id
+    val layers = style.layers
+    // Route above every road, bridge and traffic-flow line but under the 3D buildings and labels. (The first symbol
+    // layer of the Orbis style is a road-arrow layer far below the traffic lines, which then covered the route.)
+    val buildings = layers.firstOrNull { it is FillExtrusionLayer }?.id
+    val anchor = buildings ?: layers.getOrNull(layers.indexOfLast { it is LineLayer || it is FillLayer } + 1)?.id
     val round = arrayOf(PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND))
     val notSelected = Expression.eq(Expression.get("selected"), false)
     val selected = Expression.eq(Expression.get("selected"), true)
@@ -596,38 +662,45 @@ private fun addOverlay(style: Style) {
             PropertyFactory.lineColor(MapPalette.alternative.toArgb()), PropertyFactory.lineWidth(widthByZoom(3f, 7f, 16f)), *round,
         ),
         LineLayer("innova-route-casing", SRC_ROUTES).withFilter(selected).withProperties(
-            PropertyFactory.lineColor(MapPalette.routeCasing.toArgb()), PropertyFactory.lineWidth(widthByZoom(7f, 13f, 30f)), *round,
+            PropertyFactory.lineColor(MapPalette.routeCasing.toArgb()), PropertyFactory.lineWidth(widthByZoom(8f, 15f, 34f)), *round,
         ),
         LineLayer(LAYER_ROUTE, SRC_ROUTES).withFilter(selected).withProperties(
             PropertyFactory.lineColor(MapPalette.route.toArgb()),
             PropertyFactory.lineGradient(Expression.interpolate(Expression.linear(), Expression.lineProgress(), Expression.stop(0, Expression.color(MapPalette.route.toArgb())), Expression.stop(1, Expression.color(MapPalette.route.toArgb())))),
-            PropertyFactory.lineWidth(widthByZoom(4.5f, 9f, 22f)), *round,
+            PropertyFactory.lineWidth(widthByZoom(5f, 10f, 26f)), *round,
         ),
         SymbolLayer("innova-route-chevrons", SRC_ROUTES).withFilter(selected).withProperties(
             PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE),
-            PropertyFactory.symbolSpacing(70f),
+            PropertyFactory.symbolSpacing(90f),
             PropertyFactory.iconImage(IMG_CHEVRON),
             PropertyFactory.iconSize(widthByZoom(0.35f, 0.55f, 1.1f)),
             PropertyFactory.iconAllowOverlap(true),
             PropertyFactory.iconIgnorePlacement(true),
             PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
             PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
-            PropertyFactory.iconOpacity(0.75f),
+            PropertyFactory.iconOpacity(0.85f),
         ).also { it.minZoom = 13.5f },
-        LineLayer("innova-maneuver-casing", SRC_MANEUVER).withProperties(
-            PropertyFactory.lineColor(MapPalette.routeCasing.toArgb()), PropertyFactory.lineWidth(widthByZoom(6f, 11f, 26f)), *round,
-        ),
-        LineLayer("innova-maneuver", SRC_MANEUVER).withProperties(
-            PropertyFactory.lineColor(MapPalette.maneuver.toArgb()), PropertyFactory.lineWidth(widthByZoom(3.5f, 7f, 17f)), *round,
-        ),
     )
-    for (l in under) if (firstLabel != null) style.addLayerBelow(l, firstLabel) else style.addLayer(l)
+    for (l in under) if (anchor != null) style.addLayerBelow(l, anchor) else style.addLayer(l)
+    // Junction arrow above the buildings: a tall corner building must never hide the turn.
+    val arrowCasing = LineLayer("innova-maneuver-casing", SRC_MANEUVER).withProperties(
+        PropertyFactory.lineColor(MapPalette.routeCasing.toArgb()), PropertyFactory.lineWidth(widthByZoom(7f, 13f, 30f)), *round,
+    )
+    val arrow = LineLayer("innova-maneuver", SRC_MANEUVER).withProperties(
+        PropertyFactory.lineColor(MapPalette.maneuver.toArgb()), PropertyFactory.lineWidth(widthByZoom(4f, 8f, 20f)), *round,
+    )
+    if (buildings != null) {
+        style.addLayerAbove(arrowCasing, buildings)
+        style.addLayerAbove(arrow, arrowCasing.id)
+    } else {
+        for (l in listOf(arrowCasing, arrow)) if (anchor != null) style.addLayerBelow(l, anchor) else style.addLayer(l)
+    }
     // Above the labels: the arrow head, the destination/start markers and the car.
     style.addLayer(
         SymbolLayer("innova-maneuver-head", SRC_MANEUVER_HEAD).withProperties(
             PropertyFactory.iconImage(IMG_HEAD),
             PropertyFactory.iconRotate(Expression.get("bearing")),
-            PropertyFactory.iconSize(widthByZoom(0.4f, 0.6f, 1.3f)),
+            PropertyFactory.iconSize(widthByZoom(0.5f, 0.75f, 1.6f)),
             PropertyFactory.iconAllowOverlap(true),
             PropertyFactory.iconIgnorePlacement(true),
             PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
@@ -710,7 +783,7 @@ private fun updateManeuverArrow(style: Style, route: Route?, offset: Double?) {
         head.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
         return
     }
-    val pts = RouteGeometry.slice(route, offset - 35.0, offset + 25.0)
+    val pts = RouteGeometry.slice(route, offset - ARROW_BEFORE_M, offset + ARROW_AFTER_M)
     if (pts.size < 2) return
     line.setGeoJson(Feature.fromGeometry(LineString.fromLngLats(pts.map(::point))))
     val tip = pts.last()
@@ -862,22 +935,32 @@ internal class CameraFollower {
     }
 
     private fun position(m: MapLibreMap, lat: Double, lon: Double, bearing: Float): CameraPosition {
-        val h = m.height.toDouble()
-        // The car sits in the lower part of the free map area, so more road ahead is visible.
-        val top = h * (insets.top + 0.30).coerceAtMost(0.7)
-        val bottom = h * insets.bottom.toDouble()
+        val p = followPadding(m.width.toDouble(), m.height.toDouble(), insets)
         return CameraPosition.Builder()
             .target(LatLng(lat, lon))
             .zoom(zoom)
             .tilt(TILT)
             .bearing(bearing.toDouble())
-            .padding(0.0, top, 0.0, bottom)
+            .padding(p[0], p[1], p[2], p[3])
             .build()
     }
 
     companion object {
         const val PAUSE_MS = 15_000L
-        const val TILT = 55.0
+        const val TILT = 58.0
+
+        /**
+         * Camera padding (left, top, right, bottom px) while following: the car sits in the lower part of the free map
+         * area (more road ahead) and horizontally in the middle of the part not covered by side panels, so the route
+         * ahead never runs under the maneuver card. Pure.
+         */
+        fun followPadding(w: Double, h: Double, insets: MapInsets): DoubleArray {
+            val top = h * (insets.top + 0.30).coerceAtMost(0.7)
+            val bottom = h * insets.bottom.toDouble().coerceAtMost(0.45)
+            val left = w * insets.left.toDouble().coerceIn(0.0, 0.6)
+            val right = w * insets.right.toDouble().coerceIn(0.0, 0.6)
+            return doubleArrayOf(left, top, right, bottom)
+        }
 
         /** City close in, motorway wider; closer again in the last 200 m before a maneuver. Pure. */
         fun zoomFor(speedKmh: Float?, toNextMeters: Double?): Double {
@@ -885,9 +968,10 @@ internal class CameraFollower {
             val z = when {
                 v < 25f -> 17.3
                 v < 50f -> 16.8
-                v < 80f -> 16.2
-                v < 100f -> 15.7
-                else -> 15.2
+                v < 80f -> 16.3
+                v < 100f -> 15.9
+                // Motorway: still above the 3D building min zoom (15), so towns along the road keep their volume.
+                else -> 15.5
             }
             return if (toNextMeters != null && toNextMeters < 200.0) maxOf(z, 17.0) else z
         }
@@ -945,7 +1029,7 @@ fun RouteSketch(model: MapModel, modifier: Modifier = Modifier) {
                 }
                 val off = model.nextManeuver?.routeOffsetMeters
                 if (off != null && (model.distanceToNextMeters ?: Double.MAX_VALUE) <= 800.0) {
-                    val pts = RouteGeometry.slice(r, off - 35.0, off + 25.0)
+                    val pts = RouteGeometry.slice(r, off - ARROW_BEFORE_M, off + ARROW_AFTER_M)
                     drawPath(path(pts), MapPalette.routeCasing, style = round(14f))
                     drawPath(path(pts), MapPalette.maneuver, style = round(8f))
                 }

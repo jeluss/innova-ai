@@ -110,6 +110,8 @@ class NavScreenState(
 
     private var planning: Job? = null
     private var searching: Job? = null
+    /** Increments with every search / clear; a result is applied only while its token is still the latest. */
+    private var searchSeq = 0
 
     init {
         refresh()
@@ -122,25 +124,48 @@ class NavScreenState(
         }
     }
 
-    fun setQuery(text: String) = _search.update { it.copy(query = text) }
+    /**
+     * Editing the text drops results, errors and any search in flight: results always belong to the text in the field
+     * (before, the previous query's results stayed under the new text until "Ara").
+     */
+    fun setQuery(text: String) {
+        val cur = _search.value
+        if (cur.query == text) return
+        if (cur.results != null || cur.loading || cur.error != null) {
+            searching?.cancel()
+            searchSeq++
+            _search.value = CarSearchState(query = text)
+        } else {
+            _search.update { it.copy(query = text) }
+        }
+    }
 
-    fun runSearch() {
-        val repo = search ?: return
-        val q = _search.value.query.trim()
-        if (q.length < 2) return
+    /**
+     * Searches the current text; false when it is too short (nothing happens, the keyboard stays open). A newer search
+     * or [clearSearch] wins over an older one still in flight: a slow answer for an old query is dropped, never shown.
+     */
+    fun runSearch(): Boolean {
+        val repo = search ?: return false
+        val q = normalizeQuery(_search.value.query)
+        if (q.length < MIN_QUERY) return false
         searching?.cancel()
-        _search.update { it.copy(loading = true, error = null) }
+        val token = ++searchSeq
+        _search.update { it.copy(loading = true, error = null, results = null) }
         searching = scope.launch {
             val near = _here.value ?: runCatching { location.current() }.getOrNull()?.also { _here.value = it }
-            when (val r = repo.search(q, near)) {
-                is DataResult.Success -> _search.update { it.copy(results = r.data, loading = false) }
+            val r = repo.search(q, near)
+            if (token != searchSeq) return@launch
+            when (r) {
+                is DataResult.Success -> _search.update { it.copy(results = r.data.distinctBy { x -> x.id }, loading = false) }
                 is DataResult.Error -> _search.update { it.copy(results = null, loading = false, error = r.error) }
             }
         }
+        return true
     }
 
     fun clearSearch() {
         searching?.cancel()
+        searchSeq++
         _search.value = CarSearchState()
     }
 
@@ -271,6 +296,12 @@ class NavScreenState(
     val canGoBack: Boolean get() = _phase.value != CarNavPhase.Pick || _search.value.results != null || _stopPicker.value != null
 
     companion object {
+        const val MIN_QUERY = 2
+
+        /** Trimmed, inner whitespace collapsed ("  kadıköy   moda " → "kadıköy moda"). Case is kept (TomTom matches İ/ı itself). Pure. */
+        fun normalizeQuery(text: String): String = text.trim().replace(WHITESPACE, " ")
+        private val WHITESPACE = Regex("\\s+")
+
         const val AHEAD_M = 2_000.0
         const val STOP_RADIUS_M = 3_000
         const val MAX_STOP_RESULTS = 12

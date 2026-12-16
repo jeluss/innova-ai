@@ -35,7 +35,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import com.innova.drive.core.model.UiState
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -81,10 +83,106 @@ class NavigationViewModelTest {
         override suspend fun search(query: String, near: GeoPoint?): DataResult<List<SearchResult>> = DataResult.Success(emptyList(), TestData.provenance)
     }
 
-    private fun vm(routes: Routes, args: Map<String, Any?>, session: Session = Session()) = NavigationViewModel(
+    private fun vm(routes: Routes, args: Map<String, Any?>, session: Session = Session(), searchRepo: PlaceSearchRepository = search) = NavigationViewModel(
         routes, Location(), FakeSecretStore(mapOf(SecretKey.TOMTOM_API_KEY to "k")), FakeFavorites(), places, FakeTripRepository(),
-        FakeFuelRepository(), FakeVehicleRepository(), FakeSettingsRepository(), session, search, SavedStateHandle(args),
+        FakeFuelRepository(), FakeVehicleRepository(), FakeSettingsRepository(), session, searchRepo, SavedStateHandle(args),
     )
+
+    /** Answers each query when the test says so; records what was sent. */
+    private class GatedSearch : PlaceSearchRepository {
+        val gates = LinkedHashMap<String, kotlinx.coroutines.CompletableDeferred<DataResult<List<SearchResult>>>>()
+        val queries = mutableListOf<String>()
+        override suspend fun search(query: String, near: GeoPoint?): DataResult<List<SearchResult>> {
+            queries += query
+            return gates.getOrPut(query) { kotlinx.coroutines.CompletableDeferred() }.await()
+        }
+        fun answer(query: String, vararg names: String) = gates.getOrPut(query) { kotlinx.coroutines.CompletableDeferred() }.complete(
+            DataResult.Success(names.map { SearchResult(it, it, null, NavTestData.destination, 10.0, true) }, TestData.provenance),
+        )
+    }
+
+    // ---------------- address search (debounce, ordering, stale results)
+
+    @Test fun typingIsDebouncedAndOnlyTheLastTextIsSent() = runTest {
+        val s = GatedSearch()
+        val vm = vm(Routes(), emptyMap(), searchRepo = s)
+        vm.setQuery("kad")
+        advanceTimeBy(300)
+        vm.setQuery("kadı")
+        advanceTimeBy(300)
+        vm.setQuery("kadık")
+        advanceTimeBy(NavigationViewModel.SEARCH_DEBOUNCE_MS + 10)
+        assertEquals(listOf("kadık"), s.queries)
+    }
+
+    @Test fun oldResultsNeverShowUnderANewText() = runTest {
+        val s = GatedSearch()
+        val vm = vm(Routes(), emptyMap(), searchRepo = s)
+        vm.setQuery("migros")
+        advanceTimeBy(NavigationViewModel.SEARCH_DEBOUNCE_MS + 10)
+        s.answer("migros", "Migros")
+        advanceUntilIdle()
+        assertEquals(1, (vm.state.value.results as UiState.Ready).data.size)
+        vm.setQuery("migros k")
+        // Immediately loading — the "migros" list is gone before the debounce ends.
+        assertEquals(UiState.Loading, vm.state.value.results)
+    }
+
+    @Test fun lateAnswerForAnOlderTextIsDropped() = runTest {
+        val s = GatedSearch()
+        val vm = vm(Routes(), emptyMap(), searchRepo = s)
+        vm.setQuery("taksim")
+        advanceTimeBy(NavigationViewModel.SEARCH_DEBOUNCE_MS + 10)
+        vm.setQuery("taksim meydanı")
+        advanceTimeBy(NavigationViewModel.SEARCH_DEBOUNCE_MS + 10)
+        s.answer("taksim", "Eski")
+        s.answer("taksim meydanı", "Yeni")
+        advanceUntilIdle()
+        assertEquals(listOf("Yeni"), (vm.state.value.results as UiState.Ready).data.map { it.name })
+    }
+
+    @Test fun sameTextAgainKeepsResultsAndSendsNothing() = runTest {
+        val s = GatedSearch()
+        val vm = vm(Routes(), emptyMap(), searchRepo = s)
+        vm.setQuery("bim")
+        advanceTimeBy(NavigationViewModel.SEARCH_DEBOUNCE_MS + 10)
+        s.answer("bim", "BİM", "BİM")
+        advanceUntilIdle()
+        vm.setQuery("bim ")
+        advanceUntilIdle()
+        assertEquals(listOf("bim"), s.queries)
+        // Duplicate ids from the service are listed once.
+        assertEquals(1, (vm.state.value.results as UiState.Ready).data.size)
+    }
+
+    @Test fun shortOrClearedTextResetsTheList() = runTest {
+        val s = GatedSearch()
+        val vm = vm(Routes(), emptyMap(), searchRepo = s)
+        vm.setQuery("ist")
+        advanceTimeBy(NavigationViewModel.SEARCH_DEBOUNCE_MS + 10)
+        s.answer("ist", "İstanbul")
+        advanceUntilIdle()
+        vm.setQuery("is")
+        assertEquals(null, vm.state.value.results)
+        vm.setQuery("")
+        advanceUntilIdle()
+        assertEquals(listOf("ist"), s.queries)
+        assertEquals(null, vm.state.value.results)
+    }
+
+    @Test fun turkishTextIsSentAsTyped() = runTest {
+        val s = GatedSearch()
+        val vm = vm(Routes(), emptyMap(), searchRepo = s)
+        vm.setQuery("  İstiklal   Caddesi ")
+        advanceTimeBy(NavigationViewModel.SEARCH_DEBOUNCE_MS + 10)
+        assertEquals(listOf("İstiklal Caddesi"), s.queries)
+    }
+
+    @Test fun searchErrorsMapToTheirOwnLine() {
+        assertEquals(com.innova.drive.ui.phone.R.string.phone_nav_err_quota, com.innova.drive.ui.phone.navigation.searchErrorRes(AppError.RateLimited(null)))
+        assertEquals(com.innova.drive.ui.phone.R.string.phone_nav_err_key, com.innova.drive.ui.phone.navigation.searchErrorRes(AppError.MissingApiKey(com.innova.drive.core.model.ApiService.TOMTOM_TRAFFIC)))
+        assertEquals(com.innova.drive.ui.phone.R.string.phone_nav_err_search, com.innova.drive.ui.phone.navigation.searchErrorRes(AppError.NoData))
+    }
 
     @Test fun routeArgsArePlannedOnce() = runTest {
         val routes = Routes()

@@ -44,4 +44,8 @@
     <string name="car_navi_voice_permission">Mikrofon iznini telefonda ver: INNOVA › Navigasyon › mikrofon</string>
     <string name="car_navi_voice_unavailable">Ses tanıma bu telefonda yok</string>
     <string name="car_navi_voice_retry">Anlaşılamadı, tekrar dene</string>
+    <string name="car_navi_open_media">Medyayı aç</string>
+    <string name="car_navi_media_next">Sonraki</string>
+    <string name="car_navi_search_failed">Arama yapılamadı</string>
+    <string name="car_navi_remaining">%1$s · %2$s</string>
 </resources>

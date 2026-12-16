@@ -8,6 +8,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.innova.drive.core.model.ExternalPlayback
@@ -165,7 +168,7 @@ class CarNavTest {
         rule.onNodeWithTag("navi_signpost", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithTag("navi_speed", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithTag("navi_progress", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithTag("media_bar_own").assertIsDisplayed()
+        rule.onNodeWithTag("navi_media_own").assertIsDisplayed()
         rule.onNodeWithTag("navi_stop").performClick()
         assertTrue(session.session.value == null)
     }
@@ -227,6 +230,123 @@ class CarNavTest {
         rule.onNodeWithTag("ext_transport").assertIsDisplayed()
         rule.onNodeWithContentDescription("Sonraki", useUnmergedTree = true).assertIsDisplayed()
         capture("spotify_short_800x300")
+    }
+
+    // ---------------- map-first layout: cards vs. Android Auto's "Menü" pill, the media card and each other
+
+    private val pill = androidx.compose.ui.unit.DpSize(228.dp, 76.dp)
+
+    private fun bounds(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true).getBoundsInRoot()
+
+    private fun overlaps(a: androidx.compose.ui.unit.DpRect, b: androidx.compose.ui.unit.DpRect) =
+        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+
+    /** Guidance with music playing and the host pill: no card under the pill, no card on another, all inside. */
+    private fun assertGuidanceLayout(name: String) {
+        val session = FakeNavigationSession(activeSession())
+        rule.setContent {
+            TestCarApp(
+                fakeDeps(navigation = FakeNavigationRepository(), navSession = session, secrets = FakeSecrets(), safety = FakeSafetyController(SafetyStates.moving)),
+                CarNavState(CarSection.NAV), FakePlayback(samplePlaying()), showStatusClock = false, topEndReserved = pill,
+            )
+        }
+        rule.waitForIdle()
+        val root = rule.onRoot().getBoundsInRoot()
+        val box = androidx.compose.ui.unit.DpRect(root.right - pill.width, root.top, root.right, root.top + pill.height)
+        val cards = listOf("navi_maneuver", "navi_eta", "navi_media_own", "navi_speed").associateWith { bounds(it) }
+        cards.forEach { (tag, r) ->
+            assertTrue("$name: $tag under the host pill", !overlaps(r, box))
+            assertTrue("$name: $tag outside the screen", r.left >= root.left && r.right <= root.right + 0.5.dp && r.bottom <= root.bottom + 0.5.dp)
+        }
+        val tags = cards.keys.toList()
+        for (i in tags.indices) for (j in i + 1 until tags.size) {
+            assertTrue("$name: ${tags[i]} overlaps ${tags[j]}", !overlaps(cards.getValue(tags[i]), cards.getValue(tags[j])))
+        }
+        capture("navi_active_pill_$name")
+    }
+
+    @Test @Config(qualifiers = "w800dp-h314dp-land-mdpi") fun guidanceLayout_800x314() = assertGuidanceLayout("800x314")
+    @Test @Config(qualifiers = "w800dp-h390dp-land-mdpi") fun guidanceLayout_800x390() = assertGuidanceLayout("800x390")
+    @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun guidanceLayout_800x480() = assertGuidanceLayout("800x480")
+    @Test @Config(qualifiers = "w700dp-h480dp-land-mdpi") fun guidanceLayout_cn7_700x480() = assertGuidanceLayout("700x480")
+    @Test @Config(qualifiers = "w1024dp-h600dp-land-mdpi") fun guidanceLayout_1024x600() = assertGuidanceLayout("1024x600")
+    @Test fun guidanceLayout_1280x720() = assertGuidanceLayout("1280x720")
+    @Test @Config(qualifiers = "w1920dp-h720dp-land-mdpi") fun guidanceLayout_1920x720() = assertGuidanceLayout("1920x720")
+    @Test @Config(qualifiers = "w2560dp-h720dp-land-mdpi") fun guidanceLayout_2560x720() = assertGuidanceLayout("2560x720")
+    @Test @Config(qualifiers = "w560dp-h480dp-land-mdpi") fun guidanceLayout_split_560x480() = assertGuidanceLayout("split_560x480")
+    @Test @Config(qualifiers = "w540dp-h960dp-port-mdpi") fun guidanceLayout_portrait_540x960() = assertGuidanceLayout("portrait_540x960")
+
+    @Test fun mediaCardOpensNowPlayingAndControlsPlayback() {
+        val nav = CarNavState(CarSection.NAV)
+        val playback = FakePlayback(samplePlaying())
+        rule.setContent {
+            TestCarApp(fakeDeps(navigation = FakeNavigationRepository(), navSession = FakeNavigationSession(activeSession()), secrets = FakeSecrets()), nav, playback)
+        }
+        rule.onNodeWithTag("navi_media_open", useUnmergedTree = true).performClick()
+        rule.waitForIdle()
+        assertEquals(CarSection.MEDIA, nav.section)
+        assertTrue(nav.nowPlayingOpen)
+    }
+
+    @Test fun noMediaCardWhenNothingPlays() {
+        show(CarNavState(CarSection.NAV), session = FakeNavigationSession(activeSession()))
+        rule.onNodeWithTag("navi_maneuver").assertIsDisplayed()
+        rule.onNodeWithTag("navi_media_own").assertDoesNotExist()
+        rule.onNodeWithTag("navi_media_external").assertDoesNotExist()
+    }
+
+    @Test fun mapFirstScreenHasNoStatusRowTitle() {
+        show(CarNavState(CarSection.NAV), session = FakeNavigationSession(activeSession()))
+        // No status row: the maneuver card floats at the top edge of the map.
+        assertTrue(bounds("navi_maneuver").top <= 16.dp)
+    }
+
+    @Test fun editedQueryHidesOldResults() {
+        val search = FakePlaceSearch(listOf(SearchResult("a", "Örnek Caddesi", "Kadıköy", CarNavData.destination, 2_000.0, false)))
+        show(CarNavState(CarSection.NAV), search = search)
+        rule.onNodeWithTag("navi_search").performClick()
+        "örnek".forEach { c -> rule.onNodeWithText(c.toString(), useUnmergedTree = true).performClick() }
+        rule.onNodeWithText("Ara", useUnmergedTree = true).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("navi_result_a").assertIsDisplayed()
+        // Back to the keyboard, one more letter, keyboard hidden without "Ara": the old result must not stay listed.
+        rule.onNodeWithTag("navi_search").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("k", useUnmergedTree = true).performClick()
+        rule.onNodeWithContentDescription("Klavyeyi kapat", useUnmergedTree = true).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("navi_result_a").assertDoesNotExist()
+        rule.onNodeWithTag("navi_home").assertIsDisplayed()
+    }
+
+    @Test fun oneLetterSearchKeepsKeyboardOpen() {
+        val search = FakePlaceSearch()
+        show(CarNavState(CarSection.NAV), search = search)
+        rule.onNodeWithTag("navi_search").performClick()
+        rule.onNodeWithText("k", useUnmergedTree = true).performClick()
+        rule.onNodeWithText("Ara", useUnmergedTree = true).performClick()
+        rule.waitForIdle()
+        assertTrue(search.queries.isEmpty())
+        rule.onNodeWithText("Ara", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun shot_pick_800() {
+        show(CarNavState(CarSection.NAV), session = FakeNavigationSession(recentList = listOf(CarNavData.dest)), playing = true)
+        capture("navi_pick_800x480")
+    }
+
+    @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun shot_preview_800() {
+        show(CarNavState(CarSection.NAV), playing = true)
+        rule.onNodeWithTag("navi_home").performClick()
+        rule.waitForIdle()
+        capture("navi_preview_800x480")
+    }
+
+    @Test @Config(qualifiers = "w560dp-h480dp-land-mdpi") fun shot_preview_split() {
+        show(CarNavState(CarSection.NAV), playing = true)
+        rule.onNodeWithTag("navi_home").performClick()
+        rule.waitForIdle()
+        capture("navi_preview_split_560x480")
     }
 
     // ---------------- screenshots

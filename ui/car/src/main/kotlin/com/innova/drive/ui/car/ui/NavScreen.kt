@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -92,15 +94,16 @@ internal val LocalCarMap = staticCompositionLocalOf<@Composable (MapModel, Modif
         val m = model
         if (Build.FINGERPRINT == "robolectric") RouteSketch(m, modifier) else InnovaMap(
             m, onLongPress = {}, modifier = modifier, textureMode = true,
-            carSurfaceGestures = true, capturesScroll = m.follow || m.routes.isNotEmpty(),
+            carSurfaceGestures = true, capturesScroll = m.follow || m.routes.isNotEmpty(), recenterAboveInsets = true,
         )
     }
 }
 
 /**
  * Car navigation (TomTom): pick (search / favourites / recents) → route preview with alternatives → guidance.
- * Guidance layout: map beside a panel with the maneuver, ETA and the media controls ("navi one side, media the other");
- * narrow frames (Android Auto split screen, 800×480) stack the panel over the map instead.
+ * Map-first, like Android Auto's split view: the map fills the content area and everything else floats over it
+ * ([navOverlay]): maneuver card top-start, ETA strip bottom, a small media card in the bottom-end corner. Narrow
+ * windows (split screen, portrait) stack the cards along the top and bottom edges instead.
  */
 @Composable
 internal fun NavScreen(holders: CarStateHolders, playback: CarPlayback, nav: CarNavState) {
@@ -116,9 +119,9 @@ internal fun NavScreen(holders: CarStateHolders, playback: CarPlayback, nav: Car
         s != null -> ActiveGuidance(s, state, holders, playback, nav)
         key == false -> NavMessage(stringResource(R.string.car_navi_key_title), stringResource(R.string.car_navi_key_body), onRetry = state::refresh)
         else -> when (val p = phase) {
-            CarNavPhase.Pick -> PickDestination(state, holders)
+            CarNavPhase.Pick -> PickDestination(state, holders, playback, nav)
             is CarNavPhase.Planning -> NavMessage(p.destination.name, stringResource(R.string.car_navi_planning), loading = true)
-            is CarNavPhase.Preview -> RoutePreview(p, state)
+            is CarNavPhase.Preview -> RoutePreview(p, state, holders, playback, nav)
             is CarNavPhase.Failed -> NavMessage(
                 stringResource(navErrorText(p.error)),
                 p.destination?.name,
@@ -158,7 +161,7 @@ private fun NavMessage(title: String, body: String?, loading: Boolean = false, o
 // ---------------- Pick ----------------
 
 @Composable
-private fun PickDestination(state: NavScreenState, holders: CarStateHolders) {
+private fun PickDestination(state: NavScreenState, holders: CarStateHolders, playback: CarPlayback, nav: CarNavState) {
     val search by state.searchState.collectAsState()
     val favorites by state.favorites.collectAsState()
     val recents by state.recents.collectAsState()
@@ -171,12 +174,16 @@ private fun PickDestination(state: NavScreenState, holders: CarStateHolders) {
     val homeName = stringResource(R.string.car_navi_home)
     val workName = stringResource(R.string.car_navi_work)
     val layout = LocalCarLayout.current
+    val topEnd = LocalTopEndBox.current
+    val hasMedia = rememberHasAnyMedia(playback, holders.externalMedia)
+    val mediaHeight = mediaCardTouch() + 8.dp
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= 700.dp && !layout.portraitish
+        val ov = navOverlay(maxWidth, maxHeight, topEnd, InnovaTheme.sizes.compact, mediaHeight, hasMedia)
+        val withMap = ov.wide && maxWidth >= 640.dp && !layout.portraitish
         val shortFrame = maxHeight < 420.dp
-        Row(Modifier.fillMaxSize().padding(ScreenPadding), horizontalArrangement = Arrangement.spacedBy(GroupGap)) {
-            Column(Modifier.weight(if (wide) 0.48f else 1f).fillMaxHeight()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+        val list: @Composable (Modifier, Modifier) -> Unit = { m, searchRow ->
+            Column(m) {
+                Row(searchRow, verticalAlignment = Alignment.CenterVertically) {
                     CarSearchField(
                         value = search.query,
                         hint = stringResource(R.string.car_navi_search_hint),
@@ -191,12 +198,12 @@ private fun PickDestination(state: NavScreenState, holders: CarStateHolders) {
                     VoiceSearchButton(state)
                 }
                 Spacer(Modifier.height(InnovaTheme.spacing.s))
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("navi_pick_list"), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     val results = search.results
                     when {
-                        search.loading -> item { BlockLine(stringResource(R.string.car_navi_searching)) }
-                        search.error != null -> item { BlockLine(stringResource(navErrorText(search.error!!))) }
-                        results != null && results.isEmpty() -> item { BlockLine(stringResource(R.string.car_navi_no_results)) }
+                        search.loading -> item(key = "searching") { BlockLine(stringResource(R.string.car_navi_searching)) }
+                        search.error != null -> item(key = "search_error") { BlockLine(stringResource(searchErrorText(search.error!!))) }
+                        results != null && results.isEmpty() -> item(key = "no_results") { BlockLine(stringResource(R.string.car_navi_no_results)) }
                         results != null -> items(results, key = { "r" + it.id }) { r ->
                             ListRow(
                                 title = r.name,
@@ -222,20 +229,38 @@ private fun PickDestination(state: NavScreenState, holders: CarStateHolders) {
                             items(saved, key = { "saved" + it.id }) { p ->
                                 ListRow(p.name, subtitle = p.address, leading = { Icon(InnovaIcons.Bookmarked, null, tint = InnovaTheme.colors.textSecondary) }, onClick = { state.planTo(Destination(p.name, p.location, p.address)) }, modifier = Modifier.testTag("navi_saved_${p.id}"))
                             }
-                            if (recents.isNotEmpty()) item(key = "recents_label") { GroupLabel(stringResource(R.string.car_navi_recents)) }
-                            items(recents, key = { "rec" + it.location.latitude + it.location.longitude }) { d ->
+                            // One row per place: the same spot twice would also crash the list (duplicate keys).
+                            val recentRows = recents.distinctBy { it.location }
+                            if (recentRows.isNotEmpty()) item(key = "recents_label") { GroupLabel(stringResource(R.string.car_navi_recents)) }
+                            items(recentRows, key = { "rec" + it.location.latitude + "," + it.location.longitude }) { d ->
                                 ListRow(d.name, subtitle = d.address, leading = { Icon(InnovaIcons.History, null, tint = InnovaTheme.colors.textSecondary) }, onClick = { state.planTo(d) })
                             }
-                            if (favorites.isEmpty() && recents.isEmpty() && saved.isEmpty()) item { BlockLine(stringResource(R.string.car_navi_empty)) }
+                            if (favorites.isEmpty() && recents.isEmpty() && saved.isEmpty()) item(key = "empty") { BlockLine(stringResource(R.string.car_navi_empty)) }
                         }
                     }
                 }
             }
-            if (wide) {
-                Box(Modifier.weight(0.52f).fillMaxHeight().clip(RoundedCornerShape(InnovaTheme.shapes.small))) {
-                    LocalCarMap.current(state.look(MapModel(here, null, insets = MapInsets.PANEL_BESIDE)), Modifier.fillMaxSize())
-                }
+        }
+        if (withMap) {
+            val w = maxWidth.value
+            val model = state.look(MapModel(here, null, insets = MapInsets((ov.panelWidth + ov.margin * 2).value / w, 0.1f, 0.06f, 0.1f)))
+            LocalCarMap.current(model, Modifier.fillMaxSize())
+            list(
+                Modifier
+                    .padding(start = ov.margin, top = ov.cardTop, bottom = ov.margin)
+                    .width(ov.panelWidth)
+                    .fillMaxHeight()
+                    .mapPanel()
+                    .padding(InnovaTheme.spacing.m)
+                    .testTag("navi_pick_panel"),
+                Modifier,
+            )
+            if (ov.mediaBesidePanel(maxWidth)) {
+                NavMediaCard(playback, holders.externalMedia, onOpen = openMediaAction(playback, nav), modifier = Modifier.align(Alignment.BottomEnd).padding(ov.margin).width(ov.mediaWidth))
             }
+        } else {
+            // Narrow / split windows: the list is the screen; the search row ends before the host's top-end box.
+            list(Modifier.fillMaxSize().padding(ScreenPadding), Modifier.padding(end = if (topEnd.height > 0.dp) topEnd.width else 0.dp))
         }
         if (typing && canType) {
             Box(Modifier.fillMaxSize().background(InnovaTheme.colors.background).padding(ScreenPadding), contentAlignment = Alignment.BottomCenter) {
@@ -246,8 +271,8 @@ private fun PickDestination(state: NavScreenState, holders: CarStateHolders) {
                         onText = { state.setQuery(search.query + it) },
                         onBackspace = { state.setQuery(search.query.dropLast(1)) },
                         onSubmit = {
-                            typing = false
-                            state.runSearch()
+                            // Too short to search: the keyboard stays open instead of closing on nothing.
+                            if (state.runSearch()) typing = false
                         },
                         onHide = { typing = false },
                         submitLabel = stringResource(R.string.car_navi_search_go),
@@ -257,6 +282,25 @@ private fun PickDestination(state: NavScreenState, holders: CarStateHolders) {
             }
         }
     }
+}
+
+/** Search errors: the key / quota / network lines are shared with routing; anything else is "Arama yapılamadı". */
+private fun searchErrorText(e: AppError): Int = when (e) {
+    is AppError.MissingApiKey, is AppError.InvalidApiKey, is AppError.RateLimited, AppError.NoNetwork, AppError.Timeout,
+    AppError.LocationUnavailable, is AppError.PermissionDenied -> navErrorText(e)
+    else -> R.string.car_navi_search_failed
+}
+
+/** Media card tap: our own item → Now Playing; another app's session (Spotify & co.) → its tab. */
+private fun openMediaAction(playback: CarPlayback, nav: CarNavState): () -> Unit = {
+    if (playback.state.value.hasMedia) nav.openNowPlaying() else { nav.open(CarSection.MEDIA); nav.mediaTab = MediaTab.SPOTIFY }
+}
+
+/** Pick / preview panels over the map: theme background (legible in day and night), hairline edge, 16 dp corners. */
+@Composable
+private fun Modifier.mapPanel(): Modifier {
+    val c = InnovaTheme.colors
+    return this.clip(MapCardShape).background(c.background.copy(alpha = 0.95f), MapCardShape).border(1.dp, c.outline, MapCardShape)
 }
 
 // ---------------- Preview ----------------
@@ -360,15 +404,28 @@ private fun StopPickerView(p: StopPicker, state: NavScreenState) {
 }
 
 @Composable
-private fun RoutePreview(p: CarNavPhase.Preview, state: NavScreenState) {
+private fun RoutePreview(p: CarNavPhase.Preview, state: NavScreenState, holders: CarStateHolders, playback: CarPlayback, nav: CarNavState) {
     val here by state.here.collectAsState()
     val zone = remember { ZoneId.systemDefault() }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= 640.dp
-        val model = state.look(MapModel(here, null, p.plan.routes, p.selected, p.destination.location, insets = MapInsets.PANEL_BESIDE, stops = p.stops.map { it.location }))
-        val panel: @Composable (Modifier) -> Unit = { m ->
-            Column(m.glassPanel().padding(InnovaTheme.spacing.l), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
-                Text(p.destination.name, style = InnovaTheme.typography.title, color = InnovaTheme.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val topEnd = LocalTopEndBox.current
+    val hasMedia = rememberHasAnyMedia(playback, holders.externalMedia)
+    val mediaHeight = mediaCardTouch() + 8.dp
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("navi_preview")) {
+        val ov = navOverlay(maxWidth, maxHeight, topEnd, InnovaTheme.sizes.compact, mediaHeight, hasMedia)
+        val panelHeight = maxHeight * 0.58f
+        val model = state.look(
+            MapModel(here, null, p.plan.routes, p.selected, p.destination.location, insets = ov.previewInsets(maxWidth, maxHeight, panelHeight), stops = p.stops.map { it.location }),
+        )
+        LocalCarMap.current(model, Modifier.fillMaxSize())
+        val panelModifier = if (ov.wide) {
+            Modifier.padding(start = ov.margin, top = ov.cardTop, bottom = ov.margin).width(ov.panelWidth).fillMaxHeight()
+        } else {
+            Modifier.align(Alignment.BottomCenter).padding(ov.margin).fillMaxWidth().height(panelHeight)
+        }
+        Column(panelModifier.mapPanel().padding(InnovaTheme.spacing.m).testTag("navi_preview_panel"), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
+            Text(p.destination.name, style = InnovaTheme.typography.title, color = InnovaTheme.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Routes, facts and stops scroll; the actions stay pinned at the bottom of the panel.
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xs)) {
                 p.plan.routes.forEachIndexed { i, r -> RouteRow(i, r, i == p.selected) { state.selectRoute(i) } }
                 val r = p.route
                 val facts = buildList {
@@ -385,24 +442,15 @@ private fun RoutePreview(p: CarNavPhase.Preview, state: NavScreenState) {
                         InnovaIconButton(InnovaIcons.Close, stringResource(R.string.car_navi_remove_stop), { state.removeStop(i) })
                     }
                 }
-                Spacer(Modifier.weight(1f, fill = false))
-                Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m)) {
-                    PrimaryButton(stringResource(R.string.car_navi_start), state::start, Modifier.weight(1f).testTag("navi_start"), icon = InnovaIcons.Navigate)
-                    InnovaIconButton(InnovaIcons.AddStop, stringResource(R.string.car_navi_add_stop), state::openStopPicker, modifier = Modifier.testTag("navi_add_stop"))
-                    SecondaryButton(stringResource(R.string.car_navi_back), state::back)
-                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s), verticalAlignment = Alignment.CenterVertically) {
+                PrimaryButton(stringResource(R.string.car_navi_start), state::start, Modifier.weight(1f).testTag("navi_start"), icon = InnovaIcons.Navigate)
+                InnovaIconButton(InnovaIcons.AddStop, stringResource(R.string.car_navi_add_stop), state::openStopPicker, modifier = Modifier.testTag("navi_add_stop"))
+                InnovaIconButton(InnovaIcons.Close, stringResource(R.string.car_navi_back), state::back, modifier = Modifier.testTag("navi_preview_back"))
             }
         }
-        if (wide) {
-            Row(Modifier.fillMaxSize().padding(ScreenPadding), horizontalArrangement = Arrangement.spacedBy(GroupGap)) {
-                Box(Modifier.weight(0.58f).fillMaxHeight().clip(RoundedCornerShape(InnovaTheme.shapes.small))) { LocalCarMap.current(model, Modifier.fillMaxSize()) }
-                panel(Modifier.weight(0.42f).fillMaxHeight())
-            }
-        } else {
-            Column(Modifier.fillMaxSize().padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
-                Box(Modifier.weight(0.4f).fillMaxWidth().clip(RoundedCornerShape(InnovaTheme.shapes.small))) { LocalCarMap.current(model, Modifier.fillMaxSize()) }
-                panel(Modifier.weight(0.6f).fillMaxWidth())
-            }
+        if (ov.mediaBesidePanel(maxWidth)) {
+            NavMediaCard(playback, holders.externalMedia, onOpen = openMediaAction(playback, nav), modifier = Modifier.align(Alignment.BottomEnd).padding(ov.margin).width(ov.mediaWidth))
         }
     }
 }
@@ -425,45 +473,60 @@ private fun RouteRow(index: Int, r: Route, selected: Boolean, onClick: () -> Uni
 @Composable
 private fun ActiveGuidance(s: NavSession, state: NavScreenState, holders: CarStateHolders, playback: CarPlayback, nav: CarNavState) {
     val p = s.progress
-    val model = state.look(
-        MapModel(
-            s.position, s.headingDegrees, listOf(s.route), 0, s.destination.location,
-            follow = !s.arrived, insets = MapInsets.PANEL_BESIDE,
-            progressMeters = p?.alongMeters, nextManeuver = p?.next, distanceToNextMeters = p?.distanceToNextMeters, speedKmh = s.speedKmh,
-            stops = s.stops.map { it.location },
-        ),
-    )
-    val openMedia = { nav.open(CarSection.MEDIA) }
+    val topEnd = LocalTopEndBox.current
+    val hasMedia = rememberHasAnyMedia(playback, holders.externalMedia)
+    val mediaHeight = mediaCardTouch() + 8.dp
     BoxWithConstraints(Modifier.fillMaxSize().testTag("navi_active")) {
-        // Side by side when the frame is wide enough for a usable map and a panel; otherwise stacked (split screen).
-        val sideBySide = maxWidth >= 640.dp && maxWidth / maxHeight >= 1.3f
-        val tallPanel = maxHeight >= 480.dp
-        val roomForMedia = maxHeight >= 300.dp
-        val speedSize = if (tallPanel) 64.dp else 52.dp
-        if (sideBySide) {
-            Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(0.6f).fillMaxHeight().clip(RoundedCornerShape(InnovaTheme.shapes.small))) {
-                    LocalCarMap.current(model, Modifier.fillMaxSize())
-                    SpeedCluster(s, Modifier.align(Alignment.BottomStart).padding(12.dp), speedSize)
-                }
-                Column(Modifier.weight(0.4f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ManeuverCard(s, Modifier.fillMaxWidth(), large = tallPanel)
-                    EtaRow(s, state, Modifier.fillMaxWidth())
-                    Spacer(Modifier.weight(1f))
-                    MediaBar(playback, holders.externalMedia, onOpen = openMedia, height = if (tallPanel) 84.dp else 64.dp)
-                }
+        val ov = navOverlay(maxWidth, maxHeight, topEnd, InnovaTheme.sizes.compact, mediaHeight, hasMedia)
+        val compactCard = !ov.wide || maxHeight < 420.dp
+        val large = ov.wide && maxHeight >= 480.dp && ov.cardWidth >= 360.dp
+        val speedSize = when {
+            large -> 64.dp
+            ov.wide -> 52.dp
+            else -> 44.dp
+        }
+        // Estimated card heights for the camera's free area (the camera only needs them roughly).
+        val cardHeight = (if (compactCard) 84.dp else if (large) 168.dp else 136.dp) + speedSize + 8.dp
+        val etaHeight = if (InnovaTheme.sizes.compact) 72.dp else 88.dp
+        val model = state.look(
+            MapModel(
+                s.position, s.headingDegrees, listOf(s.route), 0, s.destination.location,
+                follow = !s.arrived, insets = ov.guidanceInsets(maxWidth, maxHeight, cardHeight, etaHeight),
+                progressMeters = p?.alongMeters, nextManeuver = p?.next, distanceToNextMeters = p?.distanceToNextMeters, speedKmh = s.speedKmh,
+                stops = s.stops.map { it.location },
+            ),
+        )
+        LocalCarMap.current(model, Modifier.fillMaxSize())
+        // Short wide frames: the speed signs sit beside the maneuver card (top row) so the start column stays clear of
+        // the ETA strip; everywhere else they hang below the card.
+        val speedWidth = speedSize * 2 + 8.dp
+        val roomBeside = maxWidth - topEnd.width - ov.margin * 3 - ov.cardWidth
+        val speedBeside = ov.wide && maxHeight < 480.dp && roomBeside >= speedWidth
+        if (speedBeside) {
+            Row(Modifier.padding(start = ov.margin, top = ov.cardTop), horizontalArrangement = Arrangement.spacedBy(ov.margin)) {
+                ManeuverCard(s, Modifier.width(ov.cardWidth), compact = compactCard, large = large)
+                SpeedCluster(s, Modifier, speedSize)
             }
         } else {
-            Box(Modifier.fillMaxSize()) {
-                LocalCarMap.current(model.copy(insets = MapInsets(0.08f, 0.3f, 0.08f, 0.3f)), Modifier.fillMaxSize())
-                Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(8.dp)) {
-                    ManeuverCard(s, Modifier.fillMaxWidth(), compact = true)
-                    SpeedCluster(s, Modifier.padding(top = 6.dp), 44.dp)
-                }
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    EtaRow(s, state, Modifier.fillMaxWidth())
-                    if (roomForMedia) MediaBar(playback, holders.externalMedia, onOpen = openMedia, height = 56.dp)
-                }
+            Column(Modifier.padding(start = ov.margin, top = ov.cardTop).width(ov.cardWidth)) {
+                ManeuverCard(s, Modifier.fillMaxWidth(), compact = compactCard, large = large)
+                SpeedCluster(s, Modifier.padding(top = 8.dp), speedSize)
+            }
+        }
+        val openMedia = openMediaAction(playback, nav)
+        if (ov.wide && !ov.mediaAboveEta) {
+            EtaRow(s, state, Modifier.align(Alignment.BottomStart).padding(ov.margin).width(ov.etaWidth))
+            if (ov.hasMedia) {
+                NavMediaCard(playback, holders.externalMedia, onOpen = openMedia, modifier = Modifier.align(Alignment.BottomEnd).padding(ov.margin).width(ov.mediaWidth))
+            }
+        } else {
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(ov.margin),
+                verticalArrangement = Arrangement.spacedBy(ov.margin),
+                horizontalAlignment = Alignment.End,
+            ) {
+                if (ov.hasMedia) NavMediaCard(playback, holders.externalMedia, onOpen = openMedia, modifier = Modifier.width(ov.mediaWidth))
+                EtaRow(s, state, if (ov.wide) Modifier.width(ov.etaWidth).align(Alignment.Start) else Modifier.fillMaxWidth())
             }
         }
     }
@@ -490,13 +553,7 @@ private fun ManeuverCard(s: NavSession, modifier: Modifier, compact: Boolean = f
         large -> 84.dp
         else -> 64.dp
     }
-    Column(
-        modifier
-            .clip(RoundedCornerShape(InnovaTheme.shapes.small))
-            .background(GuidancePanel)
-            .border(1.dp, GuidanceColors.panelStroke, RoundedCornerShape(InnovaTheme.shapes.small))
-            .testTag("navi_maneuver"),
-    ) {
+    Column(modifier.mapCard().testTag("navi_maneuver")) {
         Row(Modifier.padding(if (compact) 10.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
             ManeuverGlyph(next, Modifier.size(glyph))
             Spacer(Modifier.width(if (compact) 10.dp else 14.dp))
@@ -551,13 +608,7 @@ private fun ManeuverCard(s: NavSession, modifier: Modifier, compact: Boolean = f
 private fun EtaRow(s: NavSession, state: NavScreenState, modifier: Modifier) {
     val zone = remember { ZoneId.systemDefault() }
     val p = s.progress
-    Column(
-        modifier
-            .clip(RoundedCornerShape(InnovaTheme.shapes.small))
-            .background(GuidancePanel)
-            .border(1.dp, GuidanceColors.panelStroke, RoundedCornerShape(InnovaTheme.shapes.small))
-            .testTag("navi_eta"),
-    ) {
+    Column(modifier.mapCard().testTag("navi_eta")) {
         Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 val arrival = p?.arrival ?: s.route.arrival

@@ -299,6 +299,29 @@ Only `:ui:phone` changed (no core:design / ui:car edits).
   with the path on the map and a speed chart.
 - 🟡 None of this seen in the car yet; TomTom key not used in a real request from here.
 
+## Navigation map-first + 3D map look + search fixes (2026-12-16, UI/UX worktree)
+- ⬜ not verified on the car (Robolectric layout tests + MapLibre GL JS harness renders only).
+- Car Navigasyon is map-first (Android Auto split-view grammar): no status row, the map fills the content area in
+  pick (wide), preview and guidance; maneuver card top-start, ETA strip bottom-start, compact media card (art, title,
+  play/pause, next; tap → Now Playing / Spotify tab) bottom-end. Narrow / split / portrait: cards stack along top and
+  bottom; AA's "Menü" box (`topEndReserved`) is kept free (`LocalTopEndBox`, `navOverlay`). Camera keeps the car in
+  the free area right of the card column. Sizes tested: 800×314/390/480, 700×480, 1024×600, 1280×720, 1920×720,
+  2560×720, 560×480 split, 540×960 portrait (`CarNavTest.guidanceLayout_*`, `NavOverlayTest`).
+- Map: route drawn above roads + traffic-flow lines (it was under TomTom's traffic lines: the first symbol layer of
+  the Orbis style is a road-arrow layer), under 3D buildings; junction arrow above buildings, larger; 3D buildings
+  shaded by height + vertical gradient + style light (both themes); POI icons, house numbers, neighbourhood names and
+  jam pills hidden while guiding; tilt 58°, guidance zoom ≥ 15.5. Harness renders: docs/screenshots/map/.
+- Fixed: whole car frame content (incl. the map) was disposed and recreated whenever a sub-level opened/closed
+  (search results, preview, stop picker) — memoized back lambdas in conditional branches of CarFrame.
+- Search (car): results belong to the text (editing drops them), late answers for older queries dropped, clear cancels,
+  1-letter "Ara" keeps the keyboard, whitespace normalised, duplicate ids once, search errors no longer read "Rota
+  alınamadı". Phone: loading at once on new text (no stale list), same text = no request, error lines by kind.
+- Guidance on a real TomTom route (296 points, 26 instructions incl. U-turn + roundabout): instructions advance in
+  order, announced, arrival, reroute after 3 off-route fixes (`RealRouteGuidanceTest`).
+- Open (data owner): TomTom Search names Street results by the neighbourhood ("Kocatepe" for İstiklal Caddesi) —
+  real Orbis free-form addresses start with the neighbourhood; patch + real fixture prepared, not applied here.
+- Local: 1369 unit tests, 0 failures; `:app:assembleDebug` OK.
+
 ## Resume instructions (if the session is interrupted by usage limits)
 1. `git log --oneline -5`; `git worktree list` — agent worktrees under `.claude/worktrees/agent-*` hold wave-1 work
    (Android Auto: :media/:car/:core:safety · Backend: core:network/settings/location + data:fuel/weather/traffic/places/trip/radio ·
