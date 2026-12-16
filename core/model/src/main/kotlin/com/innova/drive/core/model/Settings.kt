@@ -61,7 +61,7 @@ enum class NavRouteType(val tomtom: String) { FAST("fast"), SHORT("short"), EFFI
 enum class NavMapTheme { AUTO, DARK, LIGHT }
 
 /** Keys for secrets kept encrypted with Android Keystore. Never logged. */
-enum class SecretKey { TOMTOM_API_KEY, YOUTUBE_API_KEY, SPOTIFY_CLIENT_ID }
+enum class SecretKey { TOMTOM_API_KEY, YOUTUBE_API_KEY, SPOTIFY_CLIENT_ID, YANDEX_API_KEY }
 
 interface SettingsRepository {
     val settings: kotlinx.coroutines.flow.Flow<AppSettings>
