@@ -58,6 +58,11 @@ data class InnovaColors(
     val signRed: Color = Color(0xFFD7262E),
     val signFace: Color = Color(0xFFFFFFFF),
     val signInk: Color = Color(0xFF111111),
+    /**
+     * Canvas behind video (letter-/pillar-box bars, full-screen TV / YouTube). Pure black in day and night: a lit
+     * frame around a picture reads as a grey border, never as part of the picture.
+     */
+    val videoCanvas: Color = Color(0xFF000000),
 )
 
 val DarkInnovaColors = InnovaColors(

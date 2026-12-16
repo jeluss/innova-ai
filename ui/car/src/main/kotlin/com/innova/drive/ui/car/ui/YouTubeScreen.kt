@@ -48,7 +48,9 @@ import com.innova.drive.core.model.SafetyController
 import com.innova.drive.core.model.YouTubeVideo
 import com.innova.drive.ui.car.R
 import com.innova.drive.ui.car.playback.CarPlayback
+import com.innova.drive.ui.car.state.VideoScale
 import com.innova.drive.ui.car.state.YouTubeScreenState
+import androidx.activity.compose.BackHandler
 import com.innova.drive.ui.car.state.videoLockReason
 
 /**
@@ -243,11 +245,22 @@ private fun YouTubePlayerPane(state: YouTubeScreenState, video: YouTubeVideo, sa
     val isFav = favorites.orEmpty().any { it.videoId == video.videoId }
     var start by remember(video.videoId) { mutableStateOf<Float?>(null) }
     var error by remember(video.videoId) { mutableStateOf(false) }
+    // Full screen like TV: black canvas, picture as large as it fits, only an exit control. Back leaves it first.
+    var fullscreen by remember(video.videoId) { mutableStateOf(false) }
     LaunchedEffect(video.videoId) { start = state.startPosition(video.videoId) }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
+    BackHandler(enabled = fullscreen) { fullscreen = false }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (fullscreen) 0.dp else InnovaTheme.spacing.s)) {
         VideoGate(safety, Modifier.weight(1f).fillMaxWidth()) {
+            // Only while the gate is open: the request (and with it the chrome-less frame) ends when the car moves.
+            RequestImmersive(fullscreen)
             val s = start
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(if (fullscreen) Modifier.background(colors.videoCanvas) else Modifier)
+                    .testTag("yt_player_area"),
+                contentAlignment = Alignment.Center,
+            ) {
                 // 16:9 box that fits both ways: full height on wide screens, full width on narrow ones (split screen).
                 when {
                     error -> EmptyView(stringResource(R.string.car_yt_error), icon = InnovaIcons.Error)
@@ -257,24 +270,42 @@ private fun YouTubePlayerPane(state: YouTubeScreenState, video: YouTubeVideo, sa
                         onStart = playback::pause,
                         onProgress = { sec -> state.onProgress(video, sec) },
                         onError = { error = true },
-                        modifier = Modifier.fitAspect(16f / 9f),
+                        rounded = !fullscreen,
+                        modifier = Modifier.videoFrame(DefaultVideoAspect, VideoScale.FIT),
+                    )
+                }
+                if (fullscreen) {
+                    FloatingControl(
+                        InnovaIcons.FullscreenExit,
+                        stringResource(R.string.car_yt_fullscreen_exit),
+                        onClick = { fullscreen = false },
+                        modifier = Modifier.align(Alignment.TopStart).testTag("yt_fullscreen_exit"),
                     )
                 }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(video.title, style = type.titleSmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(video.channelTitle, style = type.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (!fullscreen) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(video.title, style = type.titleSmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(video.channelTitle, style = type.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                InnovaIconButton(
+                    icon = if (isFav) InnovaIcons.Favorite else InnovaIcons.FavoriteBorder,
+                    contentDescription = stringResource(if (isFav) R.string.car_favorite_remove else R.string.car_favorite_add),
+                    onClick = { state.toggleFavorite(video) },
+                    selected = isFav,
+                )
+                InnovaIconButton(
+                    icon = InnovaIcons.Fullscreen,
+                    contentDescription = stringResource(R.string.car_yt_fullscreen),
+                    onClick = { fullscreen = true },
+                    enabled = !error && start != null,
+                    modifier = Modifier.testTag("yt_fullscreen"),
+                )
+                Spacer(Modifier.width(InnovaTheme.spacing.s))
+                SecondaryButton(stringResource(R.string.car_yt_close), onClick = state::closePlayer, icon = InnovaIcons.Close)
             }
-            InnovaIconButton(
-                icon = if (isFav) InnovaIcons.Favorite else InnovaIcons.FavoriteBorder,
-                contentDescription = stringResource(if (isFav) R.string.car_favorite_remove else R.string.car_favorite_add),
-                onClick = { state.toggleFavorite(video) },
-                selected = isFav,
-            )
-            Spacer(Modifier.width(InnovaTheme.spacing.s))
-            SecondaryButton(stringResource(R.string.car_yt_close), onClick = state::closePlayer, icon = InnovaIcons.Close)
         }
     }
 }

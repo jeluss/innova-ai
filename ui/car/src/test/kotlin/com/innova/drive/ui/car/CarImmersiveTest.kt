@@ -102,6 +102,11 @@ class CarImmersiveTest {
         }
         rule.waitForIdle()
         assertTrue(tagExists("yt_kiosk"))
+        // The kiosk starts with its own search panel on YouTube's home page: Back closes that first.
+        assertTrue(tagExists("yt_kiosk_search_panel"))
+        rule.runOnUiThread { owner!!.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+        assertTrue(nav.youtubeKiosk)
         rule.runOnUiThread { owner!!.onBackPressedDispatcher.onBackPressed() }
         rule.waitForIdle()
         assertFalse(nav.youtubeKiosk)

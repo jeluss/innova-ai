@@ -21,6 +21,8 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
+import androidx.compose.material.icons.outlined.FitScreen
+import androidx.compose.material.icons.outlined.ZoomOutMap
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Air
@@ -179,6 +181,10 @@ object InnovaIcons {
     val AllApps: ImageVector get() = Icons.Outlined.Apps
     val Fullscreen: ImageVector get() = Icons.Outlined.Fullscreen
     val FullscreenExit: ImageVector get() = Icons.Outlined.FullscreenExit
+    /** Video scaling: whole picture inside the screen (bars allowed). */
+    val VideoFit: ImageVector get() = Icons.Outlined.FitScreen
+    /** Video scaling: picture fills the screen (edges cropped). */
+    val VideoFill: ImageVector get() = Icons.Outlined.ZoomOutMap
     val ChannelUp: ImageVector get() = Icons.Outlined.KeyboardArrowUp
     val ChannelDown: ImageVector get() = Icons.Outlined.KeyboardArrowDown
 

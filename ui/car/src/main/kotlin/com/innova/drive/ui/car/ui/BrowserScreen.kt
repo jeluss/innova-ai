@@ -18,6 +18,11 @@ import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import com.innova.drive.core.design.theme.InnovaCompactTier
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -78,6 +83,8 @@ private fun BrowserContent(state: BrowserScreenState) {
     val url by state.url.collectAsState()
     val title by state.title.collectAsState()
     val bookmarks by state.bookmarks.collectAsState()
+    val webFullscreen by state.webFullscreen.collectAsState()
+    val videoFullscreen by state.videoFullscreen.collectAsState()
     var webView by remember { mutableStateOf<WebView?>(null) }
     var canBack by remember { mutableStateOf(false) }
     var canForward by remember { mutableStateOf(false) }
@@ -87,44 +94,47 @@ private fun BrowserContent(state: BrowserScreenState) {
     var showBookmarks by remember { mutableStateOf(false) }
     val bookmarked = bookmarks.any { it.url == url }
     val colors = InnovaTheme.colors
+    // Page or page video full screen: the frame drops its chrome too (when it supports the request). This content only
+    // exists behind the video gate, so the request ends the moment the car moves.
+    RequestImmersive(webFullscreen || videoFullscreen)
+    val chrome = !webFullscreen && !videoFullscreen
 
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xs)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            InnovaIconButton(InnovaIcons.Back, stringResource(R.string.car_browser_back), onClick = { webView?.goBack() }, enabled = canBack)
-            InnovaIconButton(InnovaIcons.Forward, stringResource(R.string.car_browser_forward), onClick = { webView?.goForward() }, enabled = canForward)
-            InnovaIconButton(InnovaIcons.Refresh, stringResource(R.string.car_browser_reload), onClick = { webView?.reload() })
-            InnovaIconButton(InnovaIcons.Home, stringResource(R.string.car_browser_home), onClick = state::goHome)
-            CarSearchField(
-                value = if (typing) query else displayUrl(url),
-                hint = stringResource(R.string.car_browser_address_hint),
-                onClick = {
+    Column(Modifier.fillMaxSize()) {
+        if (chrome) {
+            BrowserBar(
+                address = if (typing) query else displayUrl(url),
+                typing = typing,
+                canBack = canBack,
+                canForward = canForward,
+                loading = loading,
+                reloadEnabled = webView != null,
+                bookmarked = bookmarked,
+                bookmarksOpen = showBookmarks,
+                onBack = { webView?.goBack() },
+                onForward = { webView?.goForward() },
+                onReload = { webView?.reload() },
+                onHome = state::goHome,
+                onAddress = {
                     query = ""
                     showBookmarks = false
                     typing = true
                 },
-                active = typing,
-                onClear = if (typing) ({ query = "" }) else null,
-                modifier = Modifier.weight(1f).padding(horizontal = InnovaTheme.spacing.xs).testTag("browser_address"),
-            )
-            InnovaIconButton(
-                if (bookmarked) InnovaIcons.Bookmark else InnovaIcons.BookmarkBorder,
-                stringResource(if (bookmarked) R.string.car_browser_remove_bookmark else R.string.car_browser_add_bookmark),
-                onClick = { state.toggleBookmark(url, title) },
-                selected = bookmarked,
-            )
-            InnovaIconButton(
-                InnovaIcons.Star,
-                stringResource(R.string.car_browser_bookmarks),
-                onClick = {
+                onClearAddress = { query = "" },
+                onToggleBookmark = { state.toggleBookmark(url, title) },
+                onBookmarks = {
                     typing = false
                     showBookmarks = !showBookmarks
                 },
-                selected = showBookmarks,
-                modifier = Modifier.testTag("browser_bookmarks_toggle"),
+                onFullscreen = {
+                    typing = false
+                    showBookmarks = false
+                    state.setWebFullscreen(true)
+                },
             )
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            // The WebView stays composed under the keyboard / bookmark overlays so the page is not reloaded.
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            // The WebView stays composed under the keyboard / bookmark overlays and across full screen, so the page is
+            // never reloaded by the chrome changing around it.
             CarWebView(
                 state = state,
                 onView = { webView = it },
@@ -135,7 +145,7 @@ private fun BrowserContent(state: BrowserScreenState) {
                 onLoading = { loading = it },
                 modifier = Modifier.fillMaxSize(),
             )
-            if (loading && !typing && !showBookmarks) {
+            if (loading && chrome && !typing && !showBookmarks) {
                 InlineLoading(
                     text = stringResource(R.string.car_browser_loading),
                     modifier = Modifier
@@ -146,21 +156,24 @@ private fun BrowserContent(state: BrowserScreenState) {
                         .padding(InnovaTheme.spacing.s),
                 )
             }
-            if (typing) {
-                Box(Modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.BottomCenter) {
-                    CarKeyboard(
-                        onText = { query += it },
-                        onBackspace = { query = query.dropLast(1) },
-                        onSubmit = {
-                            typing = false
-                            state.openInput(query)
-                        },
-                        onHide = { typing = false },
-                        submitLabel = stringResource(R.string.car_browser_go),
-                    )
+            if (typing && chrome) {
+                // Short page areas get the compact keys, so the whole keyboard fits under the slim bar.
+                InnovaCompactTier(maxHeight < KeyboardRegularMinHeight) {
+                    Box(Modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.BottomCenter) {
+                        CarKeyboard(
+                            onText = { query += it },
+                            onBackspace = { query = query.dropLast(1) },
+                            onSubmit = {
+                                typing = false
+                                state.openInput(query)
+                            },
+                            onHide = { typing = false },
+                            submitLabel = stringResource(R.string.car_browser_go),
+                        )
+                    }
                 }
             }
-            if (showBookmarks) {
+            if (showBookmarks && chrome) {
                 Box(Modifier.fillMaxSize().background(colors.background).testTag("browser_bookmarks")) {
                     if (bookmarks.isEmpty()) {
                         EmptyView(stringResource(R.string.car_browser_no_bookmarks), icon = InnovaIcons.BookmarkBorder)
@@ -190,9 +203,106 @@ private fun BrowserContent(state: BrowserScreenState) {
                     }
                 }
             }
+            if (webFullscreen && !videoFullscreen) {
+                // The only control over a full-screen page: small, bottom-end (away from site headers and the host's
+                // top-end box). Back leaves full screen too.
+                FloatingControl(
+                    InnovaIcons.FullscreenExit,
+                    stringResource(R.string.car_browser_fullscreen_exit),
+                    onClick = state::exitFullscreen,
+                    visual = 44.dp,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(InnovaTheme.spacing.xs).testTag("browser_fullscreen_exit"),
+                )
+            }
         }
     }
 }
+
+/** Below this page height the on-screen keyboard uses compact (56 dp) keys. */
+private val KeyboardRegularMinHeight = 76.dp * 4 + 4.dp * 3 + 24.dp
+
+/**
+ * One slim row (compact-tier 56 dp targets): back, forward, reload, home, address, bookmark, bookmarks, full screen.
+ * Forward, home and the bookmark toggle drop out on narrow areas (split screen, portrait) so the address keeps a
+ * usable width.
+ */
+@Composable
+private fun BrowserBar(
+    address: String,
+    typing: Boolean,
+    canBack: Boolean,
+    canForward: Boolean,
+    loading: Boolean,
+    reloadEnabled: Boolean,
+    bookmarked: Boolean,
+    bookmarksOpen: Boolean,
+    onBack: () -> Unit,
+    onForward: () -> Unit,
+    onReload: () -> Unit,
+    onHome: () -> Unit,
+    onAddress: () -> Unit,
+    onClearAddress: () -> Unit,
+    onToggleBookmark: () -> Unit,
+    onBookmarks: () -> Unit,
+    onFullscreen: () -> Unit,
+) {
+    InnovaCompactTier(true) {
+        BoxWithConstraints(Modifier.fillMaxWidth().testTag("browser_bar")) {
+            val wide = maxWidth >= BrowserBarWide
+            val roomy = maxWidth >= BrowserBarRoomy
+            Row(Modifier.fillMaxWidth().height(InnovaTheme.sizes.minTouch), verticalAlignment = Alignment.CenterVertically) {
+                InnovaIconButton(InnovaIcons.Back, stringResource(R.string.car_browser_back), onClick = onBack, enabled = canBack)
+                if (roomy) InnovaIconButton(InnovaIcons.Forward, stringResource(R.string.car_browser_forward), onClick = onForward, enabled = canForward)
+                Box(contentAlignment = Alignment.Center) {
+                    InnovaIconButton(InnovaIcons.Refresh, stringResource(R.string.car_browser_reload), onClick = onReload, enabled = reloadEnabled)
+                    if (loading) {
+                        CircularProgressIndicator(
+                            Modifier.size(InnovaTheme.sizes.minTouch - 12.dp).testTag("browser_loading"),
+                            color = InnovaTheme.colors.primary,
+                            strokeWidth = 2.dp,
+                            trackColor = InnovaTheme.colors.primary.copy(alpha = 0f),
+                        )
+                    }
+                }
+                if (wide) InnovaIconButton(InnovaIcons.Home, stringResource(R.string.car_browser_home), onClick = onHome)
+                CarSearchField(
+                    value = address,
+                    hint = stringResource(R.string.car_browser_address_hint),
+                    onClick = onAddress,
+                    active = typing,
+                    onClear = if (typing) onClearAddress else null,
+                    modifier = Modifier.weight(1f).padding(horizontal = InnovaTheme.spacing.xs).testTag("browser_address"),
+                )
+                // Narrow bars (split screen, compact): the add-bookmark toggle gives its width to the address.
+                if (roomy) {
+                    InnovaIconButton(
+                        if (bookmarked) InnovaIcons.Bookmark else InnovaIcons.BookmarkBorder,
+                        stringResource(if (bookmarked) R.string.car_browser_remove_bookmark else R.string.car_browser_add_bookmark),
+                        onClick = onToggleBookmark,
+                        selected = bookmarked,
+                    )
+                }
+                InnovaIconButton(
+                    InnovaIcons.Star,
+                    stringResource(R.string.car_browser_bookmarks),
+                    onClick = onBookmarks,
+                    selected = bookmarksOpen,
+                    modifier = Modifier.testTag("browser_bookmarks_toggle"),
+                )
+                InnovaIconButton(
+                    InnovaIcons.Fullscreen,
+                    stringResource(R.string.car_browser_fullscreen),
+                    onClick = onFullscreen,
+                    modifier = Modifier.testTag("browser_fullscreen"),
+                )
+            }
+        }
+    }
+}
+
+/** Bar widths from which forward (roomy) and home (wide) are shown. */
+private val BrowserBarRoomy = 560.dp
+private val BrowserBarWide = 720.dp
 
 /** "m.youtube.com/watch…" — scheme dropped for a calmer address field. */
 internal fun displayUrl(url: String): String = url.removePrefix("https://").removePrefix("http://").removeSuffix("/")

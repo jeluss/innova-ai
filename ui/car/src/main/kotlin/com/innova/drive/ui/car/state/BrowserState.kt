@@ -40,6 +40,16 @@ object BrowserDefaults {
     /** Google search URL for free text typed into the address field. */
     fun searchUrl(query: String): String = "https://www.google.com/search?q=" + Uri.encode(query)
 
+    /** YouTube mobile results page for [query] (the kiosk's own search; the car has no system keyboard). */
+    fun youtubeSearchUrl(query: String): String = "https://m.youtube.com/results?search_query=" + Uri.encode(query)
+
+    /** Search URL of the site a browser state starts on: YouTube results for the kiosk, Google otherwise. */
+    fun searchUrlFor(home: String, query: String): String =
+        if (home == YOUTUBE_HOME) youtubeSearchUrl(query) else searchUrl(query)
+
+    /** Recent searches kept per browser state. */
+    const val MAX_RECENT_SEARCHES = 8
+
     /**
      * Address-field input → URL. "example.com" / "https://x" → https URL, anything with spaces or without a dot →
      * Google search. Only http/https are ever produced (no file:, content:, javascript:).
@@ -153,20 +163,61 @@ class BrowserScreenState(
     private val _title = MutableStateFlow<String?>(null)
     val title: StateFlow<String?> = _title.asStateFlow()
 
+    private val _videoFullscreen = MutableStateFlow(false)
+    /** A page video is in full screen (WebChromeClient custom view). */
+    val videoFullscreen: StateFlow<Boolean> = _videoFullscreen.asStateFlow()
+
+    private val _webFullscreen = MutableStateFlow(false)
+    /** The page itself is shown full screen (browser chrome hidden) by the user's choice. */
+    val webFullscreen: StateFlow<Boolean> = _webFullscreen.asStateFlow()
+
     private val _fullscreen = MutableStateFlow(false)
-    /** A page video is in full screen (WebChromeClient custom view); Back leaves it first. */
+    /** Any full-screen state ([videoFullscreen] or [webFullscreen]); Back ([exitFullscreen]) leaves it first. */
     val fullscreen: StateFlow<Boolean> = _fullscreen.asStateFlow()
     private var exitFullscreenAction: (() -> Unit)? = null
 
-    fun onFullscreenChanged(on: Boolean, exit: (() -> Unit)?) {
-        _fullscreen.value = on
-        exitFullscreenAction = if (on) exit else null
+    private val _recentSearches = MutableStateFlow<List<String>>(emptyList())
+    /** The user's own searches in this car session, newest first (no suggestions from anywhere else). */
+    val recentSearches: StateFlow<List<String>> = _recentSearches.asStateFlow()
+
+    private fun syncFullscreen() {
+        _fullscreen.value = _videoFullscreen.value || _webFullscreen.value
     }
 
+    fun onFullscreenChanged(on: Boolean, exit: (() -> Unit)?) {
+        _videoFullscreen.value = on
+        exitFullscreenAction = if (on) exit else null
+        syncFullscreen()
+    }
+
+    fun setWebFullscreen(on: Boolean) {
+        _webFullscreen.value = on
+        syncFullscreen()
+    }
+
+    /** One level out: a page video's full screen first, then the page full screen. */
     fun exitFullscreen() {
-        exitFullscreenAction?.invoke()
-        exitFullscreenAction = null
-        _fullscreen.value = false
+        if (_videoFullscreen.value) {
+            exitFullscreenAction?.invoke()
+            exitFullscreenAction = null
+            _videoFullscreen.value = false
+        } else {
+            _webFullscreen.value = false
+        }
+        syncFullscreen()
+    }
+
+    /** Searches [query] on the start site (YouTube results in the kiosk, Google otherwise) and remembers it. */
+    fun search(query: String) {
+        val q = query.trim().replace(Regex("\\s+"), " ")
+        if (q.isEmpty()) return
+        _recentSearches.value = (listOf(q) + _recentSearches.value.filterNot { it.equals(q, ignoreCase = true) })
+            .take(BrowserDefaults.MAX_RECENT_SEARCHES)
+        open(BrowserDefaults.searchUrlFor(home, q))
+    }
+
+    fun removeRecentSearch(query: String) {
+        _recentSearches.value = _recentSearches.value.filterNot { it == query }
     }
 
     fun open(url: String) {
