@@ -510,7 +510,12 @@ private fun setBuildings3d(style: Style, on: Boolean) {
     val vis = PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE)
     val own = style.layers.filterIsInstance<FillExtrusionLayer>()
     if (own.isNotEmpty()) {
-        own.forEach { it.setProperties(vis) }
+        own.forEach { layer ->
+            // TomTom ships "3D - Building" switched off twice: visibility none AND a literal `false` inside its "all"
+            // filter (verified on the Orbis style, 2026-12-16). Visibility alone never draws a building.
+            if (on) runCatching { layer.setFilter(buildings3dFilter()) }
+            layer.setProperties(vis)
+        }
         return
     }
     style.getLayer(LAYER_BUILDINGS)?.let { it.setProperties(vis); return }
@@ -540,6 +545,16 @@ private fun setBuildings3d(style: Style, on: Boolean) {
     val below = style.getLayer("innova-route-alt-casing")?.id
     if (below != null) style.addLayerBelow(layer, below) else style.addLayer(layer)
 }
+
+/**
+ * Filter for TomTom's "3D - Building" layer with its literal `false` switch removed. Same conditions the style ships
+ * (verified 2026-12-16): above-ground buildings, not split into parts, not marked as non-extruded.
+ */
+internal fun buildings3dFilter(): Expression = Expression.all(
+    Expression.neq(Expression.get("underground"), Expression.literal(true)),
+    Expression.neq(Expression.get("has_part"), Expression.literal(true)),
+    Expression.neq(Expression.get("extrude"), Expression.literal(false)),
+)
 
 private fun addImages(context: Context, style: Style) {
     val d = context.resources.displayMetrics.density

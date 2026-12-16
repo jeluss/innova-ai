@@ -1,0 +1,553 @@
+{
+ "routes": [
+  {
+   "summary": {
+    "lengthInMeters": 13731,
+    "travelDurationInSeconds": 2820,
+    "trafficDelayDurationInSeconds": 926,
+    "trafficLengthInMeters": 5584,
+    "departureDateTime": "2026-12-16T18:51:02+03:00",
+    "arrivalDateTime": "2026-12-16T19:38:02+03:00"
+   },
+   "legs": [
+    {
+     "summary": {
+      "lengthInMeters": 13731,
+      "travelDurationInSeconds": 2820,
+      "trafficDelayDurationInSeconds": 926,
+      "trafficLengthInMeters": 5584,
+      "departureDateTime": "2026-12-16T18:51:02+03:00",
+      "arrivalDateTime": "2026-12-16T19:38:02+03:00"
+     },
+     "path": {
+      "type": "LineString",
+      "coordinates": [
+       [
+        29.0300123,
+        40.9900249
+       ],
+       [
+        29.0301839,
+        40.9899768
+       ],
+       [
+        29.0307873,
+        40.9898105
+       ],
+       [
+        29.0315464,
+        40.9896174
+       ],
+       [
+        29.0315598,
+        40.9896147
+       ],
+       [
+        29.0315947,
+        40.9896067
+       ],
+       [
+        29.0319917,
+        40.9895208
+       ],
+       [
+        29.0322894,
+        40.9894189
+       ],
+       [
+        29.032394,
+        40.9893706
+       ],
+       [
+        29.0324959,
+        40.9893224
+       ],
+       [
+        29.0325817,
+        40.9892848
+       ],
+       [
+        29.0326327,
+        40.9892929
+       ],
+       [
+        29.0326649,
+        40.9893063
+       ],
+       [
+        29.0327024,
+        40.9893358
+       ],
+       [
+        29.0328473,
+        40.9894484
+       ],
+       [
+        29.032917,
+        40.9895021
+       ],
+       [
+        29.0329841,
+        40.989553
+       ],
+       [
+        29.0330726,
+        40.9896201
+       ],
+       [
+        29.0332147,
+        40.9897301
+       ],
+       [
+        29.0332228,
+        40.9897381
+       ],
+       [
+        29.0340409,
+        40.9902799
+       ],
+       [
+        29.034065,
+        40.990296
+       ],
+       [
+        29.0342152,
+        40.9903952
+       ],
+       [
+        29.0343547,
+        40.9904891
+       ],
+       [
+        29.0350199,
+        40.9909236
+       ],
+       [
+        29.0351298,
+        40.9909827
+       ],
+       [
+        29.0351593,
+        40.9909961
+       ],
+       [
+        29.0351808,
+        40.9910014
+       ],
+       [
+        29.035221,
+        40.9910095
+       ],
+       [
+        29.0352532,
+        40.9910095
+       ],
+       [
+        29.0354034,
+        40.9909558
+       ],
+       [
+        29.0356341,
+        40.9908512
+       ],
+       [
+        29.0357146,
+        40.990811
+       ],
+       [
+        29.0358996,
+        40.990701
+       ],
+       [
+        29.0359104,
+        40.990693
+       ],
+       [
+        29.0359667,
+        40.990642
+       ],
+       [
+        29.0359828,
+        40.9906179
+       ],
+       [
+        29.0359989,
+        40.9905964
+       ],
+       [
+        29.0360016,
+        40.9905455
+       ],
+       [
+        29.0360016,
+        40.9905401
+       ],
+       [
+        29.0359962,
+        40.9904596
+       ],
+       [
+        29.0359908,
+        40.9903926
+       ],
+       [
+        29.0359506,
+        40.9900519
+       ],
+       [
+        29.035905,
+        40.9899339
+       ],
+       [
+        29.0357146,
+        40.989494
+       ],
+       [
+        29.035669,
+        40.9892848
+       ],
+       [
+        29.0356797,
+        40.9891507
+       ],
+       [
+        29.0357226,
+        40.9890381
+       ],
+       [
+        29.0357843,
+        40.9889576
+       ],
+       [
+        29.0358192,
+        40.9889227
+       ],
+       [
+        29.0359533,
+        40.9888235
+       ],
+       [
+        29.0361276,
+        40.9887457
+       ],
+       [
+        29.0362778,
+        40.9887108
+       ],
+       [
+        29.0363288,
+        40.9887055
+       ],
+       [
+        29.0364817,
+        40.9887028
+       ],
+       [
+        29.0365246,
+        40.9887081
+       ],
+       [
+        29.0366533,
+        40.9887403
+       ],
+       [
+        29.0367097,
+        40.9887591
+       ],
+       [
+        29.0370503,
+        40.9889013
+       ],
+       [
+        29.0371469,
+        40.9889442
+       ]
+      ]
+     }
+    }
+   ],
+   "sections": {
+    "speedLimit": [
+     {
+      "speedRestrictions": [
+       {
+        "type": "maximum",
+        "inKilometersPerHour": 50
+       }
+      ],
+      "startPathIndex": 0,
+      "endPathIndex": 20
+     },
+     {
+      "speedRestrictions": [
+       {
+        "type": "maximum",
+        "inKilometersPerHour": 30
+       }
+      ],
+      "startPathIndex": 20,
+      "endPathIndex": 29
+     }
+    ],
+    "traffic": [
+     {
+      "startPathIndex": 0,
+      "endPathIndex": 9,
+      "iconCategory": "jam",
+      "effectiveSpeedInKilometersPerHour": 7,
+      "delayDurationInSeconds": 70,
+      "delayMagnitude": "minor",
+      "tec": {
+       "causes": [
+        {
+         "mainCauseCode": 1
+        }
+       ],
+       "effectCode": 6
+      },
+      "eventId": "TTL50682530064018000"
+     }
+    ],
+    "toll": []
+   },
+   "instructions": [
+    {
+     "drivingSide": "right",
+     "maneuver": "depart",
+     "maneuverPoint": {
+      "coordinates": [
+       29.0300123,
+       40.9900249
+      ],
+      "type": "Point"
+     },
+     "message": "Kuşdili Caddesi yolunda sürmeye başlayın.",
+     "nextRoadInformation": {
+      "countryCodeIso2": "TR",
+      "properties": [
+       "urban"
+      ],
+      "roadNames": [
+       {
+        "identifier": {
+         "phonetic": "ˈkuʃ.di.ˌli d⁀ʒad.de.ˈsi",
+         "phoneticLanguageCode": "tr-TR",
+         "text": "Kuşdili Caddesi"
+        },
+        "source": "road"
+       }
+      ]
+     },
+     "previousRoadInformation": {
+      "countryCodeIso2": "TR",
+      "properties": [
+       "urban"
+      ],
+      "roadNames": [
+       {
+        "identifier": {
+         "phonetic": "ˈkuʃ.di.ˌli d⁀ʒad.de.ˈsi",
+         "phoneticLanguageCode": "tr-TR",
+         "text": "Kuşdili Caddesi"
+        },
+        "source": "road"
+       }
+      ]
+     },
+     "routeOffsetInMeters": 0,
+     "sideRoads": []
+    },
+    {
+     "ambiguousExitOffsetFromManeuverInMeters": 86,
+     "changeOfAngleInDegrees": -23,
+     "drivingSide": "right",
+     "intersectionName": {
+      "text": ""
+     },
+     "isManeuverObligatory": false,
+     "maneuver": "turnSlightLeft",
+     "maneuverPoint": {
+      "coordinates": [
+       29.0324959,
+       40.9893224
+      ],
+      "type": "Point"
+     },
+     "maneuverView": {
+      "offRouteAngles": [
+       "left",
+       "slightRight",
+       "right"
+      ],
+      "onRouteAngle": "slightLeft"
+     },
+     "message": "Pazar Yolu Sokak yoluna doğru sola devam edin.",
+     "nextRoadInformation": {
+      "countryCodeIso2": "TR",
+      "properties": [
+       "urban"
+      ],
+      "roadNames": [
+       {
+        "identifier": {
+         "phonetic": "pa.ˈzaɽ̥ jo.ˈlu so.ˈkak",
+         "phoneticLanguageCode": "tr-TR",
+         "text": "Pazar Yolu Sokak"
+        },
+        "source": "road"
+       }
+      ]
+     },
+     "previousRoadInformation": {
+      "countryCodeIso2": "TR",
+      "properties": [
+       "urban"
+      ],
+      "roadNames": [
+       {
+        "identifier": {
+         "phonetic": "ˈkuʃ.di.ˌli d⁀ʒad.de.ˈsi",
+         "phoneticLanguageCode": "tr-TR",
+         "text": "Kuşdili Caddesi"
+        },
+        "source": "road"
+       }
+      ]
+     },
+     "routeOffsetInMeters": 224,
+     "sideRoads": [
+      {
+       "isDrivable": false,
+       "offsetFromManeuverInMeters": 86,
+       "side": "left"
+      }
+     ]
+    },
+    {
+     "ambiguousExitOffsetFromManeuverInMeters": 223,
+     "changeOfAngleInDegrees": 34,
+     "drivingSide": "right",
+     "intersectionName": {
+      "text": ""
+     },
+     "isManeuverObligatory": false,
+     "maneuver": "turnRight",
+     "maneuverPoint": {
+      "coordinates": [
+       29.0352532,
+       40.9910095
+      ],
+      "type": "Point"
+     },
+     "maneuverView": {
+      "offRouteAngles": [
+       "straight"
+      ],
+      "onRouteAngle": "right"
+     },
+     "message": "Bağlantı Yolu yoluna doğru sağa dönün.",
+     "nextRoadInformation": {
+      "countryCodeIso2": "TR",
+      "properties": [
+       "urban"
+      ],
+      "roadNames": [
+       {
+        "identifier": {
+         "phonetic": "baː.lan.ˈtɯ jo.ˈlu",
+         "phoneticLanguageCode": "tr-TR",
+         "text": "Bağlantı Yolu"
+        },
+        "source": "road"
+       }
+      ]
+     },
+     "previousRoadInformation": {
+      "countryCodeIso2": "TR",
+      "properties": [
+       "urban"
+      ],
+      "roadNames": [
+       {
+        "identifier": {
+         "phonetic": "pa.ˈzaɽ̥ jo.ˈlu so.ˈkak",
+         "phoneticLanguageCode": "tr-TR",
+         "text": "Pazar Yolu Sokak"
+        },
+        "source": "road"
+       }
+      ]
+     },
+     "routeOffsetInMeters": 530,
+     "sideRoads": [
+      {
+       "isDrivable": true,
+       "offsetFromManeuverInMeters": 260,
+       "side": "right"
+      },
+      {
+       "isDrivable": false,
+       "offsetFromManeuverInMeters": 223,
+       "side": "right"
+      }
+     ]
+    },
+    {
+     "drivingSide": "right",
+     "intersectionName": {
+      "text": ""
+     },
+     "maneuver": "keepRight",
+     "maneuverPoint": {
+      "coordinates": [
+       29.0359989,
+       40.9905964
+      ],
+      "type": "Point"
+     },
+     "maneuverView": {
+      "offRouteAngles": [
+       "straight"
+      ],
+      "onRouteAngle": "slightRight"
+     },
+     "message": "Bağlantı Yolu yolunda kalmak için sağda kalın.",
+     "nextRoadInformation": {
+      "countryCodeIso2": "TR",
+      "properties": [
+       "urban"
+      ],
+      "roadNames": [
+       {
+        "identifier": {
+         "phonetic": "baː.lan.ˈtɯ jo.ˈlu",
+         "phoneticLanguageCode": "tr-TR",
+         "text": "Bağlantı Yolu"
+        },
+        "source": "road"
+       }
+      ]
+     },
+     "previousRoadInformation": {
+      "countryCodeIso2": "TR",
+      "properties": [
+       "urban"
+      ],
+      "roadNames": [
+       {
+        "identifier": {
+         "phonetic": "baː.lan.ˈtɯ jo.ˈlu",
+         "phoneticLanguageCode": "tr-TR",
+         "text": "Bağlantı Yolu"
+        },
+        "source": "road"
+       }
+      ]
+     },
+     "routeOffsetInMeters": 609,
+     "sideRoads": []
+    }
+   ]
+  }
+ ]
+}

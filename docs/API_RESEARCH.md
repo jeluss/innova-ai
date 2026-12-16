@@ -268,7 +268,25 @@ Documented success shapes (used in tests):
 iconCategory: 1 accident, 2 fog, 3 dangerous conditions, 4 rain, 5 ice, 6 jam, 7 lane closed, 8 road closed,
 9 road works, 10 wind, 11 flooding, 14 broken-down vehicle.
 
-### 6b. TomTom Orbis — routing, map, incidents (2026-12-14)
+#
+### 6c. TomTom Orbis — verified with a real key (2026-12-16)
+All requests from the dev container with a real user key (header `TomTom-Api-Key`), HTTP 200:
+- Style `/maps/orbis/assets/styles/0.*/style.json?apiVersion=1&map=basic_street-dark&trafficFlow=flow_relative-dark&trafficIncidents=incidents_dark`
+  → MapLibre v8 style, 145 layers; sources `vectorTiles` (`/maps/orbis/map-display/tile/{z}/{x}/{y}.pbf`), `vectorTilesFlow`,
+  `vectorTilesIncidents`; sprite + glyphs under `/maps/orbis/assets/…`. Tiles, sprite, glyphs: 200.
+- 3D: layer `3D - Building` (fill-extrusion, source-layer `buildings`, minzoom 15, height `height` else 4 m, base
+  `ground_height`) ships **disabled twice**: `visibility: none` and a literal `false` in its `all` filter. The app now
+  replaces the filter when 3D is on (`buildings3dFilter()` in InnovaMap.kt).
+- Search `/maps/orbis/places/search/{q}.json?apiVersion=1&countrySet=TR&language=tr-TR&typeahead=true&lat&lon`: shape as
+  documented (`results[].type/poi.name/address.freeformAddress/position{lat,lon}/dist/id`).
+- Routing v3 `POST /maps/orbis/routing/routes/calculate` (headers as §6b, body `routePlanningLocations`): 200. Differences
+  from the documentation-based fixture, fixed in the parser and pinned by `TomTomRouteRealShapeTest`
+  (fixture `tomtom_route_v3_real.json`, trimmed, no key):
+  `instructions[].maneuverPoint` is a GeoJSON Point `{type, coordinates:[lon,lat]}` (old parser dropped every instruction),
+  street name in `nextRoadInformation.roadNames[].identifier.text`, road numbers like `O_1` (→ `O-1`),
+  `sections.traffic[].iconCategory` / `delayMagnitude` are strings (`jam`, `minor`/`moderate`/`major`).
+
+## 6b. TomTom Orbis — routing, map, incidents (2026-12-14)
 Details, quota safeguards and the Android Auto assessment: `docs/NAVIGATION.md`.
 | | |
 |---|---|

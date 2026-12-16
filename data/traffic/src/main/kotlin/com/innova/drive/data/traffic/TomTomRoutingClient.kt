@@ -110,6 +110,8 @@ class TomTomRoutingClient(
                 return runCatching { GeoPoint(lat, lon) }.getOrNull()
             }
             val o = e.obj() ?: return null
+            // GeoJSON Point object {"type":"Point","coordinates":[lon, lat]} — the v3 maneuverPoint shape (verified 2026-12-16).
+            o["coordinates"].arr()?.let { return point(it) }
             val lat = o["latitude"].num() ?: return null
             val lon = o["longitude"].num() ?: return null
             return runCatching { GeoPoint(lat, lon) }.getOrNull()
@@ -144,7 +146,11 @@ class TomTomRoutingClient(
                     message = (o["instructionMessage"].str() ?: o["message"].str())?.trim()?.ifEmpty { null },
                     routeOffsetMeters = o["routeOffsetInMeters"].num() ?: return@mapNotNull null,
                     point = p,
-                    streetName = o["nextRoadInformation"].obj()?.get("streetName").obj()?.get("text").str(),
+                    streetName = o["nextRoadInformation"].obj()?.let { n ->
+                        (n["roadNames"] as? JsonArray)?.firstNotNullOfOrNull {
+                            it.obj()?.get("identifier").obj()?.get("text").str()?.trim()?.ifEmpty { null }
+                        } ?: n["streetName"].obj()?.get("text").str()?.trim()?.ifEmpty { null }
+                    },
                     roundaboutExit = o["roundaboutExitNumber"].int(),
                     signpost = o["signpost"].obj()?.let { sp ->
                         fun t(k: String) = sp[k].obj()?.get("text").str()?.trim()?.ifEmpty { null }
@@ -152,7 +158,7 @@ class TomTomRoutingClient(
                     },
                     roadNumber = (o["nextRoadInformation"].obj()?.get("roadShields") as? JsonArray)
                         ?.firstNotNullOfOrNull { it.obj()?.get("roadNumber").obj()?.get("text").str()?.trim()?.ifEmpty { null } }
-                        ?.uppercase(java.util.Locale.ROOT),
+                        ?.replace('_', '-')?.uppercase(java.util.Locale.ROOT),
                     junction = o["maneuverView"].obj()?.let { mv ->
                         val on = mv["onRouteAngle"].str() ?: return@let null
                         Junction(on, (mv["offRouteAngles"] as? JsonArray)?.mapNotNull { it.str() } ?: emptyList())
@@ -177,7 +183,11 @@ class TomTomRoutingClient(
             val traffic = sections?.get("traffic").arr().orEmpty().mapNotNull { e ->
                 val o = e.obj() ?: return@mapNotNull null
                 val (s, t) = range(o) ?: return@mapNotNull null
-                RouteTrafficSection(s, t, trafficLevel(o["iconCategory"].int(), o["delayMagnitude"].int()), o["delayDurationInSeconds"].int())
+                RouteTrafficSection(
+                    s, t,
+                    trafficLevel(o["iconCategory"].int() ?: iconCode(o["iconCategory"].str()), o["delayMagnitude"].int() ?: magnitudeCode(o["delayMagnitude"].str())),
+                    o["delayDurationInSeconds"].int(),
+                )
             }
             val tolls = sections?.get("toll").arr().orEmpty().mapNotNull { e -> e.obj()?.let(::range)?.let { RouteSection(it.first, it.second) } }
 
@@ -196,6 +206,24 @@ class TomTomRoutingClient(
                 tolls = tolls,
                 deviationSeconds = summary["deviationDurationInSeconds"].int(),
             )
+        }
+
+        /** v3 sends names ("jam", "roadClosed") instead of the numeric Traffic API codes (verified 2026-12-16). */
+        fun iconCode(name: String?): Int? = when (name?.lowercase(java.util.Locale.ROOT)) {
+            "roadclosed", "road_closed", "closed" -> 8
+            "jam" -> 6
+            null -> null
+            else -> 0
+        }
+
+        /** v3 "minor" / "moderate" / "major" / "undefined" → Traffic API magnitudeOfDelay 1 / 2 / 3 / 0. */
+        fun magnitudeCode(name: String?): Int? = when (name?.lowercase(java.util.Locale.ROOT)) {
+            "minor" -> 1
+            "moderate" -> 2
+            "major" -> 3
+            "indefinite", "closure" -> 4
+            null -> null
+            else -> 0
         }
 
         /** TomTom iconCategory 8 = road closed; delayMagnitude 1 minor … 3 major, 4 = closure (Traffic API magnitudeOfDelay). */
