@@ -330,3 +330,12 @@ Only `:ui:phone` changed (no core:design / ui:car edits).
    car surface content → InnovaCarRoot, CarComponentSwitcher ← settings), build `:app:assembleDebug`, push.
 3. Wave 2 merged. Remaining: QA findings, open follow-ups above, CI timeout-test diagnosis.
 4. Test APKs: GitHub Actions → latest run on this branch → Artifacts → INNOVA-Drive-apk-<run>.
+
+## 2026-12-16 — real-car feedback round (search, keyboard, nav, media full screen)
+- 🟡 Place search: `CompositePlaceSearchRepository` — TomTom first; weak answer → keyless Nominatim (≤1 req/s, 10 min cache, retry without "sitesi/konutları…") + Yandex Geocoder (user key, optional). "Şenser sitesi" → Şenser Konutları, Yenimahalle. Yandex parser fixture-only (no real key yet).
+- 🟡 Ayarlar › API anahtarları: Yandex Geocoder key card.
+- 🟡 Car keyboard: synthetic drags end with CANCEL (phantom key presses from wobbly taps), full-cell hit areas, layer consumes touches, keys ≥56 dp, back closes it, atomic query append.
+- 🟡 Home while guiding: map pane ~60–65 % + media/glance (wide), guidance card (split/portrait); corner media card folds (default folded when the host shows a dock).
+- 🟡 Nav: route preview while guiding; stale reroute / arrival-hold race fixed; route drawn above 3D buildings, driven part trimmed; 52 dp nav arrow; map icon density fix (markers were ~3.5× too small on the car display).
+- 🟡 Media full screen: TV/YouTube/browser full screen on a black canvas at the stream's real aspect, fit/fill toggle, runs under the host top-end band (CarFrame `LocalImmersiveRequests`, `fillsTop`); browser chrome one 56 dp row + page full screen; YouTube kiosk own search panel (car keyboard).
+- ⬜ Real-car check of all of the above on CN7. ⬜ YouTube/Browser/Radio keyboards still use `query + it` (fast taps may drop).

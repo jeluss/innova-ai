@@ -325,6 +325,7 @@ internal fun CarFrame(
     val spotifyStack by holders.spotify.browseStack.collectAsState()
 
     val kioskBack = remember { KioskBack() }
+    val immersiveRequests = remember { ImmersiveRequests() }
     val navPhase by holders.navigation.phase.collectAsState()
     val kioskFullscreen by holders.youtubeKiosk.fullscreen.collectAsState()
     val browserFullscreen by holders.browser.fullscreen.collectAsState()
@@ -356,11 +357,14 @@ internal fun CarFrame(
         LocalDisplayTarget provides displayTarget,
         LocalCarClock provides nowState,
         LocalKioskBack provides kioskBack,
+        LocalImmersiveRequests provides immersiveRequests,
     ) {
+        // Full-screen video / web page requested by a media screen (only granted inside a VideoGate) counts as immersive.
+        val immersive = nav.immersive || (immersiveRequests.active && nav.section == CarSection.MEDIA)
         val glass = colors.isDark
-        BoxWithConstraints(modifier.fillMaxSize().background(colors.background)) {
+        BoxWithConstraints(modifier.fillMaxSize().background(if (immersive) colors.videoCanvas else colors.background)) {
             RecompositionProbe("frame")
-            if (glass && !nav.immersive) {
+            if (glass && !immersive) {
                 FrameBackdrop(
                     kind = when {
                         nav.section == CarSection.WEATHER -> BackdropKind.WEATHER
@@ -383,9 +387,11 @@ internal fun CarFrame(
             val frameHeight = maxHeight - safe.top - safe.bottom
             val compactTier = useCompactTier(frameHeight)
             // Navigasyon is map-first: no status row, the map runs to the top and the overlays avoid the host's box.
-            val mapFirst = nav.section == CarSection.NAV && !nav.immersive
-            val reserve = topEndReserve(topEndReserved, maxWidth - safe.left - safe.right, frameHeight, statusRow = !nav.immersive && !mapFirst)
-            val mapTopEndBox = if (mapFirst) topEndBox(topEndReserved, maxWidth - safe.left - safe.right, frameHeight) else DpSize.Zero
+            val mapFirst = nav.section == CarSection.NAV && !immersive
+            val reserve = topEndReserve(topEndReserved, maxWidth - safe.left - safe.right, frameHeight, statusRow = !immersive && !mapFirst)
+            // Map and full-screen video/page run under the host's top-end box; their controls avoid LocalTopEndBox.
+            val fillsTop = mapFirst || immersive
+            val mapTopEndBox = if (fillsTop) topEndBox(topEndReserved, maxWidth - safe.left - safe.right, frameHeight) else DpSize.Zero
             // Full-size rail items only when every section fits at that size; otherwise the compact 56 dp rail.
             val railTouch = if (!compactTier && navRailCapacity(frameHeight, InnovaTheme.sizes.minTouch) >= CarSection.railOrder.size) {
                 InnovaTheme.sizes.minTouch
@@ -478,7 +484,6 @@ internal fun CarFrame(
             ) {
                 // Immersive (YouTube full screen, TV full screen): no rail, no status bar, no mini player. The content
                 // keeps its place in the tree, so a playing TV stream is not restarted when toggling full screen.
-                val immersive = nav.immersive
                 if (!immersive) {
                     val allLabel = stringResource(R.string.car_tile_all)
                     val entries = railSections.map { NavRailEntry<RailKey>(RailKey.Section(it), sectionIcon(it), sectionLabel(it)) } +
@@ -532,7 +537,7 @@ internal fun CarFrame(
                             navChip = navSession?.takeIf { nav.section != CarSection.NAV && !onHome }?.let { ns -> { NavChip(ns, onClick = { nav.open(CarSection.NAV) }) } },
                         )
                     }
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = if (mapFirst) 0.dp else reserve.contentTop)) {
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = if (fillsTop) 0.dp else reserve.contentTop)) {
                         CompositionLocalProvider(LocalCarLayout provides CarLayout(maxWidth, maxHeight), LocalTopEndBox provides mapTopEndBox, LocalHostDock provides hasHostDock(safe)) {
                             if (motion.enabled) {
                                 AnimatedContent(

@@ -45,7 +45,7 @@ internal fun MediaHubScreen(holders: CarStateHolders, playback: CarPlayback, nav
         YouTubeKiosk(holders.youtubeKiosk, holders.deps.safety, onClose = { nav.youtubeKiosk = false })
         return
     }
-    val fullscreen = nav.tvFullscreen && nav.mediaTab == MediaTab.TV
+    val fullscreen = (nav.tvFullscreen && nav.mediaTab == MediaTab.TV) || LocalImmersiveRequests.current?.active == true
     val withIcons = !LocalCarLayout.current.compact
     fun icon(i: androidx.compose.ui.graphics.vector.ImageVector) = i.takeIf { withIcons }
     val lockBadge = if (lock != null) InnovaIcons.Lock else null

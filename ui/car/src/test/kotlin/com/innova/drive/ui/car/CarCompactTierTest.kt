@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpSize
@@ -271,7 +272,7 @@ class CarCompactTierTest {
 
     @Test
     @Config(qualifiers = "w800dp-h390dp-land-mdpi")
-    fun topEndReserved_immersiveContentStartsBelowIt() {
+    fun topEndReserved_immersiveControlsAvoidIt() {
         rule.setContent {
             TestCarApp(
                 fakeDeps(safety = FakeSafetyController(SafetyStates.parked)),
@@ -286,6 +287,11 @@ class CarCompactTierTest {
         rule.onNodeWithTag("tv_fullscreen").performClick()
         rule.waitForIdle()
         val exit = rule.onNodeWithTag("tv_fullscreen_exit").fetchSemanticsNode().boundsInRoot
-        assertTrue("immersive controls start below the reserved box: $exit", exit.top >= with(rule.density) { 76.dp.toPx() } - 0.5f)
+        // Full screen now runs under the host's top-end box (edge to edge); controls must stay out of that box.
+        val box = with(rule.density) {
+            val w = rule.onRoot().fetchSemanticsNode().boundsInRoot.width
+            androidx.compose.ui.geometry.Rect(w - 228.dp.toPx(), 0f, w, 76.dp.toPx())
+        }
+        assertTrue("immersive controls avoid the reserved box: $exit vs $box", !exit.overlaps(box))
     }
 }
