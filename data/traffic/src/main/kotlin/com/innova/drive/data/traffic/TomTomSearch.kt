@@ -61,6 +61,14 @@ class TomTomSearchClient(
         private fun JsonElement?.str(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
         private fun JsonElement?.num(): Double? = (this as? JsonPrimitive)?.doubleOrNull
 
+        private val POSTAL = Regex("\\d{5}")
+
+        /** Free-form address without the shown name, postal code and repeated parts ("Kocatepe, İstanbul"). Pure. */
+        internal fun subtitle(freeform: String, name: String): String? {
+            val parts = freeform.split(',').map { it.trim() }.filter { it.isNotEmpty() && it != name && !POSTAL.matches(it) }
+            return parts.filterIndexed { i, p -> i == 0 || p != parts[i - 1] }.joinToString(", ").ifEmpty { null }
+        }
+
         fun parse(root: JsonElement): List<SearchResult> {
             val results = root.obj()?.get("results") as? JsonArray ?: return emptyList()
             return results.mapIndexedNotNull { i, e ->
@@ -69,13 +77,22 @@ class TomTomSearchClient(
                 val lat = pos["lat"].num() ?: return@mapIndexedNotNull null
                 val lon = pos["lon"].num() ?: return@mapIndexedNotNull null
                 val point = runCatching { GeoPoint(lat, lon) }.getOrNull() ?: return@mapIndexedNotNull null
-                val address = o["address"].obj()?.get("freeformAddress").str()
+                val addr = o["address"].obj()
+                val freeform = addr?.get("freeformAddress").str()
                 val poi = o["poi"].obj()?.get("name").str()
-                val name = poi ?: address?.substringBefore(',')?.trim() ?: return@mapIndexedNotNull null
+                val type = o["type"].str()
+                val street = addr?.get("streetName").str()
+                // Real Orbis answers start the free-form address with the neighbourhood ("Kocatepe, İstiklal Caddesi,
+                // 34437, İstanbul, İstanbul", verified 2026-12-16): the first part is not the street's name.
+                val name = poi ?: when (type) {
+                    "Street", "Cross Street" -> street
+                    "Point Address", "Address Range" -> street?.let { s -> addr?.get("streetNumber").str()?.let { "$s $it" } ?: s }
+                    else -> null
+                } ?: freeform?.substringBefore(',')?.trim()?.ifEmpty { null } ?: return@mapIndexedNotNull null
                 SearchResult(
                     id = o["id"].str() ?: "r$i",
                     name = name,
-                    address = address?.takeIf { it != name },
+                    address = freeform?.let { subtitle(it, name) },
                     location = point,
                     distanceMeters = o["dist"].num(),
                     isPoi = o["type"].str() == "POI",

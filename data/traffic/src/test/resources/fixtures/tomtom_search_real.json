@@ -1,0 +1,119 @@
+{
+ "summary": {
+  "query": "istiklal",
+  "queryType": "NON_NEAR",
+  "numResults": 4
+ },
+ "results": [
+  {
+   "type": "Street",
+   "id": "sbK80ruQ-OrHa0DkZyzrpQ",
+   "dist": 575.735058,
+   "address": {
+    "streetName": "İstiklal Caddesi",
+    "municipalitySubdivision": "Beyoğlu",
+    "municipality": "İstanbul",
+    "neighbourhood": "Kocatepe",
+    "countrySubdivision": "İstanbul",
+    "countrySubdivisionName": "İstanbul",
+    "countrySubdivisionCode": "34",
+    "postalCode": "34437",
+    "countryCode": "TR",
+    "country": "Türkiye",
+    "countryCodeISO3": "TUR",
+    "freeformAddress": "Kocatepe, İstiklal Caddesi, 34437, İstanbul, İstanbul",
+    "localName": "İstanbul"
+   },
+   "position": {
+    "lat": 41.036512,
+    "lon": 28.984926
+   }
+  },
+  {
+   "type": "POI",
+   "id": "qd86XbqeTehXqhFPXrox4Q",
+   "dist": 1345.775484,
+   "poi": {
+    "name": "Istiklal Street"
+   },
+   "address": {
+    "streetNumber": "161",
+    "streetName": "İstiklal Caddesi",
+    "municipalitySubdivision": "Beyoğlu",
+    "municipality": "İstanbul",
+    "neighbourhood": "Tomtom",
+    "countrySubdivision": "İstanbul",
+    "countrySubdivisionName": "İstanbul",
+    "countrySubdivisionCode": "34",
+    "postalCode": "34433",
+    "countryCode": "TR",
+    "country": "Türkiye",
+    "countryCodeISO3": "TUR",
+    "freeformAddress": "Tomtom, İstiklal Caddesi 161, 34433, İstanbul, İstanbul",
+    "localName": "İstanbul"
+   },
+   "position": {
+    "lat": 41.033128,
+    "lon": 28.976792
+   }
+  },
+  {
+   "type": "Geography",
+   "id": "C0s68vhEZPmruEs3nP9gyw",
+   "dist": 93235.803861,
+   "entityType": "Municipality",
+   "address": {
+    "municipality": "İstiklal",
+    "countrySubdivision": "Bursa",
+    "countrySubdivisionName": "Bursa",
+    "countrySubdivisionCode": "16",
+    "countryCode": "TR",
+    "country": "Türkiye",
+    "countryCodeISO3": "TUR",
+    "freeformAddress": "İstiklal, Bursa"
+   },
+   "position": {
+    "lat": 40.216018,
+    "lon": 29.194624
+   },
+   "boundingBox": {
+    "topLeftPoint": {
+     "lat": 40.227638,
+     "lon": 29.192598
+    },
+    "btmRightPoint": {
+     "lat": 40.202268,
+     "lon": 29.216988
+    }
+   }
+  },
+  {
+   "type": "POI",
+   "id": "IyklUDAOo1pkbSt8RHi04w",
+   "dist": 384.330263,
+   "poi": {
+    "name": "Taksim Filamingo"
+   },
+   "address": {
+    "streetNumber": "12A",
+    "streetName": "Recep Paşa Caddesi",
+    "municipalitySubdivision": "Beyoğlu",
+    "municipality": "İstanbul",
+    "neighbourhood": "Kocatepe",
+    "countrySubdivision": "İstanbul",
+    "countrySubdivisionName": "İstanbul",
+    "countrySubdivisionCode": "34",
+    "postalCode": "34437",
+    "countryCode": "TR",
+    "country": "Türkiye",
+    "countryCodeISO3": "TUR",
+    "freeformAddress": "Kocatepe, Recep Paşa Caddesi 12A, 34437, İstanbul, İstanbul",
+    "localName": "İstanbul"
+   },
+   "position": {
+    "lat": 41.040153,
+    "lon": 28.985422
+   }
+  }
+ ]
+}

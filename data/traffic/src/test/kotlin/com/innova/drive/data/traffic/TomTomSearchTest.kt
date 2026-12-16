@@ -133,4 +133,20 @@ class TomTomSearchTest {
         assertEquals(AppError.RateLimited(null), (repo(q).search("örnek", here) as DataResult.Error).error)
         assertEquals(0, server.requestCount)
     }
+
+    /** Real Orbis Search answer (2026-12-16, trimmed, no key): street names and subtitles as a driver reads them. */
+    @Test fun realShapeNamesStreetsByTheirStreetName() {
+        val text = javaClass.classLoader!!.getResource("fixtures/tomtom_search_real.json")!!.readText()
+        val r = TomTomSearchClient.parse(json.parseToJsonElement(text))
+        assertEquals(4, r.size)
+        // Before: "Kocatepe" (the neighbourhood, first part of the free-form address).
+        assertEquals("İstiklal Caddesi", r[0].name)
+        assertEquals("Kocatepe, İstanbul", r[0].address)
+        assertFalse(r[0].isPoi)
+        assertEquals("Istiklal Street", r[1].name)
+        assertEquals("Tomtom, İstiklal Caddesi 161, İstanbul", r[1].address)
+        assertTrue(r[1].isPoi)
+        assertEquals("Taksim Filamingo", r[3].name)
+        assertEquals(384.33, r[3].distanceMeters!!, 0.01)
+    }
 }
