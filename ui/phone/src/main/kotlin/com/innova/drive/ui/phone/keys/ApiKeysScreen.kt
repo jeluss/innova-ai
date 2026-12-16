@@ -67,6 +67,7 @@ fun keyTitle(key: SecretKey): String = stringResource(
         SecretKey.TOMTOM_API_KEY -> R.string.phone_key_tomtom
         SecretKey.YOUTUBE_API_KEY -> R.string.phone_key_youtube
         SecretKey.SPOTIFY_CLIENT_ID -> R.string.phone_key_spotify
+        SecretKey.YANDEX_API_KEY -> R.string.phone_key_yandex
     },
 )
 
@@ -83,22 +84,25 @@ private fun keyIcon(key: SecretKey): ImageVector = when (key) {
     SecretKey.TOMTOM_API_KEY -> InnovaIcons.Traffic
     SecretKey.YOUTUBE_API_KEY -> InnovaIcons.YouTube
     SecretKey.SPOTIFY_CLIENT_ID -> InnovaIcons.Spotify
+    SecretKey.YANDEX_API_KEY -> InnovaIcons.Search
 }
 
 private fun keyPurpose(key: SecretKey): Int = when (key) {
     SecretKey.TOMTOM_API_KEY -> R.string.phone_key_tomtom_purpose
     SecretKey.YOUTUBE_API_KEY -> R.string.phone_key_youtube_purpose
     SecretKey.SPOTIFY_CLIENT_ID -> R.string.phone_key_spotify_purpose
+    SecretKey.YANDEX_API_KEY -> R.string.phone_key_yandex_purpose
 }
 
 private fun keySteps(key: SecretKey): Int = when (key) {
     SecretKey.TOMTOM_API_KEY -> R.array.phone_steps_tomtom
     SecretKey.YOUTUBE_API_KEY -> R.array.phone_steps_youtube
     SecretKey.SPOTIFY_CLIENT_ID -> R.array.phone_steps_spotify
+    SecretKey.YANDEX_API_KEY -> R.array.phone_steps_yandex
 }
 
-/** Display order: Spotify, YouTube, TomTom. */
-val KeyOrder = listOf(SecretKey.SPOTIFY_CLIENT_ID, SecretKey.YOUTUBE_API_KEY, SecretKey.TOMTOM_API_KEY)
+/** Display order: Spotify, YouTube, TomTom, Yandex. */
+val KeyOrder = listOf(SecretKey.SPOTIFY_CLIENT_ID, SecretKey.YOUTUBE_API_KEY, SecretKey.TOMTOM_API_KEY, SecretKey.YANDEX_API_KEY)
 
 @Composable
 fun ApiKeysScreen(

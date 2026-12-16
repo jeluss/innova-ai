@@ -99,6 +99,7 @@ private fun keyRes(k: SecretKey): Int = when (k) {
     SecretKey.TOMTOM_API_KEY -> R.string.phone_key_tomtom
     SecretKey.YOUTUBE_API_KEY -> R.string.phone_key_youtube
     SecretKey.SPOTIFY_CLIENT_ID -> R.string.phone_key_spotify
+    SecretKey.YANDEX_API_KEY -> R.string.phone_key_yandex
 }
 
 /** All rows of the diagnostics view as (label, value) pairs; used by the screen and the shared report. */

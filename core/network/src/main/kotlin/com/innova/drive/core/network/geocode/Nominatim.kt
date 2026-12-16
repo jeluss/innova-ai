@@ -10,6 +10,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -92,7 +93,61 @@ data class NominatimConfig(
     val minIntervalMs: Long = 1_100,
     /** Administrative boundaries rarely change; a cell's answer is reused this long from disk. */
     val diskTtlMs: Long = 30L * 24 * 60 * 60_000L,
+    /** Identifying client name required by the OSMF usage policy ("INNOVA-Drive/<versionName>"); null = global default. */
+    val userAgent: String? = null,
+    /** Forward-search answers are reused from memory this long (same query, same ~10 km area). */
+    val searchTtlMs: Long = 10L * 60_000L,
 )
+
+/** One forward-search hit (`/search?format=jsonv2&addressdetails=1`, verified 2026-12-16; docs/API_RESEARCH.md). */
+@Serializable
+data class NominatimPlace(
+    @SerialName("place_id") val placeId: Long? = null,
+    @SerialName("osm_type") val osmType: String? = null,
+    @SerialName("osm_id") val osmId: Long? = null,
+    val lat: String? = null,
+    val lon: String? = null,
+    val category: String? = null,
+    val type: String? = null,
+    val name: String? = null,
+    @SerialName("display_name") val displayName: String? = null,
+    val address: NominatimSearchAddress? = null,
+)
+
+@Serializable
+data class NominatimSearchAddress(
+    val road: String? = null,
+    @SerialName("house_number") val houseNumber: String? = null,
+    val suburb: String? = null,
+    val neighbourhood: String? = null,
+    val quarter: String? = null,
+    val village: String? = null,
+    val town: String? = null,
+    val city: String? = null,
+    @SerialName("city_district") val cityDistrict: String? = null,
+    val county: String? = null,
+    val province: String? = null,
+    val state: String? = null,
+)
+
+/**
+ * Process-wide spacing of requests to one host: each [run] starts at least [minIntervalMs] after the previous one
+ * finished. Waiting is a coroutine delay, so a cancelled caller (new keystroke) never sends its request.
+ */
+class MinIntervalGate(private val minIntervalMs: Long, private val time: TimeSource) {
+    private val mutex = Mutex()
+    private var lastAt = Long.MIN_VALUE / 2
+
+    suspend fun <T> run(block: suspend () -> T): T = mutex.withLock {
+        val wait = lastAt + minIntervalMs - time.nowMillis()
+        if (wait > 0) delay(wait)
+        try {
+            block()
+        } finally {
+            lastAt = time.nowMillis()
+        }
+    }
+}
 
 /** Disk form of a reverse result; [value] null = "no address here" (sea, …), which is worth remembering too. */
 @Serializable
@@ -112,8 +167,12 @@ class NominatimClient(
     private val cache: CacheStore? = null,
 ) : ReverseGeocoder {
     private val gate = Mutex()
+    /** Shared by reverse and search: one request per second to the public instance, whatever the caller. */
+    private val spacing = MinIntervalGate(config.minIntervalMs, time)
     private val memoLock = Any()
-    private var lastRequestAt = 0L
+    private val searchMemo = object : LinkedHashMap<String, Pair<Long, List<NominatimPlace>>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, List<NominatimPlace>>>?) = size > 32
+    }
     private val memo = object : LinkedHashMap<String, ReverseGeocode?>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ReverseGeocode?>?) = size > 64
     }
@@ -137,8 +196,6 @@ class NominatimClient(
         return gate.withLock {
             // Another caller may have resolved this cell while we waited for the gate.
             memoLookup(cell).let { (hit, value) -> if (hit) return@withLock value }
-            val wait = lastRequestAt + config.minIntervalMs - time.nowMillis()
-            if (wait > 0) delay(wait)
             val url = config.baseUrl.newBuilder()
                 .addPathSegment("reverse")
                 .addQueryParameter("format", "jsonv2")
@@ -148,15 +205,57 @@ class NominatimClient(
                 .addQueryParameter("addressdetails", "1")
                 .addQueryParameter("accept-language", "tr")
                 .build()
-            try {
-                val response = okHttp.fetchJson(Request.Builder().url(url).build(), json, NominatimReverseResponse.serializer())
+            spacing.run {
+                val response = okHttp.fetchJson(request(url), json, NominatimReverseResponse.serializer())
                 val result = if (response.error != null || response.address == null) null else ReverseGeocode.from(response)
                 remember(cell, result)
                 cache?.write(diskKey, CachedReverseGeocode(result), CachedReverseGeocode.serializer(), time.nowMillis())
                 result
-            } finally {
-                lastRequestAt = time.nowMillis()
             }
         }
+    }
+
+    private fun request(url: HttpUrl): Request = Request.Builder().url(url)
+        .apply { config.userAgent?.let { header("User-Agent", it) } }
+        .build()
+
+    /**
+     * Forward search in Turkey, biased (not bounded) to a ~50 km box around [near]. Answers are kept in memory for
+     * [NominatimConfig.searchTtlMs] per query and ~10 km area; requests share the one-per-second spacing with [reverse].
+     * Callers must not use this for type-ahead (OSMF policy): only for a final or debounced query. Throws on failure.
+     */
+    suspend fun search(query: String, near: GeoPoint?, limit: Int = 8): List<NominatimPlace> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        val memoKey = q.lowercase(Locale.forLanguageTag("tr-TR")) + "@" +
+            (near?.let { String.format(Locale.US, "%.1f,%.1f", it.latitude, it.longitude) } ?: "") + "#" + limit
+        searchLookup(memoKey)?.let { return it }
+        return spacing.run {
+            // A concurrent identical search may have filled the memo while this one waited for its slot.
+            searchLookup(memoKey)?.let { return@run it }
+            val b = config.baseUrl.newBuilder()
+                .addPathSegment("search")
+                .addQueryParameter("q", q)
+                .addQueryParameter("format", "jsonv2")
+                .addQueryParameter("countrycodes", "tr")
+                .addQueryParameter("addressdetails", "1")
+                .addQueryParameter("accept-language", "tr")
+                .addQueryParameter("limit", limit.toString())
+            near?.let {
+                val d = 0.25
+                b.addQueryParameter(
+                    "viewbox",
+                    String.format(Locale.US, "%.4f,%.4f,%.4f,%.4f", it.longitude - d, it.latitude + d, it.longitude + d, it.latitude - d),
+                )
+                b.addQueryParameter("bounded", "0")
+            }
+            val places = okHttp.fetchJson(request(b.build()), json, ListSerializer(NominatimPlace.serializer()))
+            synchronized(memoLock) { searchMemo[memoKey] = time.nowMillis() to places }
+            places
+        }
+    }
+
+    private fun searchLookup(key: String): List<NominatimPlace>? = synchronized(memoLock) {
+        searchMemo[key]?.takeIf { (at, _) -> time.nowMillis() - at in 0 until config.searchTtlMs }?.second
     }
 }

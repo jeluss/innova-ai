@@ -297,6 +297,41 @@ Details, quota safeguards and the Android Auto assessment: `docs/NAVIGATION.md`.
 | Free monthly (docs.tomtom.com/pricing) | Routing 20 K · vector tiles 200 K · traffic tiles 200 K · incidents 2.5 K · flow segment 20 K. Guard stops at 90 %. |
 | Verified | ⚠ Shapes from the official docs (read 2026-12-14) + MockWebServer tests; **no request with a real key was made from here** (container network is allow-listed). Two doc inconsistencies handled leniently: instruction text `message` vs `instructionMessage`. |
 
+### 6d. Place search fallback — Nominatim forward search (keyless) ✅ verified 2026-12-16
+Why: TomTom Orbis search answers "Şenser sitesi" (Ankara) only with unrelated "Şener …" places; OSM knows the site as
+"Şenser Konutları". `CompositePlaceSearchRepository` (`:data:traffic`, bound as `PlaceSearchRepository`) asks TomTom
+first (if keyed); when the answer is weak (empty, or no name contains the query's distinctive word, Turkish-insensitive),
+Nominatim and (user key) Yandex are asked in parallel and merged, de-duplicated by name within 100 m. No TomTom key →
+keyless search through Nominatim.
+
+| | |
+|---|---|
+| URL | `https://nominatim.openstreetmap.org/search?q=..&format=jsonv2&countrycodes=tr&addressdetails=1&accept-language=tr&limit=8&viewbox=<lon-0.25>,<lat+0.25>,<lon+0.25>,<lat-0.25>&bounded=0` |
+| Auth | none; User-Agent `INNOVA-Drive/<versionName> (Android)` (no personal data) |
+| Verified | ✅ 2026-12-16 from the container: `q=Şenser` → HTTP 200, 0.51 s, 1 hit; `q=Şenser Sitesi` → HTTP 200 `[]`; `q=Atakule` → 200, 3 hits; unknown word → 200 `[]`. |
+| Policy (OSMF) | ≤ 1 req/s (shared `MinIntervalGate` with reverse geocoding, 1.1 s); no autocomplete — only the car's submitted query or the phone's 700 ms-debounced query of ≥ 3 letters, and only when TomTom is weak; answers kept 10 min in memory per query and ~10 km area; empty answer retried once without generic words (sitesi, konutları, evleri, apartmanı, …). |
+| Licence | Data © OpenStreetMap contributors, ODbL 1.0 — already listed in Ayarlar › Hakkında › Veri kaynakları ("OpenStreetMap"). |
+
+```json
+[{"place_id":205378545,"osm_type":"way","osm_id":494859078,"lat":"39.9998302","lon":"32.6040428","category":"landuse",
+  "type":"residential","name":"Şenser Konutları",
+  "display_name":"Şenser Konutları, Ata Mahallesi, Yenimahalle, Ankara, İç Anadolu Bölgesi, Türkiye",
+  "address":{"residential":"Şenser Konutları","suburb":"Ata Mahallesi","town":"Yenimahalle","province":"Ankara",
+             "ISO3166-2-lvl4":"TR-06","country":"Türkiye","country_code":"tr"}}]
+```
+Fixtures (real, unmodified): `data/traffic/src/test/resources/fixtures/nominatim_senser_real.json`,
+`nominatim_atakule_real.json`; `core/network/src/test/resources/fixtures/nominatim_senser_real.json`.
+Photon (komoot) was not usable: blocked by the container proxy.
+
+### 6e. Place search fallback — Yandex HTTP Geocoder 1.x (user key) ⚠ NOT yet verified with a real key
+| | |
+|---|---|
+| URL | `https://geocode-maps.yandex.ru/1.x/?apikey=<user key>&format=json&geocode=..&lang=tr_TR&results=8&ll=<lon>,<lat>&spn=0.5,0.5` (bias only) |
+| Auth | user's key (`SecretKey.YANDEX_API_KEY`, Ayarlar › API anahtarları; developer.tech.yandex.ru, "JavaScript API and HTTP Geocoder"). Query parameter → client without HTTP disk cache; logger redacts `apikey=`. |
+| Verified | Only the keyless call (2026-12-16): HTTP 400 `{"statusCode":400,"error":"Bad Request","message":"Missing apikey"}`. Success shape taken from the Yandex documentation: `response.GeoObjectCollection.featureMember[].GeoObject{name, description, Point.pos:"lon lat", metaDataProperty.GeocoderMetaData.kind}`; parser tested with the hand-written fixture `yandex_geocode_doc_shape.json`. |
+| Terms ⚠ | Yandex's free licence for the HTTP Geocoder restricts how results may be used (historically: shown on a Yandex map, request limits per day). Review the current terms before recommending the key; the feature is off unless the user enters a key. |
+| Errors | Any Yandex failure (invalid key 403, quota 429, timeout) is ignored by the composite; it never hides TomTom/Nominatim results. |
+
 ## 7. KGM (Karayolları Genel Müdürlüğü) road status
 
 `https://www.kgm.gov.tr/Sayfalar/KGM/SiteTr/YolDanisma/CalismaYapilanYollar.aspx` and the "Trafiğe Kapalı
@@ -320,6 +355,7 @@ implemented. Re-checked on 2026-12-09, see §9.3.
 | `:data:pharmacy` fallback | Overpass `amenity=pharmacy` (duty status UNKNOWN) | 6 h per ~500 m cell; ≤ 7 days shown at once while refreshing | ≤ 30 days |
 | `:data:speedlimit` | Overpass ways + `out geom` (`[timeout:15]`), per 0.01° tile (+55 m margin); the tile ~45 s ahead is loaded in the background while moving | 7 days / 30 days per tile; expired tile used if the refresh takes > 1 s | ≤ 90 days |
 | Nominatim reverse (shared) | `nominatim.openstreetmap.org`, ≤ 1 req/s | per ~1 km cell in memory **and on disk for 30 days** | — |
+| Place search (`:data:traffic`) | TomTom Orbis search; when weak also Nominatim `/search` (same ≤ 1 req/s gate) + Yandex (user key) | TomTom: last query; Nominatim / Yandex: 10 min in memory per query and ~10 km area | — |
 
 "Shown at once while refreshing" = stale-while-revalidate: the copy is returned immediately with its real `fetchedAt`
 (`DataProvenance.fromCache = true`) and the refresh completes in the background; single-shot calls give the network

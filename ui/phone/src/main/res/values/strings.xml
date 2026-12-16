@@ -226,9 +226,11 @@
     <string name="phone_key_tomtom">TomTom Traffic API anahtarı</string>
     <string name="phone_key_youtube">YouTube Data API anahtarı</string>
     <string name="phone_key_spotify">Spotify Client ID</string>
+    <string name="phone_key_yandex">Yandex Geocoder API anahtarı</string>
     <string name="phone_key_tomtom_purpose">Trafik akışı ve olaylar</string>
     <string name="phone_key_youtube_purpose">YouTube araması</string>
     <string name="phone_key_spotify_purpose">Spotify uygulamasını kontrol etmek için</string>
+    <string name="phone_key_yandex_purpose">Ek adres araması</string>
     <string name="phone_key_configured">Kayıtlı</string>
     <string name="phone_key_missing">Girilmedi</string>
     <string name="phone_key_stored">Kayıtlı anahtar</string>
@@ -356,6 +358,11 @@
     <string-array name="phone_steps_tomtom">
         <item>developer.tomtom.com adresinde ücretsiz hesap açın.</item>
         <item>\"API &amp; SDK Keys\" bölümünde Traffic API yetkili yeni bir anahtar oluşturun.</item>
+        <item>Anahtarı kopyalayıp buraya yapıştırın ve Kaydet\'e dokunun.</item>
+    </string-array>
+    <string-array name="phone_steps_yandex">
+        <item>developer.tech.yandex.ru adresinde Yandex hesabınızla oturum açın.</item>
+        <item>JavaScript API ve HTTP Geocoder hizmeti için yeni bir anahtar oluşturun.</item>
         <item>Anahtarı kopyalayıp buraya yapıştırın ve Kaydet\'e dokunun.</item>
     </string-array>
     <string-array name="phone_steps_youtube">

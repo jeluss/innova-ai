@@ -4,6 +4,7 @@ import android.content.Context
 import com.innova.drive.core.common.IoDispatcher
 import com.innova.drive.core.common.TimeSource
 import com.innova.drive.core.network.geocode.NominatimClient
+import com.innova.drive.core.network.geocode.NominatimConfig
 import com.innova.drive.core.network.geocode.ReverseGeocoder
 import com.innova.drive.core.network.overpass.OverpassClient
 import com.innova.drive.core.network.overpass.OverpassConfig
@@ -71,12 +72,18 @@ object NetworkModule {
     )
 
     @Provides @Singleton
-    fun nominatimClient(okHttp: OkHttpClient, json: Json, time: TimeSource, cache: CacheStore): NominatimClient = NominatimClient(
+    fun nominatimClient(@ApplicationContext context: Context, okHttp: OkHttpClient, json: Json, time: TimeSource, cache: CacheStore): NominatimClient = NominatimClient(
         okHttp.newBuilder().readTimeout(8, TimeUnit.SECONDS).callTimeout(12, TimeUnit.SECONDS).build(),
         json,
         time,
+        NominatimConfig(userAgent = "INNOVA-Drive/${appVersion(context)} (Android)"),
         cache = cache,
     )
+
+    /** versionName only (no device or user data) for the identifying User-Agent the OSMF policy asks for. */
+    private fun appVersion(context: Context): String = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "1.0"
 
     @Provides
     fun reverseGeocoder(client: NominatimClient): ReverseGeocoder = client

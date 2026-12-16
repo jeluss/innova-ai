@@ -1,0 +1,14 @@
+{"response":{"GeoObjectCollection":{
+ "metaDataProperty":{"GeocoderResponseMetaData":{"request":"Şenser Sitesi","results":"10","found":"3"}},
+ "featureMember":[
+  {"GeoObject":{
+    "metaDataProperty":{"GeocoderMetaData":{"precision":"other","text":"Türkiye, Ankara, Yenimahalle, Ata Mahallesi, Şenser Sitesi","kind":"other"}},
+    "name":"Şenser Sitesi","description":"Ata Mahallesi, Yenimahalle, Ankara, Türkiye",
+    "boundedBy":{"Envelope":{"lowerCorner":"32.600 39.997","upperCorner":"32.608 40.003"}},
+    "Point":{"pos":"32.604043 39.999830"}}},
+  {"GeoObject":{
+    "metaDataProperty":{"GeocoderMetaData":{"precision":"street","text":"Türkiye, Ankara, Şener Sokak","kind":"street"}},
+    "name":"Şener Sokak","description":"Çankaya, Ankara, Türkiye",
+    "Point":{"pos":"32.861000 39.902000"}}},
+  {"GeoObject":{"name":"Konumsuz","description":"Ankara, Türkiye"}}
+ ]}}}
