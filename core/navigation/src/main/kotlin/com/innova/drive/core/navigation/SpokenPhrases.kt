@@ -1,5 +1,6 @@
 package com.innova.drive.core.navigation
 
+import com.innova.drive.core.model.RouteCameraKind
 import com.innova.drive.core.model.RouteInstruction
 import java.util.Locale
 import kotlin.math.abs
@@ -75,6 +76,18 @@ object SpokenPhrases {
             else -> null
         }
     }
+
+    /** "500 metre sonra hız kamerası, sınır 70" / "… kırmızı ışık kamerası" (limit only when mapped). */
+    fun camera(kind: RouteCameraKind, limitKmh: Int?, meters: Double): String {
+        val what = if (kind == RouteCameraKind.RED_LIGHT) "kırmızı ışık kamerası" else "hız kamerası"
+        val limit = limitKmh?.takeIf { kind != RouteCameraKind.RED_LIGHT }?.let { ", sınır $it" } ?: ""
+        return "${distance(meters)} sonra $what$limit"
+    }
+
+    /** "Ortalama hız koridoru başladı, sınır 70". */
+    fun sectionStart(limitKmh: Int?): String = "Ortalama hız koridoru başladı" + (limitKmh?.let { ", sınır $it" } ?: "")
+
+    const val SECTION_END = "Koridor bitti"
 
     private fun exit(side: String, ins: RouteInstruction): String {
         val toward = toward(ins)

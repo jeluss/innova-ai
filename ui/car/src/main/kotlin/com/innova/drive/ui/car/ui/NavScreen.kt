@@ -66,6 +66,9 @@ import com.innova.drive.core.design.components.FitLine
 import com.innova.drive.core.navigation.GuidanceColors
 import com.innova.drive.core.navigation.RouteProgressBar
 import com.innova.drive.core.navigation.SpeedReadout
+import com.innova.drive.core.navigation.AverageSpeedChip
+import com.innova.drive.core.navigation.CameraBadge
+import com.innova.drive.core.navigation.DeadReckoningPill
 import com.innova.drive.core.navigation.SignpostRow
 import com.innova.drive.core.navigation.ManeuverGlyph
 import com.innova.drive.ui.car.R
@@ -532,9 +535,23 @@ private fun ActiveGuidance(s: NavSession, state: NavScreenState, holders: CarSta
             ov.wide -> 52.dp
             else -> 44.dp
         }
+        // Camera badge / average-speed chip beside the speed signs, or on a row of its own where the width is short.
+        val extraWidth = when {
+            s.averageSpeed != null -> speedSize + 120.dp
+            s.camera != null -> maxOf(speedSize * 2, 110.dp)
+            else -> 0.dp
+        }
+        val signsWidth = speedSize * 2 + 8.dp
+        val clusterWidth = signsWidth + if (extraWidth > 0.dp) extraWidth + 8.dp else 0.dp
+        // Short wide frames: the speed signs sit beside the maneuver card (top row) so the start column stays clear of
+        // the ETA strip; everywhere else they hang below the card.
+        val roomBeside = maxWidth - topEnd.width - ov.margin * 3 - ov.cardWidth
+        val speedBeside = ov.wide && maxHeight < 480.dp && roomBeside >= signsWidth
+        val stacked = extraWidth > 0.dp && clusterWidth > (if (speedBeside) roomBeside else ov.cardWidth)
         // Estimated card heights for the camera's free area (the camera only needs them roughly).
         val diagramShown = bigDiagram && Junctions.showDiagram(p?.next, p?.distanceToNextMeters, s.speedKmh)
-        val cardHeight = (if (compactCard) 84.dp else if (large) 168.dp else 136.dp) + speedSize + 8.dp + (if (diagramShown) 126.dp else 0.dp)
+        val cardHeight = (if (compactCard) 84.dp else if (large) 168.dp else 136.dp) + speedSize + 8.dp + (if (diagramShown) 126.dp else 0.dp) +
+            (if (stacked && !speedBeside) speedSize + 8.dp else 0.dp)
         val etaHeight = if (InnovaTheme.sizes.compact) 72.dp else 88.dp
         val model = state.look(
             MapModel(
@@ -545,20 +562,22 @@ private fun ActiveGuidance(s: NavSession, state: NavScreenState, holders: CarSta
             ),
         )
         LocalCarMap.current(model, Modifier.fillMaxSize())
-        // Short wide frames: the speed signs sit beside the maneuver card (top row) so the start column stays clear of
-        // the ETA strip; everywhere else they hang below the card.
-        val speedWidth = speedSize * 2 + 8.dp
-        val roomBeside = maxWidth - topEnd.width - ov.margin * 3 - ov.cardWidth
-        val speedBeside = ov.wide && maxHeight < 480.dp && roomBeside >= speedWidth
+        if (s.deadReckoning && !s.arrived) {
+            // Tunnel mode: a small pill just above the bottom cards, centred in the free map area (near the car).
+            Box(
+                Modifier.fillMaxSize().padding(start = maxWidth * model.insets.left.coerceIn(0f, 0.6f), bottom = maxHeight * model.insets.bottom.coerceIn(0f, 0.6f) + 8.dp),
+                contentAlignment = Alignment.BottomCenter,
+            ) { DeadReckoningPill(s.inTunnel) }
+        }
         if (speedBeside) {
             Row(Modifier.padding(start = ov.margin, top = ov.cardTop), horizontalArrangement = Arrangement.spacedBy(ov.margin)) {
                 ManeuverCard(s, Modifier.width(ov.cardWidth), compact = compactCard, large = large, bigDiagram = bigDiagram)
-                SpeedCluster(s, Modifier, speedSize)
+                SpeedCluster(s, Modifier, speedSize, stacked)
             }
         } else {
             Column(Modifier.padding(start = ov.margin, top = ov.cardTop).width(ov.cardWidth)) {
                 ManeuverCard(s, Modifier.fillMaxWidth(), compact = compactCard, large = large, bigDiagram = bigDiagram)
-                SpeedCluster(s, Modifier.padding(top = 8.dp), speedSize)
+                SpeedCluster(s, Modifier.padding(top = 8.dp), speedSize, stacked)
             }
         }
         val traffic = remember(s.route) { hasTraffic(s.route) }
@@ -602,13 +621,35 @@ private fun ActiveGuidance(s: NavSession, state: NavScreenState, holders: CarSta
     }
 }
 
-/** Route speed limit sign next to the current GPS speed (red when above the limit). */
+/**
+ * Route speed limit sign next to the current speed (red when above the limit), then the camera ahead (≤ 1 km) or, inside
+ * an average-speed section, its chip — on the same row, or below the signs when [stacked].
+ */
 @Composable
-private fun SpeedCluster(s: NavSession, modifier: Modifier, size: androidx.compose.ui.unit.Dp) {
+private fun SpeedCluster(s: NavSession, modifier: Modifier, size: androidx.compose.ui.unit.Dp, stacked: Boolean = false) {
     val limit = s.progress?.speedLimitKmh
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val zone = s.averageSpeed
+    val camera = s.camera
+    val extra: (@Composable () -> Unit)? = when {
+        s.arrived -> null
+        zone != null -> { { AverageSpeedChip(zone, height = size, routeLimitKmh = limit) } }
+        camera != null -> { { CameraBadge(camera, s.speedKmh, height = size) } }
+        else -> null
+    }
+    val signs: @Composable () -> Unit = {
         limit?.let { SpeedLimitSign(it, size = size) }
         SpeedReadout(s.speedKmh, limit, size = size)
+    }
+    if (stacked && extra != null) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { signs() }
+            extra()
+        }
+    } else {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            signs()
+            extra?.invoke()
+        }
     }
 }
 

@@ -190,6 +190,8 @@ class TomTomRoutingClient(
                 )
             }
             val tolls = sections?.get("toll").arr().orEmpty().mapNotNull { e -> e.obj()?.let(::range)?.let { RouteSection(it.first, it.second) } }
+            // v3 returns `sections.tunnel` without asking (verified on the real highway fixture, 2026-12-17).
+            val tunnels = sections?.get("tunnel").arr().orEmpty().mapNotNull { e -> e.obj()?.let(::range)?.let { RouteSection(it.first, it.second) } }
 
             return Route(
                 id = index,
@@ -205,6 +207,7 @@ class TomTomRoutingClient(
                 traffic = traffic,
                 tolls = tolls,
                 deviationSeconds = summary["deviationDurationInSeconds"].int(),
+                tunnels = tunnels,
             )
         }
 

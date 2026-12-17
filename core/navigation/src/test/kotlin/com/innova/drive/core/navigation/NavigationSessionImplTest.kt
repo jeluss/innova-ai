@@ -17,6 +17,13 @@ import com.innova.drive.core.model.Route
 import com.innova.drive.core.model.RouteInstruction
 import com.innova.drive.core.model.RoutePlan
 import com.innova.drive.core.model.RouteRequest
+import com.innova.drive.core.model.RouteCamera
+import com.innova.drive.core.model.RouteCameraKind
+import com.innova.drive.core.model.SafetyController
+import com.innova.drive.core.model.SafetyState
+import com.innova.drive.core.model.MotionState
+import com.innova.drive.core.model.SpeedCameraRepository
+import com.innova.drive.core.model.RouteSection
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -68,7 +75,8 @@ class NavigationSessionImplTest {
             this.highAccuracy = highAccuracy
             return fixes.receiveAsFlow().onStart { active++ }.onCompletion { active-- }
         }
-        fun send(p: GeoPoint) = fixes.trySend(DataResult.Success(LocationFix(p, 5f, 10f, 0f, null, 0, 0, "gps"), DataProvenance("gps", Instant.EPOCH)))
+        fun send(p: GeoPoint, accuracy: Float = 5f, speedMs: Float = 10f) =
+            fixes.trySend(DataResult.Success(LocationFix(p, accuracy, speedMs, 0f, null, 0, 0, "gps"), DataProvenance("gps", Instant.EPOCH)))
     }
 
     private class FakeVoice : VoiceGuide {
@@ -93,14 +101,37 @@ class NavigationSessionImplTest {
         override suspend fun update(transform: (com.innova.drive.core.model.AppSettings) -> com.innova.drive.core.model.AppSettings) { settings.value = transform(settings.value) }
     }
 
+    /** TEST-ONLY cameras (not real OSM data). [gate] holds the answer until completed (slow Overpass). */
+    private class FakeCameras(var result: DataResult<List<RouteCamera>> = DataResult.Success(emptyList(), DataProvenance("osm", Instant.EPOCH))) : SpeedCameraRepository {
+        val paths = mutableListOf<List<GeoPoint>>()
+        var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        override suspend fun camerasAlong(path: List<GeoPoint>, corridorMeters: Double): DataResult<List<RouteCamera>> {
+            paths += path
+            gate?.await()
+            return result
+        }
+        override suspend fun camerasNear(center: GeoPoint, radiusMeters: Double): DataResult<List<RouteCamera>> = DataResult.Success(emptyList(), DataProvenance("osm", Instant.EPOCH))
+    }
+
+    private class FakeSafety(carKmh: Float? = null) : SafetyController {
+        override val state = MutableStateFlow(
+            SafetyState(MotionState.MOVING, carConnected = carKmh != null, carSpeedAvailable = carKmh != null, lastCarSpeedKmh = carKmh, lastGpsSpeedKmh = null),
+        )
+        override fun onCarConnectionChanged(connected: Boolean) = Unit
+        override fun onCarSpeed(metersPerSecond: Float?) = Unit
+        override fun onCarSpeedUnavailable() = Unit
+    }
+
     private fun TestScope.session(
         location: FakeLocation,
         voice: FakeVoice,
         routes: NavigationRepository = FakeRoutes(),
         settings: FakeSettings = FakeSettings(),
+        cameras: FakeCameras = FakeCameras(),
+        safety: FakeSafety = FakeSafety(),
     ) = NavigationSessionImpl(
         location, routes, voice, TimeSource { testScheduler.currentTime }, backgroundScope,
-        RecentDestinations(ApplicationProvider.getApplicationContext()), settings,
+        RecentDestinations(ApplicationProvider.getApplicationContext()), settings, cameras, safety,
     )
 
     @Test fun startTracksPositionAndSpeaksFirstInstruction_stopEndsGps() = runTest {
@@ -275,5 +306,182 @@ class NavigationSessionImplTest {
         advanceTimeBy(6_000)
         runCurrent()
         assertNull(s.session.value)
+    }
+
+    // ---------------- Speed cameras ----------------
+
+    private fun cam(id: String, at: Double, kind: RouteCameraKind = RouteCameraKind.FIXED, limit: Int? = 70, section: String? = null) =
+        RouteCamera(id, GeoPoint(41.0, 29.0), kind, limit, null, at, section)
+
+    @Test fun camerasLoadedForTheRoute_badgeDistance_andSpokenOnce() = runTest {
+        val loc = FakeLocation()
+        val voice = FakeVoice()
+        val cams = FakeCameras(DataResult.Success(listOf(cam("c1", cum[8])), DataProvenance("osm", Instant.EPOCH)))
+        val s = session(loc, voice, cameras = cams)
+        s.start(dest, route)
+        runCurrent()
+        assertEquals(route.path, cams.paths.single())
+        loc.send(pts[2])
+        runCurrent()
+        val c = s.session.value!!.camera!!
+        assertEquals("c1", c.camera.id)
+        assertEquals(cum[8] - cum[2], c.distanceMeters, 1.0)
+        assertTrue(voice.spoken.none { "kamera" in it }) // 666 m: not yet
+        loc.send(pts[4]) // 444 m
+        runCurrent()
+        assertEquals(1, voice.spoken.count { it == "400 metre sonra hız kamerası, sınır 70" })
+        loc.send(pts[5])
+        loc.send(pts[6])
+        runCurrent()
+        assertEquals(1, voice.spoken.count { "kamera" in it })
+    }
+
+    @Test fun cameraPhrase_respectsMute() = runTest {
+        val loc = FakeLocation()
+        val voice = FakeVoice()
+        val s = session(loc, voice, cameras = FakeCameras(DataResult.Success(listOf(cam("c1", cum[8])), DataProvenance("osm", Instant.EPOCH))))
+        s.start(dest, route)
+        runCurrent()
+        s.setMuted(true)
+        loc.send(pts[4])
+        runCurrent()
+        assertTrue(voice.spoken.none { "kamera" in it })
+        assertEquals("c1", s.session.value!!.camera!!.camera.id) // still shown
+    }
+
+    @Test fun cameraErrorWithCache_usesCachedCameras() = runTest {
+        val loc = FakeLocation()
+        val s = session(loc, FakeVoice(), cameras = FakeCameras(DataResult.Error(AppError.NoNetwork, cached = listOf(cam("c1", cum[8])))))
+        s.start(dest, route)
+        runCurrent()
+        loc.send(pts[3])
+        runCurrent()
+        assertEquals("c1", s.session.value!!.camera!!.camera.id)
+    }
+
+    @Test fun averageSection_chipInStateAndPhrases() = runTest {
+        val loc = FakeLocation()
+        val voice = FakeVoice()
+        val list = listOf(cam("s", cum[2], RouteCameraKind.AVERAGE_START, 50, "sec"), cam("e", cum[6], RouteCameraKind.AVERAGE_END, 50, "sec"))
+        val s = session(loc, voice, cameras = FakeCameras(DataResult.Success(list, DataProvenance("osm", Instant.EPOCH))))
+        s.start(dest, route)
+        runCurrent()
+        loc.send(pts[3])
+        runCurrent()
+        assertEquals(50, s.session.value!!.averageSpeed!!.limitKmh)
+        assertTrue("Ortalama hız koridoru başladı, sınır 50" in voice.spoken)
+        loc.send(pts[7])
+        runCurrent()
+        assertNull(s.session.value!!.averageSpeed)
+        // The arrival instruction is due at the same fix: it is spoken first, the section end on the next update.
+        assertTrue(voice.spoken.last().endsWith("hedefinize ulaşacaksınız"))
+        loc.send(pts[7])
+        runCurrent()
+        assertEquals("Koridor bitti", voice.spoken.last())
+        assertEquals(1, voice.spoken.count { it == "Koridor bitti" })
+    }
+
+    @Test fun slowCameraDownload_cancelledByStop_neverApplied() = runTest {
+        val loc = FakeLocation()
+        val cams = FakeCameras(DataResult.Success(listOf(cam("c1", cum[8])), DataProvenance("osm", Instant.EPOCH))).apply { gate = kotlinx.coroutines.CompletableDeferred() }
+        val s = session(loc, FakeVoice(), cameras = cams)
+        s.start(dest, route)
+        runCurrent()
+        s.stop()
+        cams.gate!!.complete(Unit)
+        runCurrent()
+        assertNull(s.session.value)
+        // A new session does not inherit the old download.
+        cams.gate = null
+        s.start(dest, route.copy(id = 3))
+        runCurrent()
+        loc.send(pts[3])
+        runCurrent()
+        assertEquals("c1", s.session.value!!.camera!!.camera.id)
+        assertEquals(2, cams.paths.size)
+    }
+
+    // ---------------- Tunnel mode ----------------
+
+    /** TEST-ONLY 11 km straight route north with a tunnel from 2 to 3 km (not a real road). */
+    private val longPts = (0..100).map { GeoPoint(41.0 + it * 0.001, 29.0) }
+    private val longCum = FixtureRoutes.cumulative(longPts)
+    private val longRoute = Route(
+        id = 1, path = longPts, cumulativeMeters = longCum, lengthMeters = longCum.last(), travelTime = Duration.ofMinutes(10),
+        trafficDelay = Duration.ZERO, departure = null, arrival = null,
+        instructions = listOf(
+            RouteInstruction("depart", "Kuzeye ilerleyin", 0.0, longPts[0], null, null),
+            RouteInstruction("arrive", "Varış", longCum.last(), longPts.last(), null, null),
+        ),
+        speedLimits = emptyList(), traffic = emptyList(), tolls = emptyList(), tunnels = listOf(RouteSection(18, 27)),
+    )
+    private val longDest = Destination("Örnek Uzak Hedef", longPts.last())
+
+    @Test fun gpsLost_carMovesAlongRoute_inTunnel_thenSnapsBackWithoutJumps() = runTest {
+        val loc = FakeLocation()
+        val routes = FakeRoutes()
+        val s = session(loc, FakeVoice(), routes)
+        s.start(longDest, longRoute)
+        runCurrent()
+        advanceTimeBy(NavigationEngine.REROUTE_MIN_INTERVAL_MS + 1)
+        loc.send(longPts[18], speedMs = 20f)
+        runCurrent()
+        val enteredAt = s.session.value!!.progress!!.alongMeters
+        assertFalse(s.session.value!!.deadReckoning)
+        // No fixes: after > 2 s the car keeps moving along the route at 20 m/s.
+        advanceTimeBy(5_000)
+        runCurrent()
+        val v = s.session.value!!
+        assertTrue(v.deadReckoning)
+        assertTrue(v.inTunnel)
+        assertEquals(enteredAt + 100.0, v.progress!!.alongMeters, 25.0)
+        assertTrue(longPts[18].distanceTo(v.position!!) > 60.0)
+        assertNull(v.speedKmh) // no car speed: nothing measured to show
+        // Wild inaccurate fixes in the tunnel: ignored, no reroute.
+        repeat(5) { loc.send(GeoPoint(41.02, 29.02), accuracy = 300f) }
+        runCurrent()
+        assertTrue(routes.requests.isEmpty())
+        assertTrue(s.session.value!!.deadReckoning)
+        // GPS back 60 m behind the estimate: no backward jump over 40 m, guiding goes on.
+        val est = s.session.value!!.progress!!.alongMeters
+        loc.send(RouteGeometry.pointAt(longRoute, est - 60), speedMs = 20f)
+        runCurrent()
+        val back = s.session.value!!
+        assertFalse(back.deadReckoning)
+        assertTrue(est - back.progress!!.alongMeters <= NavigationEngine.BACKTRACK_M)
+        assertTrue(routes.requests.isEmpty())
+    }
+
+    @Test fun deadReckoning_usesCarSpeed_whenAndroidAutoGivesOne() = runTest {
+        val loc = FakeLocation()
+        val s = session(loc, FakeVoice(), safety = FakeSafety(carKmh = 36f))
+        s.start(longDest, longRoute)
+        runCurrent()
+        loc.send(longPts[40], speedMs = 30f)
+        runCurrent()
+        val from = s.session.value!!.progress!!.alongMeters
+        advanceTimeBy(4_000)
+        runCurrent()
+        val v = s.session.value!!
+        assertTrue(v.deadReckoning)
+        assertFalse(v.inTunnel)
+        assertEquals(36f, v.speedKmh!!, 0.01f)
+        assertEquals(from + 40.0, v.progress!!.alongMeters, 5.0) // 10 m/s for 4 s since the last fix, not 30 m/s
+    }
+
+    @Test fun deadReckoning_stopsAtTheCap() = runTest {
+        val loc = FakeLocation()
+        val s = session(loc, FakeVoice())
+        s.start(longDest, longRoute)
+        runCurrent()
+        loc.send(longPts[10], speedMs = 30f)
+        runCurrent()
+        val from = s.session.value!!.progress!!.alongMeters
+        advanceTimeBy(DeadReckoning.CAP_MS + 5_000)
+        runCurrent()
+        val v = s.session.value!!
+        assertFalse(v.deadReckoning)
+        assertTrue(v.progress!!.alongMeters - from <= DeadReckoning.CAP_METERS)
+        assertFalse(v.arrived)
     }
 }

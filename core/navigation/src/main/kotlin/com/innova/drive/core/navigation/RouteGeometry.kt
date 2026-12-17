@@ -8,7 +8,7 @@ import kotlin.math.cos
 /** Pure geometry helpers on a [Route] path (metres along the route ↔ points), unit tested. */
 object RouteGeometry {
     /** Index i with cumulative[i] <= m < cumulative[i+1] (clamped). */
-    private fun segmentAt(route: Route, meters: Double): Int {
+    internal fun segmentAt(route: Route, meters: Double): Int {
         val cum = route.cumulativeMeters
         if (cum.size < 2) return 0
         var lo = 0
@@ -31,6 +31,14 @@ object RouteGeometry {
         val len = route.cumulativeMeters[i + 1] - route.cumulativeMeters[i]
         val t = if (len <= 0) 0.0 else ((m - route.cumulativeMeters[i]) / len).coerceIn(0.0, 1.0)
         return GeoPoint(a.latitude + (b.latitude - a.latitude) * t, a.longitude + (b.longitude - a.longitude) * t)
+    }
+
+    /** True when [meters] lies in one of the route's tunnels ([Route.tunnels]), with [marginMeters] on both ends. */
+    fun inTunnel(route: Route, meters: Double, marginMeters: Double = 30.0): Boolean {
+        val cum = route.cumulativeMeters
+        return route.tunnels.any { t ->
+            t.startIndex in cum.indices && t.endIndex in cum.indices && meters >= cum[t.startIndex] - marginMeters && meters <= cum[t.endIndex] + marginMeters
+        }
     }
 
     /** Travel direction (0 = north, clockwise) of the route at [meters]. */

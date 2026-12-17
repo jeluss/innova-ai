@@ -6,4 +6,12 @@
     <string name="nav_kmh">km/sa</string>
     <string name="nav_map_failed">Harita yüklenemedi</string>
     <string name="nav_map_retry">Tekrar dene</string>
+    <string name="nav_camera_limit_cd">Hız kamerası, sınır %1$d, %2$s</string>
+    <string name="nav_camera_cd">Hız kamerası, %1$s</string>
+    <string name="nav_camera_red_cd">Kırmızı ışık kamerası, %1$s</string>
+    <string name="nav_average_speed">Ortalama hız</string>
+    <string name="nav_average_limit_cd">sınır %1$d</string>
+    <string name="nav_average_value">%1$d km/sa</string>
+    <string name="nav_tunnel">Tünel</string>
+    <string name="nav_no_gps">GPS sinyali yok</string>
 </resources>

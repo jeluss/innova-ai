@@ -91,11 +91,15 @@ object FixtureRoutes {
             }
             RouteTrafficSection(o["startPathIndex"].int()!!, o["endPathIndex"].int()!!, level, o["delayDurationInSeconds"].int())
         }
+        val tunnels = r["sections"].obj()?.get("tunnel").arr().orEmpty().map { e ->
+            val o = e.obj()!!
+            com.innova.drive.core.model.RouteSection(o["startPathIndex"].int()!!, o["endPathIndex"].int()!!)
+        }
         return Route(
             id = 0, path = path, cumulativeMeters = cumulative(path), lengthMeters = summary["lengthInMeters"].num()!!,
             travelTime = Duration.ofSeconds(summary["travelDurationInSeconds"].num()!!.toLong()),
             trafficDelay = Duration.ofSeconds(summary["trafficDelayDurationInSeconds"].num()!!.toLong()),
-            departure = null, arrival = null, instructions = instructions, speedLimits = emptyList(), traffic = traffic, tolls = emptyList(),
+            departure = null, arrival = null, instructions = instructions, speedLimits = emptyList(), traffic = traffic, tolls = emptyList(), tunnels = tunnels,
         )
     }
 }

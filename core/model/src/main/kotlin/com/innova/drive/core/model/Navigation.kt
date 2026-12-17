@@ -55,6 +55,8 @@ data class Route(
     val tolls: List<RouteSection>,
     /** Extra time vs. the main route (alternatives only). */
     val deviationSeconds: Int? = null,
+    /** Tunnels on the route (Routing API v3 `sections.tunnel`); empty when TomTom sent none. */
+    val tunnels: List<RouteSection> = emptyList(),
 ) {
     /** Speed limit at [pathIndex], null when TomTom has none for that part. */
     fun speedLimitAt(pathIndex: Int): Int? = speedLimits.firstOrNull { pathIndex in it.startIndex..it.endIndex }?.kmh
@@ -128,6 +130,32 @@ data class NavSession(
     val speedKmh: Float? = null,
     /** Stops still ahead (waypoints), in order; a stop is dropped once the car has reached it. */
     val stops: List<Destination> = emptyList(),
+    /** Next mapped speed / red-light camera within ~1 km ahead on the route; null when none. */
+    val camera: CameraAhead? = null,
+    /** Average-speed section the car is in; null outside one. */
+    val averageSpeed: AverageSpeedZone? = null,
+    /**
+     * GPS is lost or too inaccurate (tunnel): [position] and [progress] are carried along the route from the last
+     * reliable fix and speed. Display only — never used for safety decisions.
+     */
+    val deadReckoning: Boolean = false,
+    /** The car is in a tunnel of the route ([Route.tunnels]). */
+    val inTunnel: Boolean = false,
+)
+
+/** A camera of [SpeedCameraRepository.camerasAlong] ahead of the car, [distanceMeters] along the route. */
+data class CameraAhead(val camera: RouteCamera, val distanceMeters: Double)
+
+/**
+ * Inside an average-speed section ("ortalama hız koridoru"). [averageKmh] = distance driven in the section / time
+ * since its start; null until measurable (section entered before this route began, or too short yet).
+ */
+data class AverageSpeedZone(
+    val sectionId: String,
+    val limitKmh: Int?,
+    val averageKmh: Float?,
+    /** Metres to the section end; null when its end is not on the route. */
+    val remainingMeters: Double?,
 )
 
 /**
