@@ -293,6 +293,9 @@ class CarKeyboardNavHomeTest {
             val root = bounds("home_guidance")
             val share = (map.right - map.left) / (root.right - root.left)
             assertTrue("$name: map share $share", share in 0.55f..0.72f)
+            // Drawn route preview, no second map (GL map or its Robolectric sketch) on Home.
+            rule.onNodeWithTag("home_route_preview", useUnmergedTree = true).assertIsDisplayed()
+            rule.onNodeWithTag("route_sketch", useUnmergedTree = true).assertDoesNotExist()
             capture("home_nav_$name")
             rule.onNodeWithTag("home_nav_open").performClick()
         } else {

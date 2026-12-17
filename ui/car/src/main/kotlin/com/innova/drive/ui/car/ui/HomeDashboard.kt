@@ -23,8 +23,6 @@ import com.innova.drive.core.design.components.WeatherGlyph
 import com.innova.drive.core.design.components.innovaClickable
 import com.innova.drive.core.navigation.GuidanceColors
 import com.innova.drive.core.navigation.ManeuverGlyph
-import com.innova.drive.core.navigation.MapInsets
-import com.innova.drive.core.navigation.MapModel
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -267,9 +265,10 @@ private fun WeatherTile(
 }
 
 /**
- * Live map of the running guidance with the next maneuver on top and the arrival at the bottom. Passive (no map
- * gestures): one tap anywhere on the pane opens the navigation screen. Reads the session itself, so GPS updates
- * recompose only this pane.
+ * The running guidance at a glance: a drawn route preview ([HomeRoutePreview], no map engine — the live map stays on
+ * the navigation screen) with the next maneuver on top and the arrival at the bottom. One tap anywhere on the pane opens
+ * the navigation screen. Reads the session itself, so GPS updates recompose only this pane's cards; the picture is
+ * redrawn at [RoutePreviewCadence].
  */
 @Composable
 internal fun HomeMapPane(state: com.innova.drive.ui.car.state.NavScreenState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
@@ -278,19 +277,8 @@ internal fun HomeMapPane(state: com.innova.drive.ui.car.state.NavScreenState, on
     val openLabel = stringResource(R.string.car_navi_open_map)
     val shape = GlassTokens.shape
     BoxWithConstraints(modifier.clip(shape).border(1.dp, GuidanceColors.panelStroke, shape).testTag("home_nav_map")) {
-        val h = maxHeight.value.coerceAtLeast(1f)
         val cardH = if (maxHeight < 300.dp) 64.dp else 84.dp
-        val model = state.look(
-            MapModel(
-                s.position, s.headingDegrees, listOf(s.route), 0, s.destination.location,
-                follow = !s.arrived,
-                insets = MapInsets(0.04f, ((cardH + 16.dp).value / h).coerceAtMost(0.4f), 0.04f, ((56.dp + 16.dp).value / h).coerceAtMost(0.35f)),
-                progressMeters = s.progress?.alongMeters, nextManeuver = s.progress?.next,
-                distanceToNextMeters = s.progress?.distanceToNextMeters, speedKmh = s.speedKmh,
-                stops = s.stops.map { it.location },
-            ),
-        )
-        LocalCarPreviewMap.current(model, Modifier.fillMaxSize())
+        HomeRoutePreview(state.active, insetTop = cardH + 16.dp, insetBottom = 56.dp + 16.dp, modifier = Modifier.fillMaxSize())
         // A card of readable width (ultra-wide panes do not stretch it across the map).
         GuidanceSummary(s, Modifier.align(Alignment.TopStart).padding(8.dp).widthIn(max = 460.dp).fillMaxWidth().height(cardH), glyph = cardH - 20.dp, big = cardH >= 84.dp)
         ArrivalStrip(s, Modifier.align(Alignment.BottomStart).padding(8.dp))
