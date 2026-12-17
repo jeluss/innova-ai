@@ -586,6 +586,8 @@ cihazın imal ve ithali ile araçlarda bulundurulması yasaktır."* The data lay
 nodes and `type=enforcement` relations (label "OSM verisi, eksik olabilir"), but whether displaying/announcing them is
 permissible is a decision for the user; the UI should keep camera display/announcements **off by default** (explicit
 opt-in) until the user decides.
+**2026-12-17:** camera badge + voice warnings shipped behind `AppSettings.navSpeedCameras` (phone Ayarlar › Navigasyon ›
+"Hız kamerası uyarıları"), **off by default**; when off nothing is downloaded, shown or spoken.
 
 ### 11.5 Route speed cameras — tile query (verified ✅ 2026-12-16, `SpeedCameraRepository`)
 Query per 0.2° tile (≈ 22 × 17 km), sent through the shared `OverpassClient` (same instances, User-Agent, slots, hedging):

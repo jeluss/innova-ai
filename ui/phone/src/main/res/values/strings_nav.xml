@@ -68,6 +68,7 @@
     <string name="phone_navset_avoid_tunnel">Tüneller</string>
     <string name="phone_navset_guidance">Yönlendirme</string>
     <string name="phone_navset_voice">Sesli yönlendirme</string>
+    <string name="phone_navset_cameras">Hız kamerası uyarıları</string>
     <string name="phone_navset_buildings">3D binalar</string>
     <string name="phone_navset_mic">Sesli adres arama</string>
     <string name="phone_navset_mic_on">Mikrofon izni verildi</string>

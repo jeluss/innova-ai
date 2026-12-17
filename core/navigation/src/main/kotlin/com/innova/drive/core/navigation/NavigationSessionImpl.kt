@@ -226,7 +226,8 @@ class NavigationSessionImpl @Inject constructor(
     private fun loadCameras(route: Route, carry: CameraWatch.Carry?) {
         cameraJob?.cancel()
         cameraJob = scope.launch {
-            val list = when (val r = cameras.camerasAlong(route.path)) {
+            // Opt-in only (AppSettings.navSpeedCameras, off by default): no download, no badge, no speech when off.
+            val list = if (!prefs.value.navSpeedCameras) emptyList() else when (val r = cameras.camerasAlong(route.path)) {
                 is DataResult.Success -> r.data
                 is DataResult.Error -> r.cached.orEmpty()
             }

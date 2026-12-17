@@ -71,6 +71,7 @@ class NavSettingsViewModel @Inject constructor(
     fun toggleAvoid(a: RouteAvoid) = update { s -> s.copy(navAvoids = if (a in s.navAvoids) s.navAvoids - a else s.navAvoids + a) }
     fun setRouteType(t: NavRouteType) = update { it.copy(navRouteType = t) }
     fun setVoice(on: Boolean) = update { it.copy(navVoiceGuidance = on) }
+    fun setCameras(on: Boolean) = update { it.copy(navSpeedCameras = on) }
     fun setBuildings(on: Boolean) = update { it.copy(navBuildings3d = on) }
     fun setMapTheme(t: NavMapTheme) = update { it.copy(navMapTheme = t) }
 
@@ -126,6 +127,8 @@ fun NavSettingsScreen(
         item(key = "guidance") {
             SettingsGroup(stringResource(R.string.phone_navset_guidance)) {
                 PhoneSwitchRow(stringResource(R.string.phone_navset_voice), checked = s.navVoiceGuidance, onCheckedChange = { vm?.setVoice(it) }, icon = InnovaIcons.VolumeOn, modifier = Modifier.testTag("navset_voice"))
+                GroupDivider()
+                PhoneSwitchRow(stringResource(R.string.phone_navset_cameras), checked = s.navSpeedCameras, onCheckedChange = { vm?.setCameras(it) }, modifier = Modifier.testTag("navset_cameras"))
                 GroupDivider()
                 PhoneSwitchRow(stringResource(R.string.phone_navset_buildings), checked = s.navBuildings3d, onCheckedChange = { vm?.setBuildings(it) }, modifier = Modifier.testTag("navset_buildings"))
                 GroupDivider()

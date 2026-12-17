@@ -37,7 +37,7 @@ data class AppSettings(
     val earthquakeAlertsEnabled: Boolean = true,
     val earthquakeMinMagnitude: Double = EarthquakeAlertThreshold.DEFAULT_MIN_MAGNITUDE,
     val earthquakeMaxDistanceKm: Double = EarthquakeAlertThreshold.DEFAULT_MAX_DISTANCE_KM,
-    /** OSM speed-limit display on car/phone screens. Speed cameras are never shown (KTY md. 101). */
+    /** OSM speed-limit display on car/phone screens. */
     val speedLimitEnabled: Boolean = true,
     /** Save the car's position automatically when Android Auto disconnects ("Arabam nerede?"). */
     val autoSaveParking: Boolean = true,
@@ -47,6 +47,8 @@ data class AppSettings(
     val navAvoids: Set<RouteAvoid> = emptySet(),
     val navRouteType: NavRouteType = NavRouteType.FAST,
     val navVoiceGuidance: Boolean = true,
+    /** Speed-camera warnings during guidance (OSM). Explicit opt-in, off by default (KTY md. 101, API_RESEARCH §11.4). */
+    val navSpeedCameras: Boolean = false,
     val navBuildings3d: Boolean = true,
     val navMapTheme: NavMapTheme = NavMapTheme.AUTO,
 )

@@ -73,6 +73,7 @@ class SettingsRepositoryImpl @Inject constructor(
         val NAV_AVOIDS = stringSetPreferencesKey("nav_avoids")
         val NAV_ROUTE_TYPE = stringPreferencesKey("nav_route_type")
         val NAV_VOICE = booleanPreferencesKey("nav_voice_guidance")
+        val NAV_CAMERAS = booleanPreferencesKey("nav_speed_cameras")
         val NAV_BUILDINGS = booleanPreferencesKey("nav_buildings_3d")
         val NAV_MAP_THEME = stringPreferencesKey("nav_map_theme")
     }
@@ -123,6 +124,7 @@ class SettingsRepositoryImpl @Inject constructor(
                 ?: DEFAULTS.navAvoids,
             navRouteType = parseEnum(p[Keys.NAV_ROUTE_TYPE], DEFAULTS.navRouteType),
             navVoiceGuidance = p[Keys.NAV_VOICE] ?: DEFAULTS.navVoiceGuidance,
+            navSpeedCameras = p[Keys.NAV_CAMERAS] ?: DEFAULTS.navSpeedCameras,
             navBuildings3d = p[Keys.NAV_BUILDINGS] ?: DEFAULTS.navBuildings3d,
             navMapTheme = parseEnum(p[Keys.NAV_MAP_THEME], DEFAULTS.navMapTheme),
         )
@@ -172,6 +174,7 @@ class SettingsRepositoryImpl @Inject constructor(
             p[Keys.NAV_AVOIDS] = s.navAvoids.map { it.name }.toSet()
             p[Keys.NAV_ROUTE_TYPE] = s.navRouteType.name
             p[Keys.NAV_VOICE] = s.navVoiceGuidance
+            p[Keys.NAV_CAMERAS] = s.navSpeedCameras
             p[Keys.NAV_BUILDINGS] = s.navBuildings3d
             p[Keys.NAV_MAP_THEME] = s.navMapTheme.name
         }

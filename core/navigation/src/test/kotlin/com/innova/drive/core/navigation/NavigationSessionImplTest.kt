@@ -126,7 +126,8 @@ class NavigationSessionImplTest {
         location: FakeLocation,
         voice: FakeVoice,
         routes: NavigationRepository = FakeRoutes(),
-        settings: FakeSettings = FakeSettings(),
+        // Camera warnings are opt-in in the app; these tests exercise them switched on.
+        settings: FakeSettings = FakeSettings(com.innova.drive.core.model.AppSettings(navSpeedCameras = true)),
         cameras: FakeCameras = FakeCameras(),
         safety: FakeSafety = FakeSafety(),
     ) = NavigationSessionImpl(
@@ -312,6 +313,20 @@ class NavigationSessionImplTest {
 
     private fun cam(id: String, at: Double, kind: RouteCameraKind = RouteCameraKind.FIXED, limit: Int? = 70, section: String? = null) =
         RouteCamera(id, GeoPoint(41.0, 29.0), kind, limit, null, at, section)
+
+    @Test fun camerasOffByDefault_noDownloadNoBadgeNoSpeech() = runTest {
+        val loc = FakeLocation()
+        val voice = FakeVoice()
+        val cams = FakeCameras(DataResult.Success(listOf(cam("c1", cum[8])), DataProvenance("osm", Instant.EPOCH)))
+        val s = session(loc, voice, settings = FakeSettings(), cameras = cams)
+        s.start(dest, route)
+        runCurrent()
+        loc.send(pts[4])
+        runCurrent()
+        assertTrue(cams.paths.isEmpty())
+        assertEquals(null, s.session.value!!.camera)
+        assertTrue(voice.spoken.none { "kamera" in it })
+    }
 
     @Test fun camerasLoadedForTheRoute_badgeDistance_andSpokenOnce() = runTest {
         val loc = FakeLocation()

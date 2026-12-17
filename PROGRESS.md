@@ -339,3 +339,7 @@ Only `:ui:phone` changed (no core:design / ui:car edits).
 - 🟡 Nav: route preview while guiding; stale reroute / arrival-hold race fixed; route drawn above 3D buildings, driven part trimmed; 52 dp nav arrow; map icon density fix (markers were ~3.5× too small on the car display).
 - 🟡 Media full screen: TV/YouTube/browser full screen on a black canvas at the stream's real aspect, fit/fill toggle, runs under the host top-end band (CarFrame `LocalImmersiveRequests`, `fillsTop`); browser chrome one 56 dp row + page full screen; YouTube kiosk own search panel (car keyboard).
 - ⬜ Real-car check of all of the above on CN7. ⬜ YouTube/Browser/Radio keyboards still use `query + it` (fast taps may drop).
+- 🟡 (2026-12-17) Tap latency: section switch no longer waits for an enter animation (composed in the tap frame); media bar never clipped (compact controls on short bars, Trip grid shrinks at 800×314); fuel price removed from Home.
+- 🟡 Nav: ETA/km from TomTom-scaled route metrics (traffic-weighted time, arrival hysteresis), junction diagram + "Sonra" row, traffic bar "+n dk", green/blue signposts, own Turkish voice phrases, Google TTS best tr voice + ducking (TTS_SERVICE query in manifest).
+- 🟡 Speed cameras (OSM via Overpass, tile cache 7 d): badge + "500 metre sonra hız kamerası" + average-speed corridor; **opt-in** Ayarlar › Navigasyon › Hız kamerası uyarıları, off by default (KTY md. 101).
+- 🟡 Tunnel mode: dead reckoning along the route (no fix >2 s / accuracy >50 m, cap 3 km / 3 min), no reroute while estimating, smooth recovery; "Tünel" pill.

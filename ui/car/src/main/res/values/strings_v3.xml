@@ -9,7 +9,7 @@
     <string name="car_tile_quake_sub">Son 24 saat</string>
     <string name="car_tile_places_short">Yakınımda</string>
 
-    <!-- Speed limit. Speed cameras are never shown (KTY md. 101). -->
+    <!-- Speed limit. Camera warnings are opt-in (AppSettings.navSpeedCameras, KTY md. 101). -->
     <string name="car_speed_title">Hız sınırı</string>
 
     <!-- Road-risk hazard names (short pill on small screens; colour carries the level) -->
