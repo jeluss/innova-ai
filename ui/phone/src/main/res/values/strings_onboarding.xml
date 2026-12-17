@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Kurulum sihirbazı (2026-12-17 redesign): titles, values and actions only — no explanations. -->
+    <string name="phone_ob_next">İleri</string>
+    <string name="phone_ob_skip_step">Atla</string>
+    <string name="phone_ob_perm_line">Konum, bildirim ve mikrofon.</string>
+    <string name="phone_ob_mic">Mikrofon</string>
+    <string name="phone_ob_granted">İzin verildi</string>
+    <string name="phone_ob_denied">Verilmedi</string>
+    <string name="phone_ob_installed">Yüklü</string>
+    <string name="phone_ob_not_installed">Yüklü değil</string>
+    <string name="phone_ob_car">Araç</string>
+    <string name="phone_ob_connected">Bağlı</string>
+    <string name="phone_ob_not_connected">Bağlı değil</string>
+    <string name="phone_ob_unknown_sources">Bilinmeyen kaynaklar</string>
+    <string name="phone_ob_how">Nasıl açılır?</string>
+    <string name="phone_ob_how_hide">Adımları gizle</string>
+    <string name="phone_ob_check">Kontrol edin</string>
+    <string name="phone_ob_media_line">Müzik kontrolü ve Spotify.</string>
+    <string name="phone_ob_spotify_group">Spotify</string>
+</resources>

@@ -48,6 +48,4 @@
 
     <!-- Ayarlar: Gelişmiş -->
     <!-- Onboarding -->
-    <string name="phone_ob_spotify_advanced">Spotify Client ID (gelişmiş)</string>
-    <string name="phone_ob_spotify_advanced_hide">Gizle</string>
 </resources>

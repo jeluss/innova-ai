@@ -1,6 +1,7 @@
 package com.innova.drive.ui.phone.ui
 
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assert
 import com.innova.drive.core.model.AccentColor
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
@@ -109,10 +110,90 @@ class PhoneScreensTest {
         obSteps.step = OnboardingStep.ANDROID_AUTO.ordinal
         val vm = onboardingVm()
         rule.setContent { PhoneTestTheme { OnboardingFlow(vm, RecordingPlatform().actions) } }
-        rule.onNodeWithText("Araç bağlı değil").assertIsDisplayed()
+        rule.onNodeWithText("Bağlı değil", useUnmergedTree = true).assertIsDisplayed()
         obSafety.mutable.value = SafetyStates.connectedStopped
         rule.waitForIdle()
-        rule.onNodeWithText("Araç bağlı").assertIsDisplayed()
+        rule.onNodeWithText("Bağlı", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun onboarding_permissionRowsShowLiveStateAndMicIsRequested() {
+        obSteps.step = OnboardingStep.PERMISSIONS.ordinal
+        val vm = onboardingVm()
+        val platform = RecordingPlatform()
+        rule.setContent { PhoneTestTheme { OnboardingFlow(vm, platform.actions) } }
+        rule.onNodeWithTag("perm_microphone").assertIsDisplayed()
+        rule.onNodeWithTag("onboarding_next").assertTextEquals("Atla")
+        rule.onNodeWithTag("grant_permissions").performClick()
+        assertTrue(platform.requested.single().contains(android.Manifest.permission.RECORD_AUDIO))
+        platform.microphone = true
+        vm.onPermissionsResult()
+        vm.refreshEnvironment()
+        rule.waitForIdle()
+        rule.onNodeWithTag("perm_microphone").assert(hasText("İzin verildi", substring = true))
+    }
+
+    @Test
+    fun onboarding_unknownSourcesRowOpensAndroidAutoAndStepsOnDemand() {
+        obSteps.step = OnboardingStep.ANDROID_AUTO.ordinal
+        val vm = onboardingVm()
+        val platform = RecordingPlatform()
+        rule.setContent { PhoneTestTheme { OnboardingFlow(vm, platform.actions) } }
+        rule.onNodeWithTag("aa_steps").assertDoesNotExist()
+        rule.onNodeWithTag("onboarding_list").performScrollToNode(hasTestTag("open_aa_settings"))
+        rule.onNodeWithTag("open_aa_settings").performClick()
+        assertEquals(1, platform.aaSettingsOpened)
+        rule.onNodeWithTag("aa_outcome", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("onboarding_list").performScrollToNode(hasTestTag("aa_steps_toggle"))
+        rule.onNodeWithTag("aa_steps_toggle").performClick()
+        rule.onNodeWithTag("aa_steps").assertExists()
+        rule.onNodeWithTag("onboarding_next").assertTextEquals("İleri")
+    }
+
+    @Test
+    fun onboarding_mediaStepOpensNotificationAccessAndKeySheet() {
+        obSteps.step = OnboardingStep.MEDIA.ordinal
+        val secrets = FakeSecretStore()
+        val vm = OnboardingViewModel(obSettings, secrets, FakeSpotifyController(), obSafety, FakeEnvironment(apps = TestData.apps), obSteps, FakeExternalMediaController())
+        val platform = RecordingPlatform()
+        rule.setContent { PhoneTestTheme { OnboardingFlow(vm, platform.actions) } }
+        rule.onNodeWithTag("ob_open_media_access").performClick()
+        assertEquals(1, platform.notificationAccessOpened)
+        rule.onNodeWithTag("onboarding_list").performScrollToNode(hasTestTag("ob_spotify_client_id"))
+        rule.onNodeWithTag("ob_spotify_client_id").performClick()
+        rule.onNodeWithTag("input_SPOTIFY_CLIENT_ID").performTextInput(TestData.SPOTIFY_ID)
+        rule.onNodeWithTag("save_SPOTIFY_CLIENT_ID").performClick()
+        rule.waitForIdle()
+        assertEquals(TestData.SPOTIFY_ID, secrets.values.value[SecretKey.SPOTIFY_CLIENT_ID])
+        rule.onNodeWithTag("ob_client_id_value", useUnmergedTree = true).assertTextEquals("•••• cd9f")
+        rule.onNodeWithText(TestData.SPOTIFY_ID, substring = true).assertDoesNotExist()
+        rule.onNodeWithTag("onboarding_list").performScrollToNode(hasTestTag("spotify_test"))
+        rule.onNodeWithTag("spotify_test").assertExists()
+    }
+
+    @Test
+    fun onboarding_summaryRowJumpsBackToItsStep() {
+        obSteps.step = OnboardingStep.DONE.ordinal
+        val vm = onboardingVm()
+        rule.setContent { PhoneTestTheme { OnboardingFlow(vm, RecordingPlatform().actions) } }
+        rule.onNodeWithTag("onboarding_line").assertTextEquals("1 öğe işlem bekliyor")
+        rule.onNodeWithTag("onboarding_list").performScrollToNode(hasTestTag("summary_LOCATION"))
+        rule.onNodeWithTag("summary_LOCATION").performClick()
+        rule.onNodeWithTag("onboarding_title").assertTextEquals("İzinler")
+    }
+
+    @Test
+    fun settings_kurulumSihirbaziReopensTheWizardAtStepOne() {
+        val repo = FakeSettingsRepository(AppSettings(onboardingCompleted = true))
+        val steps = FakeStepStore(OnboardingStep.MEDIA.ordinal)
+        val vm = SettingsViewModel(repo, FakeEnvironment(), steps)
+        rule.setContent { PhoneTestTheme { SettingsRoute(onNavigate = {}, viewModel = vm) } }
+        rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("row_onboarding"))
+        rule.onNodeWithTag("row_onboarding").performClick()
+        rule.onNodeWithText("Başlat").performClick()
+        rule.waitForIdle()
+        assertFalse(repo.state.value.onboardingCompleted)
+        assertEquals(0, steps.step)
     }
 
     // ---------------- API keys ----------------

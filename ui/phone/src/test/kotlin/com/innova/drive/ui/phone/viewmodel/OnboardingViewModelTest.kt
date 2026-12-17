@@ -21,6 +21,7 @@ import com.innova.drive.ui.phone.onboarding.OnboardingViewModel
 import com.innova.drive.ui.phone.onboarding.Readiness
 import com.innova.drive.ui.phone.onboarding.SummaryItem
 import com.innova.drive.ui.phone.onboarding.buildSummary
+import com.innova.drive.ui.phone.onboarding.step
 import com.innova.drive.ui.phone.platform.KnownPackages
 import com.innova.drive.ui.phone.platform.PhonePermission
 import kotlinx.coroutines.test.runTest
@@ -161,14 +162,74 @@ class OnboardingViewModelTest {
         assertEquals(Readiness.ACTION_NEEDED, none[SummaryItem.ANDROID_AUTO])
         assertEquals(Readiness.ACTION_NEEDED, none[SummaryItem.LOCATION])
         assertEquals(Readiness.OPTIONAL, none[SummaryItem.MEDIA_CONTROL])
+        assertEquals(Readiness.OPTIONAL, none[SummaryItem.MICROPHONE])
         assertEquals(Readiness.OPTIONAL, none[SummaryItem.CAR_CONNECTION])
         assertEquals("sideloaded builds need Unknown sources", Readiness.OPTIONAL, none[SummaryItem.AA_ALL_SCREENS])
         val all = buildSummary(
-            EnvironmentSnapshot(TestData.apps[KnownPackages.ANDROID_AUTO], TestData.apps[KnownPackages.GOOGLE_MAPS], null, true, true, true, true, installer = "com.android.vending"),
+            EnvironmentSnapshot(TestData.apps[KnownPackages.ANDROID_AUTO], TestData.apps[KnownPackages.GOOGLE_MAPS], null, true, true, true, true, microphone = true, installer = "com.android.vending"),
             MediaSessionAccess.GRANTED,
             carConnected = true,
         )
         assertTrue(all.all { it.readiness == Readiness.READY })
         assertFalse("Play Store installs never need Unknown sources", all.any { it.item == SummaryItem.AA_ALL_SCREENS })
+    }
+
+    @Test
+    fun `microphone is read through the attached check and requested in the same dialog`() = runTest {
+        val vm = vm()
+        keepActive(vm.state)
+        assertFalse(vm.state.value.environment.microphone)
+        assertTrue(android.Manifest.permission.RECORD_AUDIO in vm.permissionNamesToRequest())
+        var mic = false
+        vm.attachMicrophoneCheck { mic }
+        mic = true
+        vm.refreshEnvironment()
+        assertTrue(vm.state.value.environment.microphone)
+        assertFalse(android.Manifest.permission.RECORD_AUDIO in vm.permissionNamesToRequest())
+    }
+
+    @Test
+    fun `permission step stays pending until location, notifications and microphone are granted`() = runTest {
+        steps.step = OnboardingStep.PERMISSIONS.ordinal
+        val vm = vm()
+        keepActive(vm.state)
+        vm.attachMicrophoneCheck { true }
+        assertTrue(vm.state.value.stepPending)
+        env.granted = setOf(PhonePermission.FINE_LOCATION, PhonePermission.NOTIFICATIONS)
+        vm.refreshEnvironment()
+        assertTrue(vm.state.value.permissionsComplete)
+        assertFalse(vm.state.value.stepPending)
+    }
+
+    @Test
+    fun `media step is pending until media control is granted`() = runTest {
+        steps.step = OnboardingStep.MEDIA.ordinal
+        val vm = vm()
+        vm.state.test {
+            assertTrue(awaitItem().stepPending)
+            external.accessFlow.value = MediaSessionAccess.GRANTED
+            var s = awaitItem()
+            while (s.stepPending) s = awaitItem()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `summary items point back to the step that fixes them`() {
+        assertEquals(OnboardingStep.PERMISSIONS, SummaryItem.MICROPHONE.step())
+        assertEquals(OnboardingStep.ANDROID_AUTO, SummaryItem.AA_ALL_SCREENS.step())
+        assertEquals(OnboardingStep.MEDIA, SummaryItem.MEDIA_CONTROL.step())
+        SummaryItem.entries.forEach { assertTrue(it.step() != OnboardingStep.DONE && it.step() != OnboardingStep.WELCOME) }
+    }
+
+    @Test
+    fun `stored spotify client id shows only its tail and can be cleared`() = runTest {
+        secrets.values.value = mapOf(SecretKey.SPOTIFY_CLIENT_ID to TestData.SPOTIFY_ID)
+        val vm = vm()
+        keepActive(vm.state)
+        assertEquals(TestData.SPOTIFY_ID.takeLast(4), vm.state.value.spotifyTail)
+        vm.clearSecret(SecretKey.SPOTIFY_CLIENT_ID)
+        assertNull(secrets.values.value[SecretKey.SPOTIFY_CLIENT_ID])
+        assertNull(vm.state.value.spotifyTail)
     }
 }

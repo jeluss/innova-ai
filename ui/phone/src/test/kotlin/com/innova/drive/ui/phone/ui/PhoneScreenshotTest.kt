@@ -133,7 +133,7 @@ class PhoneScreenshotTest {
         File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun onboarding(step: OnboardingStep, name: String) {
+    private fun onboarding(step: OnboardingStep, name: String, theme: ThemeMode) {
         val vm = OnboardingViewModel(
             FakeSettingsRepository(),
             FakeSecretStore(),
@@ -143,7 +143,7 @@ class PhoneScreenshotTest {
             FakeStepStore(step.ordinal),
             FakeExternalMediaController(),
         )
-        rule.setContent { PhoneTestTheme { OnboardingFlow(vm, RecordingPlatform().actions) } }
+        rule.setContent { PhoneTestTheme(theme) { OnboardingFlow(vm, RecordingPlatform().actions) } }
         capture(name)
     }
 
@@ -173,11 +173,16 @@ class PhoneScreenshotTest {
         capture(name)
     }
 
-    @Test fun onboarding_step1_welcome() = onboarding(OnboardingStep.WELCOME, "onboarding_1_welcome")
-    @Test fun onboarding_step2_permissions() = onboarding(OnboardingStep.PERMISSIONS, "onboarding_2_permissions")
-    @Test fun onboarding_step3_androidAuto() = onboarding(OnboardingStep.ANDROID_AUTO, "onboarding_3_android_auto")
-    @Test fun onboarding_step4_media() = onboarding(OnboardingStep.MEDIA, "onboarding_4_media")
-    @Test fun onboarding_step5_done() = onboarding(OnboardingStep.DONE, "onboarding_5_done")
+    @Test fun onboarding_1_welcome_dark() = onboarding(OnboardingStep.WELCOME, "onboarding_1_welcome_dark", ThemeMode.DARK)
+    @Test fun onboarding_1_welcome_light() = onboarding(OnboardingStep.WELCOME, "onboarding_1_welcome_light", ThemeMode.LIGHT)
+    @Test fun onboarding_2_permissions_dark() = onboarding(OnboardingStep.PERMISSIONS, "onboarding_2_permissions_dark", ThemeMode.DARK)
+    @Test fun onboarding_2_permissions_light() = onboarding(OnboardingStep.PERMISSIONS, "onboarding_2_permissions_light", ThemeMode.LIGHT)
+    @Test fun onboarding_3_android_auto_dark() = onboarding(OnboardingStep.ANDROID_AUTO, "onboarding_3_android_auto_dark", ThemeMode.DARK)
+    @Test fun onboarding_3_android_auto_light() = onboarding(OnboardingStep.ANDROID_AUTO, "onboarding_3_android_auto_light", ThemeMode.LIGHT)
+    @Test fun onboarding_4_media_dark() = onboarding(OnboardingStep.MEDIA, "onboarding_4_media_dark", ThemeMode.DARK)
+    @Test fun onboarding_4_media_light() = onboarding(OnboardingStep.MEDIA, "onboarding_4_media_light", ThemeMode.LIGHT)
+    @Test fun onboarding_5_done_dark() = onboarding(OnboardingStep.DONE, "onboarding_5_done_dark", ThemeMode.DARK)
+    @Test fun onboarding_5_done_light() = onboarding(OnboardingStep.DONE, "onboarding_5_done_light", ThemeMode.LIGHT)
 
     @Test fun home() = home("home")
 

@@ -131,9 +131,8 @@ class KeylessTrafficScreensTest {
         onboarding(OnboardingStep.MEDIA)
         assertEquals(0, rule.onAllNodesWithText("Yapıştırın").fetchSemanticsNodes().size)
         rule.onNodeWithTag("onboarding_next").assertIsDisplayed()
-        rule.onNodeWithTag("onboarding_list").performScrollToNode(hasTestTag("ob_spotify_advanced"))
-        rule.onNodeWithTag("ob_spotify_advanced").performClick()
-        rule.onNodeWithTag("onboarding_list").performScrollToNode(hasTestTag("ob_input_SPOTIFY_CLIENT_ID"))
-        rule.onNodeWithTag("ob_input_SPOTIFY_CLIENT_ID").assertIsDisplayed()
+        rule.onNodeWithTag("onboarding_list").performScrollToNode(hasTestTag("ob_spotify_client_id"))
+        rule.onNodeWithTag("ob_spotify_client_id").performClick()
+        rule.onNodeWithTag("input_SPOTIFY_CLIENT_ID").assertIsDisplayed()
     }
 }

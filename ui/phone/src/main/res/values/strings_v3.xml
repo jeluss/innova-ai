@@ -185,11 +185,7 @@
 
     <!-- Onboarding (short), settings, Hakkında › Veri kaynakları -->
     <string name="phone_ob_media_title">Medya</string>
-    <string name="phone_ob_media_sub">Spotify ve müzik uygulamaları.</string>
     <string name="phone_ob_media_control">Müzik kontrolü</string>
-    <string name="phone_ob_media_control_sub">Çalan şarkıyı INNOVA\'dan yönetin</string>
-    <string name="phone_ob_selected">Seçili</string>
-    <string name="phone_ob_summary_eyebrow">Kurulum</string>
     <string name="phone_v3_pharmacy_nearby">Yakındaki eczaneler</string>
     <string name="phone_about_title">Hakkında</string>
     <string name="phone_about_data_sources">Veri kaynakları</string>

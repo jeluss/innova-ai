@@ -38,9 +38,18 @@ class RecordingPlatform {
     val requested = mutableListOf<List<String>>()
     var settingsOpened = 0
     val opened = mutableListOf<String>()
+    var aaSettingsOpened = 0
+    var notificationAccessOpened = 0
+    var microphone = false
     val actions = OnboardingPlatformActions(
         requestPermissions = { requested += it },
         openAppSettings = { settingsOpened++ },
         openApp = { opened += it },
+        openAndroidAutoSettings = {
+            aaSettingsOpened++
+            com.innova.drive.ui.phone.common.AaSettingsOutcome.FAILED
+        },
+        openNotificationAccess = { notificationAccessOpened++ },
+        microphoneGranted = { microphone },
     )
 }

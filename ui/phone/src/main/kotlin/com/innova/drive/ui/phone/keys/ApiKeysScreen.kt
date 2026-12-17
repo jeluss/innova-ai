@@ -197,9 +197,10 @@ private fun KeyRow(key: SecretKey, status: KeyStatus, loaded: Boolean, onClick: 
 /**
  * One key's sheet: what it is for, the stored (masked) value, entry field, and the setup steps behind
  * "Nasıl alınır?". Typed secrets live in memory only (never rememberSaveable → never in the saved-state bundle).
+ * Shared with the onboarding wizard (Medya step) so both places enter keys the same way.
  */
 @Composable
-private fun KeySheet(
+internal fun KeySheet(
     key: SecretKey,
     status: KeyStatus,
     saving: Boolean,
