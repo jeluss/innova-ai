@@ -100,13 +100,16 @@ internal fun TripScreen(state: TripScreenState) {
                         ParkedCard(parked, save, onSave = state::saveParkedLocation, onRoute = onRoute)
                     }
                 } else {
+                    // Short frames (CN7 with the top band and the media bar: ~180 dp left) use smaller figures, so the
+                    // whole grid is visible above the media bar instead of its second row being cut by it.
+                    val short = maxHeight < ShortTripHeight
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gutter * 2)) {
                         Column(Modifier.weight(0.6f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
-                            TripStatGrid(trip, gutter)
+                            TripStatGrid(trip, gutter, dense = short)
                             BreakCard(breakStatus(trip, reminder))
                         }
                         Column(Modifier.weight(0.4f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gutter)) {
-                            HeadingCard(trip)
+                            HeadingCard(trip, compassSize = if (short) 64.dp else 96.dp)
                             ParkedCard(parked, save, onSave = state::saveParkedLocation, onRoute = onRoute)
                         }
                     }
@@ -190,8 +193,13 @@ private val TripDateFormat: java.time.format.DateTimeFormatter =
 
 private fun tripTitle(t: TripStats, zone: java.time.ZoneId): String = TripDateFormat.format(t.startedAt.atZone(zone))
 
+private const val DenseScale = 0.62f
+
+/** Below this content height the trip figures are set smaller ([TripStatGrid] `dense`). */
+internal val ShortTripHeight = 240.dp
+
 @Composable
-private fun TripStatGrid(t: TripStats?, gutter: androidx.compose.ui.unit.Dp) {
+private fun TripStatGrid(t: TripStats?, gutter: androidx.compose.ui.unit.Dp, dense: Boolean = false) {
     if (t == null) {
         // Trips start by themselves when the car moves (AutoTripRecorder); no manual start.
         InfoBlock(InnovaIcons.Trip, stringResource(R.string.car_trip_none)) {
@@ -199,25 +207,26 @@ private fun TripStatGrid(t: TripStats?, gutter: androidx.compose.ui.unit.Dp) {
         }
         return
     }
-    Column(verticalArrangement = Arrangement.spacedBy(gutter)) {
+    Column(Modifier.testTag(if (dense) "trip_stats_dense" else "trip_stats"), verticalArrangement = Arrangement.spacedBy(if (dense) gutter / 2 else gutter)) {
         Row(horizontalArrangement = Arrangement.spacedBy(gutter)) {
-            BigStat(InnovaIcons.Distance, stringResource(R.string.car_trip_distance), oneDecimal(t.distanceMeters / 1000), stringResource(R.string.car_unit_km), Modifier.weight(1f))
-            BigStat(InnovaIcons.Timer, stringResource(R.string.car_trip_duration), durationText(t.movingDuration), null, Modifier.weight(1f))
+            BigStat(InnovaIcons.Distance, stringResource(R.string.car_trip_distance), oneDecimal(t.distanceMeters / 1000), stringResource(R.string.car_unit_km), Modifier.weight(1f), dense)
+            BigStat(InnovaIcons.Timer, stringResource(R.string.car_trip_duration), durationText(t.movingDuration), null, Modifier.weight(1f), dense)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(gutter)) {
             t.currentSpeedKmh?.let { v ->
-                BigStat(InnovaIcons.Speed, stringResource(R.string.car_trip_now_speed), v.roundToInt().toString(), stringResource(R.string.car_unit_kmh), Modifier.weight(1f).testTag("trip_speed_now"))
+                BigStat(InnovaIcons.Speed, stringResource(R.string.car_trip_now_speed), v.roundToInt().toString(), stringResource(R.string.car_unit_kmh), Modifier.weight(1f).testTag("trip_speed_now"), dense)
             }
-            BigStat(InnovaIcons.Speed, stringResource(R.string.car_trip_avg_speed), t.averageSpeedKmh.roundToInt().toString(), stringResource(R.string.car_unit_kmh), Modifier.weight(1f))
-            BigStat(InnovaIcons.Speed, stringResource(R.string.car_trip_max_speed), t.maxSpeedKmh.roundToInt().toString(), stringResource(R.string.car_unit_kmh), Modifier.weight(1f))
+            BigStat(InnovaIcons.Speed, stringResource(R.string.car_trip_avg_speed), t.averageSpeedKmh.roundToInt().toString(), stringResource(R.string.car_unit_kmh), Modifier.weight(1f), dense)
+            BigStat(InnovaIcons.Speed, stringResource(R.string.car_trip_max_speed), t.maxSpeedKmh.roundToInt().toString(), stringResource(R.string.car_unit_kmh), Modifier.weight(1f), dense)
         }
     }
 }
 
 @Composable
-private fun BigStat(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, unit: String?, modifier: Modifier) {
+private fun BigStat(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, unit: String?, modifier: Modifier, dense: Boolean = false) {
     val colors = InnovaTheme.colors
     val type = InnovaTheme.typography
+    val valueStyle = if (dense) type.numericLarge.copy(fontSize = type.numericLarge.fontSize * DenseScale, lineHeight = type.numericLarge.lineHeight * DenseScale) else type.numericLarge
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = colors.textSecondary, modifier = Modifier.size(InnovaTheme.sizes.iconSmall))
@@ -225,10 +234,10 @@ private fun BigStat(icon: androidx.compose.ui.graphics.vector.ImageVector, label
             Text(label, style = type.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Row(verticalAlignment = Alignment.Bottom) {
-            FitLine(value, type.numericLarge, colors.textPrimary, Modifier.weight(1f, fill = false))
+            FitLine(value, valueStyle, colors.textPrimary, Modifier.weight(1f, fill = false))
             if (unit != null) {
                 Spacer(Modifier.width(InnovaTheme.spacing.xs))
-                Text(unit, style = type.body, color = colors.textSecondary, maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 10.dp))
+                Text(unit, style = type.body, color = colors.textSecondary, maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = if (dense) 4.dp else 10.dp))
             }
         }
     }

@@ -229,6 +229,33 @@ class CarInfrastructureTest {
         )
     }
 
+    /**
+     * Real-car "tıklamayı geç algılıyor": a tap that arrives while a synthetic drag is still open (the host's last
+     * onScroll < 250 ms ago) is delivered at once — CANCEL + DOWN + UP inside the click call, with the main looper
+     * paused, i.e. no wait for the drag's idle timeout — stamped at the current time, and the drag's pending idle end
+     * never fires afterwards.
+     */
+    @Test
+    fun clickDuringDragIsDeliveredSynchronouslyWithoutWaitingForTheIdleEnd() {
+        // PAUSED looper mode: nothing posted to the main looper runs until idled below.
+        val looper = shadowOf(Looper.getMainLooper())
+        run {
+            val times = mutableListOf<Pair<Int, Long>>()
+            val inj = TouchInjector(Handler(Looper.getMainLooper()), { times += it.actionMasked to it.eventTime; true }) { clock }
+                .apply { setActiveArea(Rect(0, 0, 800, 480)) }
+            inj.scroll(0f, 12f)
+            clock += 30 // tap 30 ms after the last scroll, well inside SCROLL_IDLE_MS
+            inj.click(400f, 200f)
+            assertEquals(
+                listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP),
+                times.map { it.first },
+            )
+            assertEquals(clock, times[3].second) // the tap's DOWN carries the arrival time, not a deferred one
+            looper.idleFor(TouchInjector.SCROLL_IDLE_MS * 2, TimeUnit.MILLISECONDS)
+            assertEquals(5, times.size) // no late CANCEL from the old drag's idle timer
+        }
+    }
+
     @Test
     fun flingDuringDragAddsTailAtHostVelocityThenLifts() {
         val events = mutableListOf<Triple<Int, Float, Long>>()

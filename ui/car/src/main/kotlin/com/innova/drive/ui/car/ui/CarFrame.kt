@@ -17,7 +17,6 @@ import com.innova.drive.core.design.theme.InnovaCompactTier
 import com.innova.drive.ui.car.playback.rememberHasMedia
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -25,8 +24,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -58,6 +55,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -539,22 +537,11 @@ internal fun CarFrame(
                     }
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = if (fillsTop) 0.dp else reserve.contentTop)) {
                         CompositionLocalProvider(LocalCarLayout provides CarLayout(maxWidth, maxHeight), LocalTopEndBox provides mapTopEndBox, LocalHostDock provides hasHostDock(safe)) {
-                            if (motion.enabled) {
-                                AnimatedContent(
-                                    targetState = nav.section,
-                                    transitionSpec = {
-                                        // v5: the new section rises in from slightly below and settles from 96 % scale
-                                        // (280 ms, decelerating); the old one fades out quickly. No sideways motion.
-                                        val ease = androidx.compose.animation.core.FastOutSlowInEasing
-                                        (
-                                            fadeIn(tween(280, delayMillis = 40, easing = ease)) +
-                                                androidx.compose.animation.scaleIn(tween(280, delayMillis = 40, easing = ease), initialScale = 0.96f) +
-                                                slideInVertically(tween(280, delayMillis = 40, easing = ease)) { it / 40 }
-                                            ) togetherWith fadeOut(tween(140))
-                                    },
-                                    label = "section",
-                                ) { section -> SectionContent(section, holders, nav, playback, onRequestExit) }
-                            } else {
+                            // Instant swap: the tapped section is composed and drawn in the very next frame (old one
+                            // disposed at once). The former AnimatedContent kept both sections alive for ~320 ms and
+                            // showed the new one only after a 40 ms delay at 0 alpha — on Android Auto that read as a
+                            // late tap, and remeasuring Home under the media bar sliding in stalled 800×314 frames.
+                            SectionEnter(nav.section, animate = motion.enabled) {
                                 SectionContent(nav.section, holders, nav, playback, onRequestExit)
                             }
                         }
@@ -583,10 +570,14 @@ internal fun CarFrame(
                         CarSection.MEDIA -> !nav.nowPlayingOpen && (nav.mediaTab == MediaTab.RADIO || nav.mediaTab == MediaTab.LOCAL)
                         else -> true
                     }
+                    // Fade only and gone at once on exit: the bar takes its full height in the first frame, so the
+                    // section above is laid out once (no per-frame remeasure while it slides) and never left half
+                    // covered or the bar half off the bottom edge.
                     AnimatedVisibility(
                         visible = showMini,
-                        enter = if (motion.enabled) fadeIn(tween(motion.medium)) + slideInVertically(tween(motion.medium)) { it / 2 } else EnterTransition.None,
-                        exit = if (motion.enabled) fadeOut(tween(motion.short)) + slideOutVertically(tween(motion.short)) { it / 2 } else ExitTransition.None,
+                        enter = if (motion.enabled) fadeIn(tween(motion.short)) else EnterTransition.None,
+                        exit = ExitTransition.None,
+                        modifier = Modifier.testTag("frame_media_bar"),
                     ) {
                         MediaBar(
                             playback = playback,
@@ -606,6 +597,26 @@ internal fun CarFrame(
         }
     }
 }
+
+/**
+ * Hosts the current section. A new section is composed and laid out in the frame of the tap and only its opacity
+ * eases in (from [SectionEnterAlpha], [SectionEnterMs]; a draw-layer change, no relayout). [animate] off → plain swap.
+ */
+@Composable
+private fun SectionEnter(section: CarSection, animate: Boolean, content: @Composable () -> Unit) {
+    val tag = Modifier.fillMaxSize().testTag("section_${section.name.lowercase()}")
+    if (!animate) {
+        Box(tag) { content() }
+        return
+    }
+    val alpha = remember(section) { androidx.compose.animation.core.Animatable(SectionEnterAlpha) }
+    LaunchedEffect(section) { alpha.animateTo(1f, tween(SectionEnterMs)) }
+    Box(tag.graphicsLayer { this.alpha = alpha.value }) { content() }
+}
+
+/** Start opacity of a freshly opened section: visible at once, then settles. */
+internal const val SectionEnterAlpha = 0.6f
+internal const val SectionEnterMs = 150
 
 private fun homeBack(nav: CarNavState, inRail: Boolean): (() -> Unit)? = if (!inRail) { { nav.open(CarSection.HOME) } } else null
 
@@ -671,7 +682,7 @@ private fun FrameBackdrop(kind: BackdropKind, holders: CarStateHolders, animate:
     }
     val target = kind to (if (kind == BackdropKind.PLAIN) SceneKind.NEUTRAL else scene)
     if (animate) {
-        androidx.compose.animation.Crossfade(targetState = target, animationSpec = tween(420), label = "backdrop") { content(it) }
+        androidx.compose.animation.Crossfade(targetState = target, animationSpec = tween(220), label = "backdrop") { content(it) }
     } else {
         content(target)
     }

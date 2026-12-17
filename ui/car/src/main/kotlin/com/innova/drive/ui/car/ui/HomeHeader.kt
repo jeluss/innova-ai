@@ -1,7 +1,5 @@
 package com.innova.drive.ui.car.ui
 
-import com.innova.drive.ui.car.state.BestFuel
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -98,8 +96,6 @@ internal fun homeHeaderFits(width: Dp, height: Dp, navHeight: Dp): Boolean {
 @Composable
 internal fun HomeHeaderLayout(
     weather: UiState<WeatherReport>,
-    fuel: UiState<BestFuel>,
-    onRetryFuel: () -> Unit,
     sign: SpeedSign?,
     favorites: List<FavoriteLocation>,
     nav: CarNavState,
@@ -119,7 +115,7 @@ internal fun HomeHeaderLayout(
             }
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 media(Modifier.weight(0.54f).fillMaxHeight().glassPanel().padding(if (narrow) 8.dp else 12.dp))
-                RightColumn(fuel, onRetryFuel, favorites, nav, gap, Modifier.weight(0.46f).fillMaxHeight())
+                RightColumn(favorites, nav, gap, Modifier.weight(0.46f).fillMaxHeight())
             }
         }
     }
@@ -213,7 +209,7 @@ private fun WeatherHeader(report: WeatherReport, headerH: Dp, onOpen: () -> Unit
 }
 
 @Composable
-private fun RightColumn(fuel: UiState<BestFuel>, onRetryFuel: () -> Unit, favorites: List<FavoriteLocation>, nav: CarNavState, gap: Dp, modifier: Modifier) {
+private fun RightColumn(favorites: List<FavoriteLocation>, nav: CarNavState, gap: Dp, modifier: Modifier) {
     val navigator = rememberCarNavigator()
     val toast = LocalCarToast.current
     val home = favorites.firstOrNull { it.kind == FavoriteKind.HOME }
@@ -236,22 +232,18 @@ private fun RightColumn(fuel: UiState<BestFuel>, onRetryFuel: () -> Unit, favori
                 onClick = onNav,
                 modifier = Modifier.fillMaxWidth().height(navH),
             )
-            // The fuel tile shows the best price itself (real data only; loading / error states as on the v4 glance).
-            val fuelTile: @Composable (Modifier) -> Unit = { m ->
-                Box(m.glassPanel().padding(horizontal = 12.dp, vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
-                    FuelGlance(fuel, onClick = { nav.open(CarSection.FUEL) }, onRetry = onRetryFuel, modifier = Modifier.fillMaxWidth(), smallPrice = tileW < 200.dp)
-                }
-            }
             val tiles = listOf(
+                Triple(InnovaIcons.Trip, R.string.car_tile_trip) { nav.open(CarSection.TRIP) },
                 Triple(InnovaIcons.Traffic, if (long) R.string.car_home_tile_traffic else R.string.car_tile_traffic) { nav.open(CarSection.TRAFFIC) },
                 Triple(InnovaIcons.Places, R.string.car_tile_places_short) { nav.open(CarSection.PLACES) },
                 Triple(InnovaIcons.AllApps, if (long) R.string.car_home_tile_all else R.string.car_tile_all) { nav.allAppsOpen = true },
             )
             val navTile: @Composable (Modifier) -> Unit = { m -> Tile(InnovaIcons.Navigate, navTitle, onNav, m.testTag("home_nav_card"), accent = InnovaTheme.colors.primary) }
             val shortcutTiles = tiles.map { (icon, label, onClick) -> @Composable { m: Modifier -> Tile(icon, stringResource(label), onClick, m) } }
-            // Without its own card row, navigation takes the traffic tile's place (traffic stays under "Tümü" and the rail).
+            // Without its own card row, navigation takes the first tile's place (Yolculuk stays under "Tümü" and the rail).
+            // No fuel price here: Yakıt is a section of its own (rail, dock, "Tümü").
             val cells: List<@Composable (Modifier) -> Unit> =
-                if (layout.navCard) listOf(fuelTile) + shortcutTiles else listOf(navTile, fuelTile, shortcutTiles[1], shortcutTiles[2])
+                if (layout.navCard) shortcutTiles else listOf(navTile) + shortcutTiles.drop(1)
             cells.chunked(cols).forEach { row ->
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                     row.forEach { cell -> cell(Modifier.weight(1f).fillMaxHeight()) }
