@@ -587,6 +587,35 @@ nodes and `type=enforcement` relations (label "OSM verisi, eksik olabilir"), but
 permissible is a decision for the user; the UI should keep camera display/announcements **off by default** (explicit
 opt-in) until the user decides.
 
+### 11.5 Route speed cameras — tile query (verified ✅ 2026-12-16, `SpeedCameraRepository`)
+Query per 0.2° tile (≈ 22 × 17 km), sent through the shared `OverpassClient` (same instances, User-Agent, slots, hedging):
+```
+[out:json][timeout:25][bbox:40.6000,29.8000,40.8000,30.0000];node["highway"="speed_camera"];out qt;
+rel["type"="enforcement"]["enforcement"~"^(maxspeed|average_speed|traffic_signals)$"];out body qt;node(r);out qt;
+```
+Results from this container (data `timestamp_osm_base` 2026-12-15T21:21:14Z):
+- `ovp.dresel.systems`: HTTP 200 in 1.1–2.9 s. `maps.mail.ru`: HTTP 200 in 13–24 s, same element ids. `overpass-api.de`:
+  **no answer within 40 s** (still unreachable from this container).
+- İstanbul bbox 40.95,28.85,41.10,29.15: 87 `highway=speed_camera` nodes (66 with `direction`, 65 with `maxspeed`), 1 relation
+  (`enforcement=maxspeed`, 2 device nodes), 15.9 KB. Tile 41.0–41.2 N / 28.8–29.0 E: 74 nodes, 13.5 KB
+  (fixture `data/speedlimit/src/test/resources/fixtures/overpass_cameras_istanbul_tile.json`).
+- Ankara tile 39.8–40.0 N / 32.6–32.8 E: 21 nodes, 0 relations; bbox 39.80,32.60,40.05,33.00: 41 nodes + 1
+  `enforcement=traffic_signals` relation (`device` + `from`).
+- Tile 40.6–40.8 N / 29.8–30.0 E (D-100 Kuruçeşme, İzmit): 23 cameras + 2 `average_speed` relations
+  "Kuruçeşme Ortalama Hız Uygulaması - Ankara/İstanbul Yönü" (`from`/`to`/`device` nodes, `section` ways, `maxspeed=70`),
+  4.8 KB (fixture `overpass_cameras_kurucesme_tile.json`).
+- Whole Türkiye (bbox 35.8,25.6,42.2,44.9) `type=enforcement`: 45 relations — average_speed 20, maxspeed 7,
+  traffic_signals 1, other/untagged 17. Section relations mix roles: some have `from`/`to`, some only two `device`
+  nodes, Malatya "OHTS" uses `street` way members with `from`/`to`. `camera:direction` was not seen on Turkish nodes.
+- `direction` semantics: OSM wiki (Tag:highway=speed_camera) — "the way the speed camera faces". Measured on one-way
+  roads in 40.8–41.3 N / 28.5–29.5 E: 107 of 120 cameras face **against** the travel direction, 12 along, 1 other.
+  Therefore a camera applies to a route segment when the segment bearing is within ±60° of `direction + 180°`;
+  cameras without a numeric/cardinal direction (incl. `forward`/`backward`, `90;270`) are kept. Negative values occur
+  (`-113`) and are normalised.
+Caching: per tile on disk 7 days (30 days low-data), expired tiles ≤ 90 days used when the refresh fails, failed tiles
+back off 30 s … 10 min, ≤ 2 tile downloads in parallel. Only tile boxes are sent. Licence: © OpenStreetMap
+contributors, ODbL (already listed in Ayarlar → Hakkında → Veri kaynakları as "OpenStreetMap").
+
 ## 13. Toll tariffs — otoyol ve köprü geçiş ücretleri (research 2026-12-10)
 
 Scope: **vehicle class 1** only (otomobil: two axles, wheelbase < 3.20 m — the Elantra). Prices include VAT as
