@@ -1,41 +1,32 @@
 package com.innova.drive.ui.phone.keys
 
-import com.innova.drive.ui.phone.components.QuietButton
-import com.innova.drive.ui.phone.components.TextActions
-import com.innova.drive.ui.phone.components.PhoneTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.innova.drive.ui.phone.components.AlertCard
 import com.innova.drive.core.design.components.AlertTone
-import com.innova.drive.ui.phone.components.GhostButton
-import com.innova.drive.ui.phone.components.ListRow
-import com.innova.drive.ui.phone.components.Panel
-import com.innova.drive.ui.phone.components.PrimaryButton
-import com.innova.drive.ui.phone.components.RowIcon
-import com.innova.drive.ui.phone.components.SecondaryButton
-import com.innova.drive.ui.phone.components.SectionHeader
 import com.innova.drive.core.design.components.appErrorMessage
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
@@ -46,14 +37,21 @@ import com.innova.drive.ui.phone.common.ActionState
 import com.innova.drive.ui.phone.common.MASK
 import com.innova.drive.ui.phone.common.spotifyStateLabel
 import com.innova.drive.ui.phone.components.ConfirmDeleteDialog
+import com.innova.drive.ui.phone.components.GhostButton
 import com.innova.drive.ui.phone.components.GroupDivider
+import com.innova.drive.ui.phone.components.InnovaDialog
 import com.innova.drive.ui.phone.components.InnovaTextField
 import com.innova.drive.ui.phone.components.MessageBanner
 import com.innova.drive.ui.phone.components.NumberedSteps
 import com.innova.drive.ui.phone.components.PhoneIcons
 import com.innova.drive.ui.phone.components.PhoneScreen
+import com.innova.drive.ui.phone.components.PhoneTheme
+import com.innova.drive.ui.phone.components.PrimaryButton
+import com.innova.drive.ui.phone.components.QuietButton
+import com.innova.drive.ui.phone.components.RowTextInset
 import com.innova.drive.ui.phone.components.SettingsGroup
-import com.innova.drive.ui.phone.components.StatusPill
+import com.innova.drive.ui.phone.components.TextActions
+import com.innova.drive.ui.phone.settings.SettingsRow
 
 @Composable
 fun ApiKeysRoute(onBack: () -> Unit, viewModel: ApiKeysViewModel = hiltViewModel()) {
@@ -113,6 +111,7 @@ fun ApiKeysScreen(
     onMessageShown: () -> Unit,
     onBack: (() -> Unit)?,
 ) {
+    var openKey by rememberSaveable { mutableStateOf<SecretKey?>(null) }
     var confirmClear by rememberSaveable { mutableStateOf<SecretKey?>(null) }
     PhoneScreen(title = stringResource(R.string.phone_keys_title), onBack = onBack) {
         val saved = state.lastSaved
@@ -120,26 +119,37 @@ fun ApiKeysScreen(
         if (saved != null || cleared != null) {
             item(key = "banner") {
                 MessageBanner(
-                    if (saved != null) stringResource(R.string.phone_key_saved, keyTitle(saved)) else stringResource(R.string.phone_key_cleared, keyTitle(cleared!!)),
+                    if (saved != null) stringResource(R.string.phone_key_saved, keyTitle(saved)) else stringResource(R.string.phone_key_cleared, keyTitle(requireNotNull(cleared) { "saved or cleared" })),
                     AlertTone.SUCCESS,
                     onMessageShown,
                 )
             }
         }
-        KeyOrder.forEach { key ->
-            item(key = key.name) {
-                KeyCard(
-                    key = key,
-                    status = state.status(key),
-                    saving = key in state.saving,
-                    loaded = state.loaded,
-                    onSave = { onSave(key, it) },
-                    onClear = { confirmClear = key },
-                    spotify = if (key == SecretKey.SPOTIFY_CLIENT_ID) state else null,
-                    onConnectSpotify = onConnectSpotify,
-                )
+        item(key = "keys") {
+            SettingsGroup(null) {
+                KeyOrder.forEachIndexed { i, key ->
+                    if (i > 0) GroupDivider()
+                    KeyRow(key, state.status(key), state.loaded, onClick = { openKey = key })
+                    if (key == SecretKey.SPOTIFY_CLIENT_ID && state.status(key).configured) {
+                        GroupDivider()
+                        SpotifyConnectRow(state, onConnectSpotify)
+                    }
+                }
             }
         }
+    }
+    openKey?.let { key ->
+        KeySheet(
+            key = key,
+            status = state.status(key),
+            saving = key in state.saving,
+            onSave = { onSave(key, it) },
+            onClear = {
+                openKey = null
+                confirmClear = key
+            },
+            onDismiss = { openKey = null },
+        )
     }
     confirmClear?.let { key ->
         ConfirmDeleteDialog(
@@ -155,131 +165,159 @@ fun ApiKeysScreen(
     }
 }
 
+/** List row: key name, masked tail when stored ("•••• wxyz") or "Girilmedi". Opens [KeySheet]. */
 @Composable
-private fun KeyCard(
+private fun KeyRow(key: SecretKey, status: KeyStatus, loaded: Boolean, onClick: () -> Unit) {
+    val colors = InnovaTheme.colors
+    SettingsRow(
+        keyTitle(key),
+        icon = keyIcon(key),
+        trailing = if (!loaded) {
+            null
+        } else {
+            {
+                if (status.configured) {
+                    Text(
+                        if (status.tail != null) "$MASK ${status.tail}" else MASK,
+                        style = PhoneTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        modifier = Modifier.testTag("masked_${key.name}"),
+                    )
+                } else {
+                    Text(stringResource(R.string.phone_key_missing), style = PhoneTheme.typography.bodySmall, color = colors.textTertiary, maxLines = 1)
+                }
+            }
+        },
+        onClick = onClick,
+        modifier = Modifier.testTag("key_row_${key.name}"),
+    )
+}
+
+/**
+ * One key's sheet: what it is for, the stored (masked) value, entry field, and the setup steps behind
+ * "Nasıl alınır?". Typed secrets live in memory only (never rememberSaveable → never in the saved-state bundle).
+ */
+@Composable
+private fun KeySheet(
     key: SecretKey,
     status: KeyStatus,
     saving: Boolean,
-    loaded: Boolean,
     onSave: (String) -> KeyValidation,
     onClear: () -> Unit,
-    spotify: ApiKeysUiState?,
-    onConnectSpotify: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
     val colors = InnovaTheme.colors
-    // Typed secrets are kept in memory only (never rememberSaveable → never written to the saved-state bundle).
     var input by remember(key) { mutableStateOf("") }
-    var editing by remember(key, status.configured) { mutableStateOf(!status.configured) }
+    var editing by remember(key) { mutableStateOf(!status.configured) }
     var error by remember(key) { mutableStateOf<KeyValidation?>(null) }
     var showSteps by rememberSaveable(key.name) { mutableStateOf(false) }
-
-    Panel(Modifier.fillMaxWidth().testTag("key_card_${key.name}")) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RowIcon(keyIcon(key))
-            Spacer(Modifier.width(InnovaTheme.spacing.m))
-            Column(Modifier.weight(1f)) {
-                Text(keyTitle(key), style = PhoneTheme.typography.titleSmall, color = colors.textPrimary)
-                Text(stringResource(keyPurpose(key)), style = PhoneTheme.typography.caption, color = colors.textSecondary)
-            }
-            if (loaded) {
-                StatusPill(
-                    stringResource(if (status.configured) R.string.phone_key_configured else R.string.phone_key_missing),
-                    if (status.configured) AlertTone.SUCCESS else AlertTone.INFO,
-                )
-            }
-        }
-        Spacer(Modifier.height(InnovaTheme.spacing.m))
-        if (status.configured && !editing) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.phone_key_stored), style = PhoneTheme.typography.bodySmall, color = colors.textSecondary)
-                Spacer(Modifier.width(InnovaTheme.spacing.s))
-                Text(
-                    if (status.tail != null) "$MASK ${status.tail}" else MASK,
-                    style = PhoneTheme.typography.numeric,
-                    color = colors.textPrimary,
-                    modifier = Modifier.testTag("masked_${key.name}"),
-                )
-            }
-            Spacer(Modifier.height(InnovaTheme.spacing.xs))
-            TextActions {
-                GhostButton(stringResource(R.string.phone_key_change), { editing = true }, icon = InnovaIcons.Key)
+    InnovaDialog(
+        title = keyTitle(key),
+        body = stringResource(keyPurpose(key)),
+        onDismiss = onDismiss,
+        modifier = Modifier.testTag("key_sheet_${key.name}"),
+        buttons = {
+            if (status.configured && !editing) {
                 QuietButton(stringResource(R.string.phone_delete), onClear, icon = PhoneIcons.Delete, loading = saving, modifier = Modifier.testTag("clear_${key.name}"))
-            }
-            if (spotify != null) {
-                SpotifyConnectRow(spotify, onConnectSpotify)
-            }
-        } else {
-            InnovaTextField(
-                value = input,
-                onValueChange = {
-                    input = it
-                    error = null
-                },
-                label = stringResource(R.string.phone_key_input_label, keyTitle(key)),
-                placeholder = stringResource(R.string.phone_key_input_placeholder),
-                masked = true,
-                error = error?.let { validationMessage(it) },
-                testTag = "input_${key.name}",
-            )
-            Spacer(Modifier.height(InnovaTheme.spacing.m))
-            Row(horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m), verticalAlignment = Alignment.CenterVertically) {
-                SecondaryButton(
+                PrimaryButton(stringResource(R.string.phone_key_change), { editing = true }, modifier = Modifier.testTag("change_${key.name}"))
+            } else {
+                QuietButton(stringResource(R.string.phone_cancel), {
+                    if (status.configured) {
+                        editing = false
+                        input = ""
+                        error = null
+                    } else {
+                        onDismiss()
+                    }
+                })
+                PrimaryButton(
                     stringResource(R.string.phone_save),
                     {
                         val v = onSave(input)
                         if (v == KeyValidation.OK) {
                             input = ""
-                            editing = false
+                            onDismiss()
                         } else {
                             error = v
                         }
                     },
-                    icon = PhoneIcons.Save,
                     loading = saving,
                     modifier = Modifier.testTag("save_${key.name}"),
                 )
-                if (status.configured) {
-                    QuietButton(stringResource(R.string.phone_cancel), {
-                        editing = false
-                        input = ""
-                        error = null
-                    })
-                }
             }
-        }
-        Spacer(Modifier.height(InnovaTheme.spacing.s))
-        TextActions {
-            GhostButton(
-                stringResource(if (showSteps) R.string.phone_key_hide_steps else R.string.phone_key_show_steps),
-                { showSteps = !showSteps },
-                icon = InnovaIcons.Info,
-            )
-        }
-        if (showSteps) {
+        },
+    ) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+            if (status.configured && !editing) {
+                SettingsRow(
+                    stringResource(R.string.phone_set_key_saved_value),
+                    trailing = {
+                        Text(
+                            if (status.tail != null) "$MASK ${status.tail}" else MASK,
+                            style = PhoneTheme.typography.numeric,
+                            color = colors.textPrimary,
+                            modifier = Modifier.testTag("sheet_masked_${key.name}"),
+                        )
+                    },
+                )
+            } else {
+                InnovaTextField(
+                    value = input,
+                    onValueChange = {
+                        input = it
+                        error = null
+                    },
+                    label = stringResource(R.string.phone_key_input_label, keyTitle(key)),
+                    placeholder = stringResource(R.string.phone_key_input_placeholder),
+                    masked = true,
+                    error = error?.let { validationMessage(it) },
+                    testTag = "input_${key.name}",
+                )
+            }
             Spacer(Modifier.height(InnovaTheme.spacing.s))
-            NumberedSteps(androidx.compose.ui.res.stringArrayResource(keySteps(key)).toList())
+            TextActions {
+                GhostButton(
+                    stringResource(if (showSteps) R.string.phone_key_hide_steps else R.string.phone_key_show_steps),
+                    { showSteps = !showSteps },
+                    modifier = Modifier.testTag("steps_${key.name}"),
+                )
+            }
+            if (showSteps) {
+                Spacer(Modifier.height(InnovaTheme.spacing.s))
+                NumberedSteps(stringArrayResource(keySteps(key)).toList())
+            }
         }
     }
 }
 
+/** "Spotify bağlantısı": live state on the right; tap connects when not connected. */
 @Composable
 private fun SpotifyConnectRow(state: ApiKeysUiState, onConnect: () -> Unit) {
     val colors = InnovaTheme.colors
-    Spacer(Modifier.height(InnovaTheme.spacing.m))
-    SectionHeader(stringResource(R.string.phone_spotify_connection), trailing = spotifyStateLabel(state.spotifyConnection))
     val test = state.spotifyTest
+    val connected = state.spotifyConnection == SpotifyConnectionState.CONNECTED
+    val busy = test == ActionState.Running || state.spotifyConnection == SpotifyConnectionState.CONNECTING
+    SettingsRow(
+        stringResource(R.string.phone_set_spotify_connection),
+        value = spotifyStateLabel(state.spotifyConnection),
+        valueColor = if (connected) colors.success else null,
+        icon = InnovaIcons.Spotify,
+        trailing = if (busy) {
+            { CircularProgressIndicator(Modifier.size(18.dp), color = colors.primary, strokeWidth = 2.dp, trackColor = Color.Transparent) }
+        } else {
+            null
+        },
+        enabled = !busy,
+        onClick = if (connected) null else onConnect,
+        modifier = Modifier.testTag("spotify_connect"),
+    )
     if (test is ActionState.Failed) {
-        Text(appErrorMessage(test.error), style = PhoneTheme.typography.caption, color = colors.warning, modifier = Modifier.padding(bottom = InnovaTheme.spacing.s))
-    }
-    if (state.spotifyConnection != SpotifyConnectionState.CONNECTED) {
-        PrimaryButton(
-            stringResource(R.string.phone_spotify_connect),
-            onConnect,
-            icon = InnovaIcons.Spotify,
-            loading = test == ActionState.Running || state.spotifyConnection == SpotifyConnectionState.CONNECTING,
-            modifier = Modifier.fillMaxWidth(),
+        Text(
+            appErrorMessage(test.error),
+            style = PhoneTheme.typography.caption,
+            color = colors.warning,
+            modifier = Modifier.padding(start = RowTextInset, bottom = InnovaTheme.spacing.s),
         )
-    } else {
-        Text(stringResource(R.string.phone_spotify_connected_ok), style = PhoneTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = colors.success)
     }
 }

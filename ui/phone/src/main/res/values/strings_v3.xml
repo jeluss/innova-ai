@@ -69,8 +69,6 @@
 
     <!-- Settings -->
     <string name="phone_v3_speed_limit">Hız sınırı</string>
-    <string name="phone_v3_quake_row_on">Açık</string>
-    <string name="phone_v3_quake_row_off">Kapalı</string>
 
     <!-- Android Auto: all screens -->
     <string name="phone_v3_aa_media_only_section">Araç ekranında medya</string>
@@ -96,7 +94,6 @@
 
     <!-- Compatibility page -->
     <string name="phone_v3_compat_title">Araç uyumluluğu</string>
-    <string name="phone_v3_compat_row_sub">Kurulum ve sorun giderme</string>
     <string name="phone_v3_compat_eyebrow">Telefon</string>
     <string name="phone_v3_compat_all_ok">Her şey hazır</string>
     <string name="phone_v3_compat_n_warnings">%1$d öğe dikkat istiyor</string>
@@ -193,9 +190,6 @@
     <string name="phone_ob_media_control_sub">Çalan şarkıyı INNOVA\'dan yönetin</string>
     <string name="phone_ob_selected">Seçili</string>
     <string name="phone_ob_summary_eyebrow">Kurulum</string>
-    <string name="phone_v3_speed_limit_sub">Yolun hız sınırını gösterir</string>
-    <string name="phone_v3_auto_parking_sub">Android Auto bağlantısı kesilince</string>
-    <string name="phone_v3_pretrip_weather_sub">Android Auto bağlanınca</string>
     <string name="phone_v3_pharmacy_nearby">Yakındaki eczaneler</string>
     <string name="phone_about_title">Hakkında</string>
     <string name="phone_about_data_sources">Veri kaynakları</string>

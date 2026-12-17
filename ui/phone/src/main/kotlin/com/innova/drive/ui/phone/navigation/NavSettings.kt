@@ -1,13 +1,19 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-
 package com.innova.drive.ui.phone.navigation
 
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import com.innova.drive.ui.phone.components.PhoneTheme
+import com.innova.drive.ui.phone.settings.SettingsChoiceRow
+import com.innova.drive.ui.phone.settings.SettingsRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,7 +30,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import com.innova.drive.core.design.components.InnovaChip
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.AppSettings
@@ -40,7 +45,6 @@ import com.innova.drive.ui.phone.R
 import com.innova.drive.ui.phone.components.GroupDivider
 import com.innova.drive.ui.phone.components.InnovaDialog
 import com.innova.drive.ui.phone.components.InnovaTextField
-import com.innova.drive.ui.phone.components.PhoneRow
 import com.innova.drive.ui.phone.components.PhoneScreen
 import com.innova.drive.ui.phone.components.PhoneSwitchRow
 import com.innova.drive.ui.phone.components.PrimaryButton
@@ -109,86 +113,76 @@ fun NavSettingsScreen(
         if (s == null) return@PhoneScreen
         item(key = "route") {
             SettingsGroup(stringResource(R.string.phone_navset_route)) {
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
-                    NavRouteType.entries.forEach { t ->
-                        InnovaChip(routeTypeLabel(t), selected = s.navRouteType == t, onClick = { vm?.setRouteType(t) }, modifier = Modifier.testTag("navset_type_${t.name}"))
-                    }
+                NavRouteType.entries.forEachIndexed { i, t ->
+                    if (i > 0) GroupDivider(0.dp)
+                    SettingsChoiceRow(routeTypeLabel(t), selected = s.navRouteType == t, onClick = { vm?.setRouteType(t) }, modifier = Modifier.testTag("navset_type_${t.name}"))
                 }
             }
         }
         item(key = "avoid") {
             SettingsGroup(stringResource(R.string.phone_navset_avoid)) {
                 RouteAvoid.entries.forEachIndexed { i, a ->
-                    if (i > 0) GroupDivider()
+                    if (i > 0) GroupDivider(0.dp)
                     PhoneSwitchRow(avoidLabel(a), checked = a in s.navAvoids, onCheckedChange = { vm?.toggleAvoid(a) }, modifier = Modifier.testTag("navset_avoid_${a.name}"))
                 }
             }
         }
         item(key = "guidance") {
             SettingsGroup(stringResource(R.string.phone_navset_guidance)) {
-                PhoneSwitchRow(stringResource(R.string.phone_navset_voice), checked = s.navVoiceGuidance, onCheckedChange = { vm?.setVoice(it) }, icon = InnovaIcons.VolumeOn, modifier = Modifier.testTag("navset_voice"))
-                GroupDivider()
+                PhoneSwitchRow(stringResource(R.string.phone_navset_voice), checked = s.navVoiceGuidance, onCheckedChange = { vm?.setVoice(it) }, modifier = Modifier.testTag("navset_voice"))
+                GroupDivider(0.dp)
                 PhoneSwitchRow(stringResource(R.string.phone_navset_cameras), checked = s.navSpeedCameras, onCheckedChange = { vm?.setCameras(it) }, modifier = Modifier.testTag("navset_cameras"))
-                GroupDivider()
-                PhoneSwitchRow(stringResource(R.string.phone_navset_buildings), checked = s.navBuildings3d, onCheckedChange = { vm?.setBuildings(it) }, modifier = Modifier.testTag("navset_buildings"))
-                GroupDivider()
-                PhoneRow(
+                GroupDivider(0.dp)
+                SettingsRow(
                     stringResource(R.string.phone_navset_mic),
-                    subtitle = stringResource(if (micGranted) R.string.phone_navset_mic_on else R.string.phone_navset_mic_off),
-                    icon = InnovaIcons.Mic,
+                    value = stringResource(if (micGranted) R.string.phone_navset_mic_on else R.string.phone_navset_mic_off),
+                    valueColor = if (micGranted) null else InnovaTheme.colors.primary,
                     onClick = if (micGranted) null else ({ micLauncher.launch(Manifest.permission.RECORD_AUDIO) }),
-                    showChevron = !micGranted,
                     modifier = Modifier.testTag("navset_mic"),
                 )
             }
         }
         item(key = "map") {
             SettingsGroup(stringResource(R.string.phone_navset_map)) {
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.s)) {
-                    NavMapTheme.entries.forEach { t ->
-                        InnovaChip(mapThemeLabel(t), selected = s.navMapTheme == t, onClick = { vm?.setMapTheme(t) }, modifier = Modifier.testTag("navset_theme_${t.name}"))
-                    }
+                NavMapTheme.entries.forEachIndexed { i, t ->
+                    if (i > 0) GroupDivider(0.dp)
+                    SettingsChoiceRow(mapThemeLabel(t), selected = s.navMapTheme == t, onClick = { vm?.setMapTheme(t) }, modifier = Modifier.testTag("navset_theme_${t.name}"))
                 }
+                GroupDivider(0.dp)
+                PhoneSwitchRow(stringResource(R.string.phone_navset_buildings), checked = s.navBuildings3d, onCheckedChange = { vm?.setBuildings(it) }, modifier = Modifier.testTag("navset_buildings"))
             }
         }
         item(key = "places") {
             SettingsGroup(stringResource(R.string.phone_navset_places)) {
-                PhoneRow(stringResource(R.string.phone_navset_home_work), icon = InnovaIcons.Home, showChevron = true, onClick = onOpenHomeWork, modifier = Modifier.testTag("navset_home_work"))
+                SettingsRow(stringResource(R.string.phone_navset_home_work), onClick = onOpenHomeWork, modifier = Modifier.testTag("navset_home_work"))
                 places.forEach { p ->
-                    GroupDivider()
-                    PhoneRow(
+                    GroupDivider(0.dp)
+                    PlaceRow(
                         p.name,
-                        subtitle = p.address,
-                        icon = InnovaIcons.Bookmarked,
-                        trailing = {
-                            InnovaIconButton(InnovaIcons.Edit, stringResource(R.string.phone_navset_rename), { renaming = p.id; newName = p.name })
-                            InnovaIconButton(InnovaIcons.Delete, stringResource(R.string.phone_navset_delete), { vm?.remove(p.id) }, modifier = Modifier.testTag("navset_delete_${p.id}"))
-                        },
+                        p.address,
                         modifier = Modifier.testTag("navset_place_${p.id}"),
-                    )
+                    ) {
+                        InnovaIconButton(InnovaIcons.Edit, stringResource(R.string.phone_navset_rename), { renaming = p.id; newName = p.name })
+                        InnovaIconButton(InnovaIcons.Delete, stringResource(R.string.phone_navset_delete), { vm?.remove(p.id) }, modifier = Modifier.testTag("navset_delete_${p.id}"))
+                    }
                 }
                 if (places.isEmpty()) {
-                    GroupDivider()
-                    PhoneRow(stringResource(R.string.phone_navset_places_empty), enabled = false)
+                    GroupDivider(0.dp)
+                    SettingsRow(stringResource(R.string.phone_navset_places_empty), enabled = false)
                 }
             }
         }
         if (recents.isNotEmpty()) {
             item(key = "recents") {
-                SettingsGroup(stringResource(R.string.phone_navset_recents), footer = stringResource(R.string.phone_navset_recents_footer)) {
+                SettingsGroup(stringResource(R.string.phone_navset_recents)) {
                     recents.forEachIndexed { i, d ->
-                        if (i > 0) GroupDivider()
+                        if (i > 0) GroupDivider(0.dp)
                         val isSaved = places.any { it.location.distanceTo(d.location) < 30.0 }
-                        PhoneRow(
-                            d.name,
-                            subtitle = d.address,
-                            icon = InnovaIcons.History,
-                            trailing = {
-                                if (!isSaved) {
-                                    QuietButton(stringResource(R.string.phone_navset_save), { vm?.save(d) }, icon = InnovaIcons.Bookmark, modifier = Modifier.testTag("navset_save_$i"))
-                                }
-                            },
-                        )
+                        PlaceRow(d.name, d.address) {
+                            if (!isSaved) {
+                                InnovaIconButton(InnovaIcons.BookmarkBorder, stringResource(R.string.phone_navset_save), { vm?.save(d) }, modifier = Modifier.testTag("navset_save_$i"))
+                            }
+                        }
                     }
                 }
             }
@@ -209,6 +203,18 @@ fun NavSettingsScreen(
         ) {
             InnovaTextField(newName, { newName = it.take(40) }, label = stringResource(R.string.phone_navset_name), modifier = Modifier.testTag("navset_name"))
         }
+    }
+}
+
+/** Saved / recent place: name over address, trailing icon actions. */
+@Composable
+private fun PlaceRow(name: String, address: String?, modifier: Modifier = Modifier, actions: @Composable () -> Unit) {
+    Row(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = InnovaTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(name, style = PhoneTheme.typography.body, color = InnovaTheme.colors.textPrimary)
+            if (address != null) Text(address, style = PhoneTheme.typography.bodySmall, color = InnovaTheme.colors.textSecondary)
+        }
+        actions()
     }
 }
 

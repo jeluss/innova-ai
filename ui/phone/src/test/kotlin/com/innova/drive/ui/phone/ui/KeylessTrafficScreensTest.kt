@@ -99,7 +99,6 @@ class KeylessTrafficScreensTest {
         rule.setContent { PhoneTestTheme { SettingsRoute(onNavigate = { routes += it }, viewModel = vm) } }
         rule.onNodeWithTag("row_traffic").performClick()
         rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("row_keys"))
-        rule.onNodeWithText("Spotify, YouTube, TomTom").assertIsDisplayed()
         rule.onNodeWithTag("row_keys").performClick()
         assertEquals(listOf(SettingsLinks.TRAFFIC, SettingsLinks.KEYS), routes)
     }

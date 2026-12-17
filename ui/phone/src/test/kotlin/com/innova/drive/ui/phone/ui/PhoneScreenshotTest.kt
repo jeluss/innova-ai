@@ -218,6 +218,70 @@ class PhoneScreenshotTest {
     @Test fun home_accent_yellow_light() = home("home_accent_yellow_light", ThemeMode.LIGHT, accent = AccentColor.YELLOW)
     @Test @Config(qualifiers = TALL) fun settings_full() = settingsShot("settings_full")
 
+    // ---------------- Ayarlar redesign (2026-12-17): docs/screenshots/phone/settings_*.png
+
+    private fun settingsVm() = SettingsViewModel(
+        FakeSettingsRepository(AppSettings(onboardingCompleted = true, preferredBrands = setOf("opet", "shell"), accentColor = AccentColor.BLUE)),
+        FakeEnvironment(),
+        FakeStepStore(),
+    )
+
+    private fun settingsRoot(name: String, theme: ThemeMode) {
+        val vm = settingsVm()
+        rule.setContent { PhoneTestTheme(theme, AccentColor.BLUE) { SettingsRoute(onNavigate = {}, viewModel = vm) } }
+        capture(name)
+    }
+
+    @Test fun settings_root_dark() = settingsRoot("settings_root_dark", ThemeMode.DARK)
+    @Test fun settings_root_light() = settingsRoot("settings_root_light", ThemeMode.LIGHT)
+    @Test @Config(qualifiers = TALL) fun settings_root_full_dark() = settingsRoot("settings_root_full_dark", ThemeMode.DARK)
+    @Test @Config(qualifiers = TALL) fun settings_root_full_light() = settingsRoot("settings_root_full_light", ThemeMode.LIGHT)
+
+    private fun settingsSub(name: String, theme: ThemeMode, screen: @androidx.compose.runtime.Composable (SettingsViewModel) -> Unit) {
+        val vm = settingsVm()
+        rule.setContent { PhoneTestTheme(theme, AccentColor.BLUE) { screen(vm) } }
+        capture(name)
+    }
+
+    @Test fun settings_driving_dark() = settingsSub("settings_driving_dark", ThemeMode.DARK) { com.innova.drive.ui.phone.settings.DrivingSettingsRoute(onBack = {}, viewModel = it) }
+    @Test fun settings_driving_light() = settingsSub("settings_driving_light", ThemeMode.LIGHT) { com.innova.drive.ui.phone.settings.DrivingSettingsRoute(onBack = {}, viewModel = it) }
+    @Test @Config(qualifiers = TALL) fun settings_fuel_dark() = settingsSub("settings_fuel_dark", ThemeMode.DARK) { com.innova.drive.ui.phone.settings.FuelSettingsRoute(onBack = {}, viewModel = it) }
+    @Test @Config(qualifiers = TALL) fun settings_fuel_light() = settingsSub("settings_fuel_light", ThemeMode.LIGHT) { com.innova.drive.ui.phone.settings.FuelSettingsRoute(onBack = {}, viewModel = it) }
+
+    private fun navSettings(name: String, theme: ThemeMode) {
+        val places = listOf(com.innova.drive.core.model.SavedPlace(1, "Annem", com.innova.drive.ui.phone.fakes.NavTestData.destination, "Örnek Cad. 12, Kadıköy"))
+        val recents = listOf(com.innova.drive.core.model.Destination("Örnek Kafe", com.innova.drive.core.model.GeoPoint(41.05, 29.05), "Test Sok. 3, Beşiktaş"))
+        rule.setContent {
+            PhoneTestTheme(theme, AccentColor.BLUE) {
+                com.innova.drive.ui.phone.navigation.NavSettingsScreen(AppSettings(onboardingCompleted = true), places, recents, null, onBack = {}, onOpenHomeWork = {})
+            }
+        }
+        capture(name)
+    }
+
+    @Test @Config(qualifiers = TALL) fun settings_navigation_dark() = navSettings("settings_navigation_dark", ThemeMode.DARK)
+    @Test @Config(qualifiers = TALL) fun settings_navigation_light() = navSettings("settings_navigation_light", ThemeMode.LIGHT)
+
+    private fun keysShot(name: String, theme: ThemeMode) {
+        val vm = ApiKeysViewModel(
+            FakeSecretStore(mapOf(SecretKey.YOUTUBE_API_KEY to TestData.YOUTUBE_KEY, SecretKey.SPOTIFY_CLIENT_ID to TestData.SPOTIFY_ID)),
+            FakeSpotifyController(),
+        )
+        rule.setContent { PhoneTestTheme(theme, AccentColor.BLUE) { ApiKeysRoute(onBack = {}, viewModel = vm) } }
+        capture(name)
+    }
+
+    @Test fun settings_keys_dark() = keysShot("settings_keys_dark", ThemeMode.DARK)
+    @Test fun settings_keys_light() = keysShot("settings_keys_light", ThemeMode.LIGHT)
+
+    private fun dataSourcesShot(name: String, theme: ThemeMode) {
+        rule.setContent { PhoneTestTheme(theme, AccentColor.BLUE) { DataSourcesScreen(onBack = {}, toll = UiState.Ready(TollTestData.info), onOpenUrl = { true }) } }
+        capture(name)
+    }
+
+    @Test @Config(qualifiers = TALL) fun settings_data_sources_dark() = dataSourcesShot("settings_data_sources_dark", ThemeMode.DARK)
+    @Test @Config(qualifiers = TALL) fun settings_data_sources_light() = dataSourcesShot("settings_data_sources_light", ThemeMode.LIGHT)
+
     @Test
     fun apiKeys() {
         val vm = ApiKeysViewModel(FakeSecretStore(mapOf(SecretKey.YOUTUBE_API_KEY to TestData.YOUTUBE_KEY)), FakeSpotifyController())

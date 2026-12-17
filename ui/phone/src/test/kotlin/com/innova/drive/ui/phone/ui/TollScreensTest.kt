@@ -225,6 +225,7 @@ class TollScreensTest {
         rule.onNodeWithText("Test Tüneli").assertIsDisplayed()
         rule.onNodeWithTag("toll_source_2").performClick()
         assertEquals(listOf(TollTestData.OPERATOR_URL), opened)
-        rule.onNodeWithText("Alınma tarihi 10.12.2026").assertExists()
+        rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("toll_retrieved"))
+        rule.onNodeWithText("10.12.2026").assertExists()
     }
 }

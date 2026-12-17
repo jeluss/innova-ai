@@ -347,7 +347,6 @@ private fun AddUrlDialog(onDismiss: () -> Unit, onSubmit: (String, String, Strin
     var errors by remember { mutableStateOf(emptySet<PlaylistFormError>()) }
     InnovaDialog(
         title = stringResource(R.string.phone_src_add_url_title),
-        body = stringResource(R.string.phone_src_add_url_body),
         onDismiss = onDismiss,
         buttons = {
             SecondaryButton(stringResource(R.string.phone_cancel), onDismiss)
@@ -377,7 +376,6 @@ private fun AddUrlDialog(onDismiss: () -> Unit, onSubmit: (String, String, Strin
             epg, { epg = it; errors = errors - PlaylistFormError.EPG_INVALID },
             label = stringResource(R.string.phone_src_field_epg),
             placeholder = stringResource(R.string.phone_url_placeholder),
-            helper = stringResource(R.string.phone_optional),
             keyboardType = KeyboardType.Uri,
             error = if (PlaylistFormError.EPG_INVALID in errors) stringResource(R.string.phone_src_err_url) else null,
             testTag = "field_epg",

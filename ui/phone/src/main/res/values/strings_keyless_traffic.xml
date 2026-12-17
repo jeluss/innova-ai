@@ -28,7 +28,6 @@
 
     <!-- Ayarlar › Trafik -->
     <string name="phone_traffic_settings_title">Trafik</string>
-    <string name="phone_traffic_settings_row_sub">Canlı trafik haritası</string>
     <string name="phone_traffic_places_title">Kayıtlı yerler</string>
     <string name="phone_traffic_home">Ev</string>
     <string name="phone_traffic_work">İş</string>
@@ -46,11 +45,8 @@
     <string name="phone_traffic_removed">Konum silindi.</string>
     <string name="phone_traffic_no_location">Konum alınamadı.</string>
     <string name="phone_traffic_save_failed">Konum kaydedilemedi.</string>
-    <string name="phone_traffic_advanced_line">Ayrıntılı trafik (TomTom)</string>
 
     <!-- Ayarlar: Gelişmiş -->
-    <string name="phone_settings_advanced_group">Gelişmiş</string>
-    <string name="phone_settings_keys_optional_sub">Spotify, YouTube, TomTom</string>
     <!-- Onboarding -->
     <string name="phone_ob_spotify_advanced">Spotify Client ID (gelişmiş)</string>
     <string name="phone_ob_spotify_advanced_hide">Gizle</string>

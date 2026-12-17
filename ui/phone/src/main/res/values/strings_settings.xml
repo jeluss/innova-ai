@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ayarlar (2026-12-17 redesign): group titles, row titles and values only — no explanations. -->
+    <string name="phone_set_group_driving">Sürüş</string>
+    <string name="phone_set_group_alerts">Uyarılar</string>
+    <string name="phone_set_group_media">Medya</string>
+    <string name="phone_set_group_car">Araç ekranı</string>
+    <string name="phone_set_group_appearance">Görünüm</string>
+    <string name="phone_set_group_accounts">Hesaplar ve anahtarlar</string>
+    <string name="phone_set_group_record">Kayıt</string>
+    <string name="phone_set_group_vehicle">Araç</string>
+    <string name="phone_set_driving_title">Sürüş yardımı</string>
+    <string name="phone_set_fuel_title">Yakıt</string>
+    <string name="phone_set_advanced_screen">Gelişmiş araç ekranı</string>
+    <string name="phone_set_onboarding">Kurulum sihirbazı</string>
+    <string name="phone_set_version">Sürüm</string>
+    <string name="phone_set_on">Açık</string>
+    <string name="phone_set_off">Kapalı</string>
+    <string name="phone_set_done">Tamam</string>
+    <string name="phone_set_selected">Seçili</string>
+    <string name="phone_set_spotify_connection">Spotify bağlantısı</string>
+    <string name="phone_set_key_saved_value">Kayıtlı anahtar</string>
+    <string name="phone_set_traffic_open_map">Haritada aç</string>
+    <string name="phone_set_traffic_tomtom">Ayrıntılı trafik</string>
+    <string name="phone_src_toll_retrieved_label">Alınma tarihi</string>
+</resources>

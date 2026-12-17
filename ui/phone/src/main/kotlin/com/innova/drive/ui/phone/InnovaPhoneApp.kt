@@ -97,6 +97,8 @@ object PhoneRoutes {
     const val SOURCES = "settings/sources"
     const val DIAGNOSTICS = "settings/diagnostics"
     const val TRAFFIC = "settings/traffic"
+    const val DRIVING_SETTINGS = "settings/driving"
+    const val FUEL_SETTINGS = "settings/fuel"
     const val TV = "media/tv"
     const val YOUTUBE = "media/youtube"
     const val LOCAL_VIDEO = "media/local"
@@ -204,6 +206,8 @@ private fun PhoneMain(onOpenCarPreview: () -> Unit) {
                 PhoneRoutes.TRIP_DETAIL,
                 arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = -1L }),
             ) { com.innova.drive.ui.phone.trip.TripDetailRoute(onBack = { nav.popBackStack() }) }
+            composable(PhoneRoutes.DRIVING_SETTINGS) { com.innova.drive.ui.phone.settings.DrivingSettingsRoute(onBack = { nav.popBackStack() }) }
+            composable(PhoneRoutes.FUEL_SETTINGS) { com.innova.drive.ui.phone.settings.FuelSettingsRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.KEYS) { ApiKeysRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.SOURCES) { MediaSourcesRoute(onBack = { nav.popBackStack() }) }
             composable(PhoneRoutes.DIAGNOSTICS) { DiagnosticsRoute(onBack = { nav.popBackStack() }) }

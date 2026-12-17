@@ -30,7 +30,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +73,7 @@ import com.innova.drive.core.model.NavigationTarget
 import com.innova.drive.core.model.TrafficSummary
 import com.innova.drive.core.model.UiState
 import com.innova.drive.ui.phone.R
+import com.innova.drive.ui.phone.settings.SettingsRow
 import com.innova.drive.ui.phone.common.formatTime
 import com.innova.drive.ui.phone.components.GroupDivider
 import com.innova.drive.ui.phone.components.InnovaDialog
@@ -290,22 +293,21 @@ fun TrafficSettingsScreen(
         if (showLiveMap) {
             item(key = "live_map") { PhoneTrafficMap(state.center, state.located, onRetryLocation) }
         }
-        item(key = "map") {
-            TextActions {
-                GhostButton(
+        item(key = "actions") {
+            SettingsGroup(null) {
+                SettingsRow(
                     stringResource(R.string.phone_traffic_show_map),
-                    actions.showMap,
                     icon = PhoneIcons.Map,
+                    trailing = { Icon(InnovaIcons.OpenExternal, null, tint = InnovaTheme.colors.textTertiary, modifier = Modifier.size(InnovaTheme.sizes.iconSmall)) },
+                    showChevron = false,
+                    onClick = actions.showMap,
                     modifier = Modifier.testTag("traffic_show_map"),
                 )
-            }
-        }
-        item(key = "advanced") {
-            SettingsGroup(stringResource(R.string.phone_settings_advanced_group)) {
-                ListRow(
-                    stringResource(R.string.phone_traffic_advanced_line),
-                    leading = { RowIcon(InnovaIcons.Key, tint = InnovaTheme.colors.textSecondary) },
-                    showChevron = true,
+                GroupDivider()
+                SettingsRow(
+                    stringResource(R.string.phone_set_traffic_tomtom),
+                    value = "TomTom",
+                    icon = InnovaIcons.Key,
                     onClick = onOpenKeys,
                     modifier = Modifier.testTag("traffic_advanced_keys"),
                 )

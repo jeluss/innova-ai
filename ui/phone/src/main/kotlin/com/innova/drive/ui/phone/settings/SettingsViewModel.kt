@@ -47,6 +47,9 @@ class SettingsViewModel @Inject constructor(
     val settings: StateFlow<AppSettings?> = repository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Installed app version (Ayarlar › Hakkında › Sürüm). */
+    val appVersion: String get() = environment.appVersion
+
     private fun update(transform: (AppSettings) -> AppSettings) {
         viewModelScope.launch { repository.update(transform) }
     }

@@ -218,16 +218,17 @@ fun <K> PhoneBottomBar(items: List<BottomItem<K>>, selected: K?, onSelect: (K) -
 }
 
 /**
- * A group of rows under a section title. Flat: no panel, no stroke — the title, spacing and inset hairlines
- * ([GroupDivider]) do the grouping. Rows align with the title on the screen gutter.
+ * A group of rows under a short section title. No footers: a group carries rows only (DESIGN.md "Copy").
+ * Glass (dark): the rows sit in one glass card and the title aligns with the row text inside it.
+ * Flat (light): no panel, no stroke — the title, spacing and inset hairlines ([GroupDivider]) do the grouping.
  */
 @Composable
 fun SettingsGroup(
     title: String?,
     modifier: Modifier = Modifier,
-    footer: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val glass = LocalGlass.current
     Column(modifier.fillMaxWidth()) {
         if (title != null) {
             Text(
@@ -235,26 +236,20 @@ fun SettingsGroup(
                 style = PhoneTheme.typography.label,
                 color = InnovaTheme.colors.textSecondary,
                 modifier = Modifier
-                    .padding(top = InnovaTheme.spacing.xl, bottom = InnovaTheme.spacing.xxs)
+                    .padding(start = if (glass) GroupCardPadding else 0.dp, top = InnovaTheme.spacing.l, bottom = InnovaTheme.spacing.s)
                     .semantics { heading() },
             )
         }
-        // v5 (glass): the group's rows sit in one glass card.
-        Column(if (LocalGlass.current) Modifier.fillMaxWidth().phoneCard().padding(horizontal = 16.dp) else Modifier.fillMaxWidth(), content = content)
-        if (footer != null) {
-            Text(
-                footer,
-                style = PhoneTheme.typography.caption,
-                color = InnovaTheme.colors.textTertiary,
-                modifier = Modifier.padding(top = InnovaTheme.spacing.s),
-            )
-        }
+        Column(if (glass) Modifier.fillMaxWidth().phoneCard().padding(horizontal = GroupCardPadding) else Modifier.fillMaxWidth(), content = content)
     }
 }
 
-/** Hairline between rows, inset to the text column of rows with a leading icon. */
+/** Inner horizontal padding of a glass group card. */
+val GroupCardPadding: Dp = 16.dp
+
+/** Hairline between rows, inset to the text column ([RowTextInset] for rows with a leading icon, 0 without). */
 @Composable
-fun GroupDivider() = PhoneHairline(inset = RowTextInset)
+fun GroupDivider(inset: Dp = RowTextInset) = PhoneHairline(inset = inset)
 
 /** Start of a row's text when it has a 28 dp leading icon + 16 dp gap. */
 val RowTextInset: Dp = 44.dp

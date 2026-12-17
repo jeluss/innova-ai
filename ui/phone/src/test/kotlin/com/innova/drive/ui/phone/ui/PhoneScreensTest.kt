@@ -122,18 +122,18 @@ class PhoneScreensTest {
         val secrets = FakeSecretStore(mapOf(SecretKey.YOUTUBE_API_KEY to TestData.YOUTUBE_KEY))
         val vm = ApiKeysViewModel(secrets, FakeSpotifyController())
         rule.setContent { PhoneTestTheme { ApiKeysRoute(onBack = {}, viewModel = vm) } }
-        rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("masked_YOUTUBE_API_KEY"))
-        rule.onNodeWithTag("masked_YOUTUBE_API_KEY").assertTextEquals("•••• wxyz")
+        // The masked tail is the row's value (merged into the clickable row).
+        rule.onNodeWithTag("masked_YOUTUBE_API_KEY", useUnmergedTree = true).assertTextEquals("•••• wxyz")
         rule.onNodeWithText(TestData.YOUTUBE_KEY, substring = true).assertDoesNotExist()
 
-        // Enter a Spotify client id: saved, then shown masked only.
-        rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("input_SPOTIFY_CLIENT_ID"))
+        // Enter a Spotify client id in its sheet: saved, then shown masked only.
+        rule.onNodeWithTag("key_row_SPOTIFY_CLIENT_ID").performClick()
         rule.onNodeWithTag("input_SPOTIFY_CLIENT_ID").performTextInput(TestData.SPOTIFY_ID)
         rule.onNodeWithTag("save_SPOTIFY_CLIENT_ID").performClick()
         rule.waitForIdle()
         assertEquals(TestData.SPOTIFY_ID, secrets.values.value[SecretKey.SPOTIFY_CLIENT_ID])
-        rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("masked_SPOTIFY_CLIENT_ID"))
-        rule.onNodeWithTag("masked_SPOTIFY_CLIENT_ID").assertTextEquals("•••• cd9f")
+        // The masked tail is the row's value (merged into the clickable row).
+        rule.onNodeWithTag("masked_SPOTIFY_CLIENT_ID", useUnmergedTree = true).assertTextEquals("•••• cd9f")
         rule.onNodeWithText(TestData.SPOTIFY_ID, substring = true).assertDoesNotExist()
     }
 
@@ -142,7 +142,7 @@ class PhoneScreensTest {
         val secrets = FakeSecretStore()
         val vm = ApiKeysViewModel(secrets, FakeSpotifyController())
         rule.setContent { PhoneTestTheme { ApiKeysRoute(onBack = {}, viewModel = vm) } }
-        rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("input_SPOTIFY_CLIENT_ID"))
+        rule.onNodeWithTag("key_row_SPOTIFY_CLIENT_ID").performClick()
         rule.onNodeWithTag("input_SPOTIFY_CLIENT_ID").performTextInput("abc")
         rule.onNodeWithTag("save_SPOTIFY_CLIENT_ID").performClick()
         rule.onNodeWithText("Spotify Client ID 32 karakterlik", substring = true).assertIsDisplayed()
@@ -154,10 +154,11 @@ class PhoneScreensTest {
         val secrets = FakeSecretStore(mapOf(SecretKey.YOUTUBE_API_KEY to TestData.YOUTUBE_KEY))
         val vm = ApiKeysViewModel(secrets, FakeSpotifyController())
         rule.setContent { PhoneTestTheme { ApiKeysRoute(onBack = {}, viewModel = vm) } }
-        rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("clear_YOUTUBE_API_KEY"))
+        rule.onNodeWithTag("key_row_YOUTUBE_API_KEY").performClick()
         rule.onNodeWithTag("clear_YOUTUBE_API_KEY").performClick()
         rule.onNodeWithText("Vazgeç").performClick()
         assertEquals(TestData.YOUTUBE_KEY, secrets.values.value[SecretKey.YOUTUBE_API_KEY])
+        rule.onNodeWithTag("key_row_YOUTUBE_API_KEY").performClick()
         rule.onNodeWithTag("clear_YOUTUBE_API_KEY").performClick()
         rule.onNodeWithTag("confirm_delete").performClick()
         rule.waitForIdle()
@@ -172,13 +173,11 @@ class PhoneScreensTest {
         val vm = SettingsViewModel(repo, FakeEnvironment(), FakeStepStore())
         rule.setContent { PhoneTestTheme { SettingsRoute(onNavigate = {}, viewModel = vm) } }
         for ((tag, read) in listOf<Pair<String, (AppSettings) -> Boolean>>(
-            "switch_low_data" to { it.lowDataMode },
-            "switch_winter" to { it.winterMode },
-            "switch_reduce_animations" to { it.reduceAnimations },
-            "switch_trip_recording" to { it.tripRecordingEnabled },
-            "switch_speed_limit" to { it.speedLimitEnabled },
-            "switch_auto_parking" to { it.autoSaveParking },
+            "switch_voice" to { it.voiceAlertsEnabled },
             "switch_pretrip_weather" to { it.preTripWeatherAlerts },
+            "switch_resume" to { it.resumePlaybackOnConnect },
+            "switch_low_data" to { it.lowDataMode },
+            "switch_reduce_animations" to { it.reduceAnimations },
         )) {
             val before = read(repo.state.value)
             rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag(tag))
@@ -193,9 +192,10 @@ class PhoneScreensTest {
         val repo = FakeSettingsRepository(AppSettings(onboardingCompleted = true))
         val vm = SettingsViewModel(repo, FakeEnvironment(), FakeStepStore())
         rule.setContent { PhoneTestTheme { SettingsRoute(onNavigate = {}, viewModel = vm) } }
+        rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("row_accent"))
+        rule.onNodeWithTag("row_accent").performClick()
         for (accent in listOf(AccentColor.PURPLE, AccentColor.BLUE, AccentColor.RED, AccentColor.YELLOW, AccentColor.GREEN, AccentColor.AMBER)) {
             val tag = "accent_${accent.name.lowercase()}"
-            rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag(tag))
             rule.onNodeWithTag(tag).performClick()
             rule.waitForIdle()
             assertEquals(accent, repo.state.value.accentColor)

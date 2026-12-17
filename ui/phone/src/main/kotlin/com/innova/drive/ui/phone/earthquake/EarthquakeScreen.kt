@@ -58,7 +58,7 @@ import com.innova.drive.ui.phone.components.SectionTitle
 import com.innova.drive.ui.phone.components.SettingsGroup
 import com.innova.drive.ui.phone.components.ValueBadge
 import com.innova.drive.ui.phone.components.enterMotion
-import com.innova.drive.ui.phone.settings.StepperRow
+import com.innova.drive.ui.phone.settings.SettingsStepperRow
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
@@ -180,9 +180,8 @@ private fun AlertSettings(s: AppSettings?, hasLocation: Boolean, vm: EarthquakeV
         )
         if (s.earthquakeAlertsEnabled) {
             GroupDivider()
-            StepperRow(
+            SettingsStepperRow(
                 stringResource(R.string.phone_v3_quake_min_mag),
-                null,
                 stringResource(R.string.phone_v3_quake_mag_value, oneDecimal(s.earthquakeMinMagnitude)),
                 onMinus = { vm.changeMinMagnitude(-EarthquakeLimits.MAG_STEP) },
                 onPlus = { vm.changeMinMagnitude(EarthquakeLimits.MAG_STEP) },
@@ -190,9 +189,8 @@ private fun AlertSettings(s: AppSettings?, hasLocation: Boolean, vm: EarthquakeV
                 canPlus = s.earthquakeMinMagnitude < EarthquakeLimits.MAG_MAX,
             )
             GroupDivider()
-            StepperRow(
+            SettingsStepperRow(
                 stringResource(R.string.phone_v3_quake_distance),
-                null,
                 stringResource(R.string.phone_v3_km_value, s.earthquakeMaxDistanceKm.roundToInt()),
                 onMinus = { vm.changeMaxDistance(-EarthquakeLimits.DIST_STEP) },
                 onPlus = { vm.changeMaxDistance(EarthquakeLimits.DIST_STEP) },

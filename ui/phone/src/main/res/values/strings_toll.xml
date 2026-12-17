@@ -64,5 +64,4 @@
     <!-- %1$s = effective date, %2$s = host -->
     <string name="phone_src_toll_doc">Tarife %1$s • %2$s</string>
     <!-- %1$s = date the table was built from the documents -->
-    <string name="phone_src_toll_retrieved">Alınma tarihi %1$s</string>
 </resources>

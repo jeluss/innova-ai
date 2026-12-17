@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -91,7 +92,7 @@ fun DataSourcesScreen(
         item(key = "sources") {
             SettingsGroup(null) {
                 DataSources.forEachIndexed { i, (name, licence) ->
-                    if (i > 0) GroupDivider()
+                    if (i > 0) GroupDivider(0.dp)
                     PhoneRow(stringResource(name), subtitle = stringResource(licence), modifier = Modifier.testTag("data_source_$i"))
                 }
             }
@@ -99,12 +100,9 @@ fun DataSourcesScreen(
         val info = (toll as? UiState.Ready)?.data
         if (info != null && info.sources.isNotEmpty()) {
             item(key = "toll_sources") {
-                SettingsGroup(
-                    stringResource(R.string.phone_src_toll_group),
-                    footer = stringResource(R.string.phone_src_toll_retrieved, formatNumericDate(info.retrievedOn)),
-                ) {
+                SettingsGroup(stringResource(R.string.phone_src_toll_group)) {
                     tollSourceDocs(info).forEachIndexed { i, doc ->
-                        if (i > 0) GroupDivider()
+                        if (i > 0) GroupDivider(0.dp)
                         PhoneRow(
                             doc.titles.joinToString(", "),
                             subtitle = doc.effectiveDate?.let { stringResource(R.string.phone_src_toll_doc, formatNumericDate(it), doc.host) } ?: doc.host,
@@ -113,6 +111,12 @@ fun DataSourcesScreen(
                             modifier = Modifier.testTag("toll_source_$i"),
                         )
                     }
+                    GroupDivider(0.dp)
+                    SettingsRow(
+                        stringResource(R.string.phone_src_toll_retrieved_label),
+                        value = formatNumericDate(info.retrievedOn),
+                        modifier = Modifier.testTag("toll_retrieved"),
+                    )
                 }
             }
         }
