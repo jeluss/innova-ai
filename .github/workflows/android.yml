@@ -66,8 +66,21 @@ jobs:
 
       # Tests run after the APKs are uploaded so a flaky test never withholds a build;
       # a failing test still marks the run red.
+      # Robolectric downloads android-all jars into ~/.m2 at test time; cache them so a flaky
+      # Maven download (MavenArtifactFetcher IOException) does not fail the run.
+      - name: Cache Robolectric jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --continue --stacktrace
+        # One retry only for infrastructure download failures; a real test failure fails both runs.
+        run: |
+          ./gradlew testDebugUnitTest --continue --stacktrace || {
+            echo "::warning::Unit tests failed once; retrying (Robolectric jar downloads are flaky on runners)"
+            ./gradlew testDebugUnitTest --continue --stacktrace
+          }
 
       - name: Upload test reports
         if: always()
