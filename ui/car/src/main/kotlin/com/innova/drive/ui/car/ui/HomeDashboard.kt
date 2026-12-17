@@ -200,8 +200,6 @@ internal fun homeGuidanceSplit(width: Dp, height: Dp, gap: Dp): HomeGuidanceSpli
 internal fun HomeGuidanceLayout(
     state: com.innova.drive.ui.car.state.NavScreenState,
     weather: com.innova.drive.core.model.UiState<com.innova.drive.core.model.WeatherReport>,
-    fuel: com.innova.drive.core.model.UiState<com.innova.drive.ui.car.state.BestFuel>,
-    onRetryFuel: () -> Unit,
     nav: CarNavState,
     shortcuts: List<HomeShortcut>,
     media: @Composable (Modifier) -> Unit,
@@ -221,15 +219,8 @@ internal fun HomeGuidanceLayout(
                     val tileH = InnovaTheme.sizes.minTouch + (if (compact) 8.dp else 16.dp)
                     // Glance tiles only where the media card keeps its transport row above them.
                     if (areaHeight - tileH - gap >= 168.dp) {
-                        val three = split.panelWidth >= 400.dp
                         Row(Modifier.fillMaxWidth().height(tileH), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                            if (three) WeatherTile(weather, onOpen = { nav.open(CarSection.WEATHER) }, modifier = Modifier.weight(1f).fillMaxHeight())
-                            androidx.compose.foundation.layout.Box(
-                                Modifier.weight(1f).fillMaxHeight().glassPanel().padding(horizontal = 12.dp, vertical = 4.dp),
-                                contentAlignment = Alignment.CenterStart,
-                            ) {
-                                FuelGlance(fuel, onClick = { nav.open(CarSection.FUEL) }, onRetry = onRetryFuel, modifier = Modifier.fillMaxWidth(), smallPrice = true)
-                            }
+                            WeatherTile(weather, onOpen = { nav.open(CarSection.WEATHER) }, modifier = Modifier.weight(1f).fillMaxHeight())
                             Tile(InnovaIcons.AllApps, stringResource(R.string.car_tile_all), { nav.allAppsOpen = true }, Modifier.weight(1f).fillMaxHeight().glassPanel(), compact = true)
                         }
                     }

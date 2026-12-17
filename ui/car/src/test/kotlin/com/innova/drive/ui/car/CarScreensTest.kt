@@ -203,7 +203,7 @@ class CarScreensTest {
         rule.waitForIdle()
         assertTrue(rule.onAllNodesWithContentDescription("INNOVA Drive").fetchSemanticsNodes().isNotEmpty())
         assertTrue(exists(TestData.LONG_TURKISH))
-        assertTrue(exists("43,48 ₺"))
+        assertFalse(exists("43,48 ₺")) // no fuel price on Home (user request)
     }
 
     @Test

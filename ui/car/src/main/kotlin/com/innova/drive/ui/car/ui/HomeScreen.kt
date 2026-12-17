@@ -12,8 +12,6 @@ import com.innova.drive.ui.car.playback.rememberProgressReader
 import com.innova.drive.ui.car.playback.rememberPlaybackMeta
 import com.innova.drive.core.design.components.PriorityColumn
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,7 +53,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.innova.drive.core.design.components.AlertTone
 import com.innova.drive.core.design.components.Artwork
-import com.innova.drive.core.design.components.InfoPill
 import com.innova.drive.core.design.components.InnovaIconButton
 import com.innova.drive.core.design.components.LiveBadge
 import com.innova.drive.core.design.components.PrimaryButton
@@ -70,7 +67,6 @@ import com.innova.drive.core.design.components.innovaClickable
 import com.innova.drive.core.design.icons.InnovaIcons
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.core.model.MediaSessionAccess
-import com.innova.drive.core.model.PriceKind
 import com.innova.drive.core.model.RoadRiskEstimate
 import com.innova.drive.core.model.RoadRiskLevel
 import com.innova.drive.core.model.UiState
@@ -80,7 +76,6 @@ import com.innova.drive.ui.car.playback.CarPlayback
 import com.innova.drive.ui.car.playback.HomeMediaSource
 import com.innova.drive.ui.car.playback.homeMediaSource
 import com.innova.drive.ui.car.playback.PlaybackUiState
-import com.innova.drive.ui.car.state.BestFuel
 import com.innova.drive.ui.car.state.CarNavState
 import com.innova.drive.ui.car.state.CarSection
 import com.innova.drive.ui.car.state.CarStateHolders
@@ -93,8 +88,8 @@ import kotlinx.coroutines.flow.map
 
 /**
  * Home (v4): one screen that never scrolls, nothing boxed. The media hero dominates the left; a 1 dp hairline
- * separates it from the glance column (speed limit when known, temperature, best fuel price as light tabular
- * numerals); one dock of inline icon + label shortcuts sits under a hairline.
+ * separates it from the glance column (speed limit when known, temperature and weather; no fuel price — Yakıt is its
+ * own section); one dock of inline icon + label shortcuts sits under a hairline.
  * Nothing is boxed or ellipsized: the dock shows as many shortcuts as fit and the rest live behind "Tümü"; the glance
  * column drops its least important lines when short ([PriorityColumn]); on the compact tier the speed limit moves to
  * the status row. Temperature is not repeated in the status bar on this screen.
@@ -115,7 +110,6 @@ internal fun HomeScreen(holders: CarStateHolders, playback: CarPlayback, nav: Ca
     LaunchedEffect(Unit) { holders.externalMedia.refreshAccess() }
     val mediaSource = homeMediaSource(playbackState, externalPlayback)
     val weather by holders.weather.weather.collectAsState()
-    val bestFuel by holders.home.bestFuel.collectAsState()
     val compact = InnovaTheme.sizes.compact
     // Compact tier: the frame shows the speed limit in the status row (and collects it there).
     val sign = if (compact) null else rememberSpeedSign(holders)
@@ -136,8 +130,6 @@ internal fun HomeScreen(holders: CarStateHolders, playback: CarPlayback, nav: Ca
             HomeGuidanceLayout(
                 state = holders.navigation,
                 weather = weather,
-                fuel = bestFuel,
-                onRetryFuel = holders.home::refresh,
                 nav = nav,
                 shortcuts = shortcuts,
                 media = { m ->
@@ -166,8 +158,6 @@ internal fun HomeScreen(holders: CarStateHolders, playback: CarPlayback, nav: Ca
             val headerSign = sign ?: rememberSpeedSign(holders)
             HomeHeaderLayout(
                 weather = weather,
-                fuel = bestFuel,
-                onRetryFuel = holders.home::refresh,
                 sign = headerSign,
                 favorites = favorites,
                 nav = nav,
@@ -197,12 +187,9 @@ internal fun HomeScreen(holders: CarStateHolders, playback: CarPlayback, nav: Ca
                 if (!glass) VerticalHairline(Modifier.padding(vertical = InnovaTheme.spacing.s))
                 GlanceColumn(
                     weather = weather,
-                    fuel = bestFuel,
                     sign = sign,
                     onWeather = { nav.open(CarSection.WEATHER) },
-                    onFuel = { nav.open(CarSection.FUEL) },
                     onRetryWeather = holders.weather::refresh,
-                    onRetryFuel = holders.home::refresh,
                     modifier = Modifier.weight(1f - heroWeight).fillMaxHeight().glassPanel().then(if (glass) Modifier.padding(cardPad) else Modifier),
                 )
             }
@@ -508,18 +495,15 @@ private fun HeroText(state: HeroModel, large: Boolean, modifier: Modifier = Modi
 // ---------------- Glance ----------------
 
 /**
- * Weather over fuel. Short columns keep the temperature first, then the fuel price; secondary lines (condition when
- * stacked, road risk, "En uygun Benzin", station, stale captions) are dropped by priority instead of being clipped.
+ * Weather glance. Short columns keep the temperature first; secondary lines (condition when
+ * stacked, road risk, stale captions) are dropped by priority instead of being clipped.
  */
 @Composable
 private fun GlanceColumn(
     weather: UiState<WeatherReport>,
-    fuel: UiState<BestFuel>,
     sign: SpeedSign?,
     onWeather: () -> Unit,
-    onFuel: () -> Unit,
     onRetryWeather: () -> Unit,
-    onRetryFuel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier.testTag("home_glance")) {
@@ -529,7 +513,6 @@ private fun GlanceColumn(
         val gap = if (InnovaTheme.sizes.compact) InnovaTheme.spacing.s else InnovaTheme.spacing.l
         PriorityColumn(Modifier.fillMaxSize(), spacing = gap, verticalAlignment = Alignment.CenterVertically) {
             WeatherGlance(weather, sign, stacked = stacked, shortRisk = shortRisk, onClick = onWeather, onRetry = onRetryWeather, modifier = Modifier.priority(0))
-            FuelGlance(fuel, onClick = onFuel, onRetry = onRetryFuel, modifier = Modifier.priority(1))
         }
     }
 }
@@ -608,70 +591,6 @@ private fun WeatherGlance(
                     if (state.staleError != null && state.provenance != null) {
                         StaleDataCaption(state.provenance!!.fetchedAt, zone = LocalCarZone.current, offline = false, modifier = Modifier.priority(5))
                     }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun FuelGlance(state: UiState<BestFuel>, onClick: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier, smallPrice: Boolean = false) {
-    val colors = InnovaTheme.colors
-    val type = InnovaTheme.typography
-    when (state) {
-        UiState.Loading -> GlanceSkeleton(modifier.fillMaxWidth())
-        is UiState.Failed -> GlanceError(appErrorMessage(state.error), onRetry, modifier.fillMaxWidth())
-        is UiState.Ready -> GlanceItem(onClick, modifier.testTag("home_fuel")) {
-            val best = state.data
-            val station = best.station
-            val price = best.price
-            PriorityColumn {
-                Text(
-                    stringResource(R.string.car_home_best_fuel, fuelTypeLabel(best.fuelType)),
-                    style = type.bodySmall,
-                    color = colors.textSecondary,
-                    maxLines = 2,
-                    modifier = Modifier.priority(2),
-                )
-                when {
-                    station == null -> Text(stringResource(R.string.car_fuel_no_stations), style = type.body, color = colors.textSecondary, maxLines = 2, modifier = Modifier.priority(0))
-                    price == null -> Text(stringResource(R.string.car_fuel_no_price), style = type.body, color = colors.textSecondary, maxLines = 2, modifier = Modifier.priority(0))
-                    // Price and its kind pill / time; the pill moves under the price when the column is narrow.
-                    else -> FlowRow(
-                        Modifier.priority(0),
-                        horizontalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.m),
-                        verticalArrangement = Arrangement.spacedBy(InnovaTheme.spacing.xxs),
-                        itemVerticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // Number large and light, the unit smaller and dimmer (one text: "43,48 ₺").
-                        Text(
-                            priceAnnotated(price.pricePerLiter),
-                            style = if (smallPrice) type.title else type.numericLarge.copy(fontSize = type.headline.fontSize * 1.25f, lineHeight = type.headline.lineHeight * 1.2f),
-                            color = colors.textPrimary,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                        // Station prices carry their time; averages say what they are (never passed off as this station's).
-                        if (price.kind == PriceKind.STATION) {
-                            Text(updatedText(price.updatedAt), style = type.caption, color = colors.textTertiary, maxLines = 1, softWrap = false)
-                        } else {
-                            InfoPill(priceKindLabel(price.kind), Modifier.testTag("home_fuel_kind"))
-                        }
-                    }
-                }
-                if (station != null) {
-                    Text(
-                        stringResource(R.string.car_home_station_line, station.name, distanceText(station.distanceMeters).replace(' ', '\u00A0')),
-                        style = type.bodySmall,
-                        color = colors.textSecondary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.priority(3),
-                    )
-                }
-                if (state.staleError != null && state.provenance != null) {
-                    StaleDataCaption(state.provenance!!.fetchedAt, zone = LocalCarZone.current, modifier = Modifier.priority(4))
                 }
             }
         }

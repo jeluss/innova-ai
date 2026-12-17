@@ -107,11 +107,17 @@ class CarTextOverflowTest {
     private fun home() { show(CarNavState(CarSection.HOME), playing = true); assertNoOverflow(); assertHomeFits() }
     private fun homeIdle() { show(CarNavState(CarSection.HOME), playing = false); assertNoOverflow(); assertHomeFits() }
 
-    /** Best price is a distributor list price: the kind pill ("Dağıtıcı") must stay whole at every size. */
+    /**
+     * User: "ana sayfada yakıt fiyat yeri çok kötü duruyor, kaldır". Home shows no fuel price at any size (even with
+     * stations available) and does not query fuel prices at all; the layout still fits without it.
+     */
     private fun homeBrandPrice() {
-        show(CarNavState(CarSection.HOME), playing = true, fuel = FakeFuelRepository(DataResult.Success(listOf(TestData.stations.first()), TestData.provenance)))
-        rule.onNodeWithTag("home_fuel_kind", useUnmergedTree = true).assertExists()
-        rule.onNodeWithText("Dağıtıcı", useUnmergedTree = true).assertExists()
+        val fuel = FakeFuelRepository(DataResult.Success(listOf(TestData.stations.first()), TestData.provenance))
+        show(CarNavState(CarSection.HOME), playing = true, fuel = fuel)
+        rule.onNodeWithTag("home_fuel", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("home_fuel_kind", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithText("Dağıtıcı", useUnmergedTree = true).assertDoesNotExist()
+        org.junit.Assert.assertTrue("home must not load fuel prices: ${fuel.queries}", fuel.queries.isEmpty())
         assertNoOverflow()
         assertHomeFits()
     }

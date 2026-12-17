@@ -1,7 +1,6 @@
 package com.innova.drive.ui.car.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -34,6 +33,7 @@ import com.innova.drive.core.design.components.LiveBadge
 import com.innova.drive.core.design.components.Panel
 import com.innova.drive.core.design.components.TransportControls
 import com.innova.drive.core.design.icons.InnovaIcons
+import com.innova.drive.core.design.theme.InnovaCompactTier
 import com.innova.drive.core.design.theme.InnovaTheme
 import com.innova.drive.ui.car.playback.CarPlayback
 import com.innova.drive.ui.car.playback.HomeMediaSource
@@ -160,7 +160,9 @@ private fun BarShell(
                 }
                 subtitle?.let { Text(it, style = type.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
-            Box {
+            // The controls follow the bar, not the frame tier: 76 dp car targets in a 60 dp bar were squeezed into an
+            // oval play button sticking out of the bar's edges. A short bar uses the compact 56 dp targets.
+            InnovaCompactTier(height < InnovaTheme.sizes.minTouch + BarControlMargin) {
                 TransportControls(
                     isPlaying = isPlaying,
                     onPlayPause = onPlayPause,
@@ -170,8 +172,12 @@ private fun BarShell(
                     canNext = canNext,
                     loading = loading,
                     compact = true,
+                    modifier = Modifier.testTag("media_bar_controls"),
                 )
             }
         }
     }
 }
+
+/** Free height a bar keeps around its transport controls (4 dp above and below). */
+private val BarControlMargin = 8.dp

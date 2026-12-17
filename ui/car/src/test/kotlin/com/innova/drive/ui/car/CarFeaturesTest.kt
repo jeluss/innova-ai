@@ -292,7 +292,7 @@ class CarFeaturesTest {
     fun dayMode_fromCar_rendersLightTheme_withoutCrash() {
         rule.setContent { TestCarApp(fakeDeps(), CarNavState(CarSection.HOME), carDarkMode = false) }
         rule.waitForIdle()
-        assertTrue(exists("43,48 ₺"))
+        rule.onNodeWithTag("home_root").assertExists()
     }
 
     @Suppress("unused")
