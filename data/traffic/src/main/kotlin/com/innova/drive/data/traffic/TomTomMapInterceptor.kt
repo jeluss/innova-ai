@@ -34,7 +34,13 @@ class TomTomMapInterceptor(
         val product = productOf(request.url.encodedPath) ?: return local(chain, 403)
         if (!quota.tryAcquire(product)) return local(chain, 429)
         val url = request.url.newBuilder().setQueryParameter("key", key).build()
-        return chain.proceed(request.newBuilder().url(url).header("TomTom-Api-Key", key).build())
+        return try {
+            chain.proceed(request.newBuilder().url(url).header("TomTom-Api-Key", key).build())
+        } catch (e: java.io.IOException) {
+            // Never reached TomTom (offline / tunnel): not a billable request.
+            quota.refund(product)
+            throw e
+        }
     }
 
     private fun local(chain: Interceptor.Chain, code: Int): Response = Response.Builder()

@@ -92,6 +92,10 @@ class NavigationRepositoryImpl @Inject constructor(
                     else -> e.toAppError()
                 },
             )
+        } catch (e: java.io.IOException) {
+            // No HTTP response (offline / timeout): TomTom didn't count it either.
+            quota.refund(TomTomProduct.ROUTING)
+            DataResult.Error(e.toAppError())
         } catch (t: Throwable) {
             DataResult.Error(t.toAppError())
         }

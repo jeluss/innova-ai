@@ -69,6 +69,18 @@ class TomTomQuota(
         return true
     }
 
+    /**
+     * Gives back one reserved request that never reached TomTom (no connection, DNS, timeout before a response),
+     * so offline attempts (MapLibre tile retries in a tunnel, reroute attempts) don't use up the monthly budget.
+     */
+    fun refund(p: TomTomProduct): Unit = synchronized(lock) {
+        val s = loadLocked()
+        val used = s.counts[p.name] ?: 0
+        if (used <= 0) return
+        state = s.copy(counts = s.counts + (p.name to used - 1))
+        saveLocked(force = p != TomTomProduct.MAP_VECTOR_TILES && p != TomTomProduct.TRAFFIC_TILES)
+    }
+
     fun status(): List<QuotaStatus> = synchronized(lock) {
         val s = loadLocked()
         TomTomProduct.entries.map { QuotaStatus(it.name, s.counts[it.name] ?: 0, limit(it)) }

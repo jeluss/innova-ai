@@ -161,6 +161,26 @@ class NavigationRepositoryImplTest {
         assertTrue(q.tryAcquire(TomTomProduct.ROUTING))
     }
 
+    @Test fun offlineAttemptsAreRefunded_routingAndMapTiles() = runTest {
+        val q = quota()
+        // Routing: connection dropped before any response → not counted.
+        server.enqueue(MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AT_START))
+        assertTrue(repo(q).calculate(request) is DataResult.Error)
+        assertEquals(0, q.status().single { it.product == TomTomProduct.ROUTING.name }.usedThisMonth)
+        // Map tile through the interceptor: transport failure → refunded.
+        val interceptor = TomTomMapInterceptor(secrets, q)
+        assertTrue(interceptor.reloadKey())
+        val client = okhttp3.OkHttpClient.Builder().addInterceptor(interceptor)
+            .addInterceptor { throw java.net.UnknownHostException("offline") }.build()
+        val tile = "https://api.tomtom.com/maps/orbis/map-display/tile/12/1/2.pbf?apiVersion=1"
+        assertTrue(runCatching { client.newCall(okhttp3.Request.Builder().url(tile).build()).execute() }.isFailure)
+        assertEquals(0, q.status().single { it.product == TomTomProduct.MAP_VECTOR_TILES.name }.usedThisMonth)
+        // A real HTTP answer still counts.
+        server.enqueue(MockResponse().setResponseCode(403))
+        repo(q).calculate(request.copy(alternatives = 1))
+        assertEquals(1, q.status().single { it.product == TomTomProduct.ROUTING.name }.usedThisMonth)
+    }
+
     @Test fun mapInterceptorClassifiesPaths() {
         assertEquals(TomTomProduct.MAP_VECTOR_TILES, TomTomMapInterceptor.productOf("/maps/orbis/display/vector/tile/12/1/2"))
         assertEquals(TomTomProduct.TRAFFIC_TILES, TomTomMapInterceptor.productOf("/maps/orbis/traffic/tile/flow/12/1/2.pbf"))
