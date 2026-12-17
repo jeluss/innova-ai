@@ -29,9 +29,8 @@ still appears, rerun with `--max-workers=2`.
 
 ## Key decisions (short)
 - Tier 1 Media3 `MediaLibraryService` (radio/local) — official, always on.
-- Tier 2 Car App POI templates (fuel/places/weather/trip) — enabled by default.
-- Tier 3 Car App NAVIGATION + surface → full Compose car UI incl. park-only video — experimental, off by default,
-  toggled in phone settings (component enable/disable).
+- Tier 3 Car App NAVIGATION + surface → full Compose car UI incl. park-only video — always on (user decision
+  2026-12-17, no setting). Tier 2 POI templates stay in code as a disabled fallback (never both enabled).
 - Spotify via App Remote SDK (`data/spotify/libs/*.aar`, Apache-2.0); not proxied into our media session.
 - Park detection: AA gives no parking brake → PARKED requires car speed 0 ≥30 s + GPS agree (automatic, no tap).
 - Versions: AGP 8.13.2, Kotlin 2.2.21, Gradle 8.14.3, compileSdk 36, targetSdk 35, minSdk 29.

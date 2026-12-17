@@ -10,6 +10,8 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -285,19 +287,12 @@ class PhoneScreensTest {
     }
 
     @Test
-    fun settings_advancedScreenRequiresConfirmation() {
+    fun settings_hasNoCarScreenModeRow() {
         val repo = FakeSettingsRepository(AppSettings(onboardingCompleted = true))
         val vm = SettingsViewModel(repo, FakeEnvironment(), FakeStepStore())
         rule.setContent { PhoneTestTheme { SettingsRoute(onNavigate = {}, viewModel = vm) } }
-        rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("row_advanced"))
-        rule.onNodeWithTag("row_advanced").performClick()
-        rule.onNodeWithText("Değişiklik için telefonu araçtan ayırıp yeniden bağlayın.").assertIsDisplayed()
-        rule.onNodeWithText("Vazgeç").performClick()
-        assertFalse(repo.state.value.advancedCarScreenEnabled)
-        rule.onNodeWithTag("row_advanced").performClick()
-        rule.onNodeWithTag("advanced_confirm").performClick()
-        rule.waitForIdle()
-        assertTrue(repo.state.value.advancedCarScreenEnabled)
+        rule.onNodeWithTag("phone_list").performScrollToNode(hasTestTag("row_compat"))
+        rule.onAllNodesWithTag("row_advanced").assertCountEquals(0)
     }
 
     // ---------------- delete confirmations ----------------

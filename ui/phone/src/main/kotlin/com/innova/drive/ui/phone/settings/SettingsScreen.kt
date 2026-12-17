@@ -52,7 +52,7 @@ object SettingsLinks {
 }
 
 /** Which picker dialog of the root screen is open. */
-private enum class RootDialog { LANGUAGE, THEME, ACCENT, ALERT_FREQUENCY, ADVANCED, ONBOARDING }
+private enum class RootDialog { LANGUAGE, THEME, ACCENT, ALERT_FREQUENCY, ONBOARDING }
 
 @Composable
 fun SettingsRoute(onNavigate: (String) -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
@@ -177,14 +177,6 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
                     onClick = { onNavigate(SettingsLinks.COMPAT) },
                     modifier = Modifier.testTag("row_compat"),
                 )
-                GroupDivider()
-                SettingsRow(
-                    stringResource(R.string.phone_set_advanced_screen),
-                    value = onOff(s.advancedCarScreenEnabled),
-                    icon = PhoneIcons.AdvancedScreen,
-                    onClick = { dialog = RootDialog.ADVANCED },
-                    modifier = Modifier.testTag("row_advanced"),
-                )
             }
         }
         item(key = "appearance") {
@@ -299,7 +291,6 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
         ) {
             AccentPicker(selected = s.accentColor, onSelect = vm::setAccent)
         }
-        RootDialog.ADVANCED -> AdvancedScreenDialog(enable = !s.advancedCarScreenEnabled, vm = vm, onDismiss = { dialog = null })
         RootDialog.ONBOARDING -> InnovaDialog(
             title = stringResource(R.string.phone_settings_restart_onboarding),
             body = stringResource(R.string.phone_restart_dialog_body),
@@ -313,30 +304,6 @@ fun SettingsScreen(settings: AppSettings?, vm: SettingsViewModel, onNavigate: (S
             },
         )
         null -> Unit
-    }
-}
-
-@Composable
-private fun AdvancedScreenDialog(enable: Boolean, vm: SettingsViewModel, onDismiss: () -> Unit) {
-    InnovaDialog(
-        title = stringResource(if (enable) R.string.phone_advanced_dialog_title_on else R.string.phone_advanced_dialog_title_off),
-        body = stringResource(if (enable) R.string.phone_advanced_dialog_body_on else R.string.phone_advanced_dialog_body_off),
-        icon = PhoneIcons.AdvancedScreen,
-        tone = if (enable) AlertTone.WARNING else AlertTone.INFO,
-        onDismiss = onDismiss,
-        buttons = {
-            SecondaryButton(stringResource(R.string.phone_cancel), onDismiss)
-            PrimaryButton(
-                stringResource(if (enable) R.string.phone_advanced_enable else R.string.phone_advanced_disable),
-                {
-                    vm.setAdvancedCarScreen(enable)
-                    onDismiss()
-                },
-                modifier = Modifier.testTag("advanced_confirm"),
-            )
-        },
-    ) {
-        Text(stringResource(R.string.phone_advanced_dialog_reconnect), style = PhoneTheme.typography.body, color = InnovaTheme.colors.textPrimary)
     }
 }
 

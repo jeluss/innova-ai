@@ -66,27 +66,26 @@ class CarInfrastructureTest {
     }
 
     @Test
-    fun switcherFollowsSettings() = runTest(UnconfinedTestDispatcher()) {
+    fun switcherAlwaysActivatesFullCarScreen_evenOverAnOldStoredState() = runTest(UnconfinedTestDispatcher()) {
         val switcher = CarComponentSwitcher(context)
+        switcher.apply(advancedCarScreenEnabled = false) // state an older build may have stored
+        assertFalse(switcher.isAdvancedActive())
         val settings = FakeSettings()
-        val job = switcher.bind(backgroundScope, settings)
-        assertFalse(switcher.isAdvancedActive())
-        settings.update { it.copy(advancedCarScreenEnabled = true) }
-        assertTrue(switcher.isAdvancedActive())
         settings.update { it.copy(advancedCarScreenEnabled = false) }
-        assertFalse(switcher.isAdvancedActive())
+        val job = switcher.bind(backgroundScope, settings)
+        assertTrue(switcher.isAdvancedActive())
         job.cancel()
     }
 
     @Test
-    fun manifestDeclaresSurfaceServiceDisabledByDefault() {
+    fun manifestDeclaresSurfaceServiceEnabled_poiDisabled() {
         val switcher = CarComponentSwitcher(context)
         val pm = context.packageManager
-        // Untouched components report DEFAULT; the manifest default must be enabled=false for the surface service.
+        // Untouched components report DEFAULT; the full car screen is the manifest default (never both enabled).
         val surfaceInfo = pm.getServiceInfo(switcher.surfaceComponent, PackageManager.MATCH_DISABLED_COMPONENTS)
         val poiInfo = pm.getServiceInfo(switcher.poiComponent, PackageManager.MATCH_DISABLED_COMPONENTS)
-        assertFalse(surfaceInfo.enabled)
-        assertTrue(poiInfo.enabled)
+        assertTrue(surfaceInfo.enabled)
+        assertFalse(poiInfo.enabled)
     }
 
     // ---------------------------------------------------------------- speed mapping

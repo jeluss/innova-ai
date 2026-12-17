@@ -186,13 +186,6 @@
     <string name="phone_settings_alert_freq">Uyarı sıklığı</string>
     <string name="phone_settings_resume">Bağlanınca çalmaya devam et</string>
     <string name="phone_settings_low_data">Düşük veri modu</string>
-    <string name="phone_advanced_dialog_title_on">Gelişmiş araç ekranı açılsın mı?</string>
-    <string name="phone_advanced_dialog_title_off">Standart araç ekranına dönülsün mü?</string>
-    <string name="phone_advanced_dialog_body_on">INNOVA araç ekranında tam ekran bir navigasyon uygulaması olarak açılır. Google Maps ile aynı anda açık kalmayabilir.</string>
-    <string name="phone_advanced_dialog_body_off">INNOVA araç ekranında standart görünüme döner.</string>
-    <string name="phone_advanced_dialog_reconnect">Değişiklik için telefonu araçtan ayırıp yeniden bağlayın.</string>
-    <string name="phone_advanced_enable">Aç</string>
-    <string name="phone_advanced_disable">Standart ekrana dön</string>
     <string name="phone_settings_restart_onboarding">Kurulum sihirbazını yeniden başlat</string>
     <string name="phone_restart_dialog_body">Ayarlarınız ve anahtarlarınız korunur.</string>
     <string name="phone_restart_confirm">Başlat</string>

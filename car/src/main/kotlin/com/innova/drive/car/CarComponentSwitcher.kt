@@ -10,8 +10,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -55,9 +53,12 @@ class CarComponentSwitcher @Inject constructor(
     fun isAdvancedActive(): Boolean =
         context.packageManager.getComponentEnabledSetting(surfaceComponent) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 
-    /** Keeps the components in sync with settings for as long as [scope] lives (call once from the app). */
-    fun bind(scope: CoroutineScope, settings: SettingsRepository): Job = scope.launch {
-        settings.settings.map { it.advancedCarScreenEnabled }.distinctUntilChanged().collect { apply(it) }
+    /**
+     * The full car screen is always the active car app (no setting since 2026-12-17). Re-applied at start-up because
+     * component states written by older builds (setting off) survive app updates and override the manifest.
+     */
+    fun bind(scope: CoroutineScope, @Suppress("UNUSED_PARAMETER") settings: SettingsRepository): Job = scope.launch {
+        apply(advancedCarScreenEnabled = true)
     }
 
     private companion object { const val TAG = "CarComponentSwitcher" }

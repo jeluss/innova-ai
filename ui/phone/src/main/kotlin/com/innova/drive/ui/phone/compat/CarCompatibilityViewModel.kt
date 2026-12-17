@@ -108,7 +108,7 @@ class CarCompatibilityViewModel @Inject constructor(
         device,
         safety.state,
         external.access.catch { emit(MediaSessionAccess.NOT_GRANTED) },
-        settings.settings.map { it.advancedCarScreenEnabled },
+        settings.settings.map { true }, // full car screen is always on
     ) { d, s, a, adv -> d.copy(safety = s, mediaAccess = a, advancedCarScreen = adv) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), device.value)
 

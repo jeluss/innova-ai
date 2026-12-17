@@ -29,8 +29,8 @@ data class AppSettings(
     val reduceAnimations: Boolean = false,
     val lastMediaSource: MediaSource = MediaSource.RADIO,
     val resumePlaybackOnConnect: Boolean = true,
-    /** Experimental full custom car screen (Car App surface). Off by default. */
-    val advancedCarScreenEnabled: Boolean = false,
+    /** Unused since 2026-12-17: the full car screen is always on (kept for stored-settings compatibility). */
+    val advancedCarScreenEnabled: Boolean = true,
     val onboardingCompleted: Boolean = false,
     val demoMode: Boolean = false,
     /** Post-event earthquake notifications (AFAD/Kandilli). Not an early-warning system. */

@@ -23,10 +23,10 @@
             android:name="androidx.car.app.minCarApiLevel"
             android:value="1" />
 
-        <!-- Tier 2: template car app (POI). Enabled by default. -->
+        <!-- Tier 2: template car app (POI). Kept as a fallback; disabled (the full car screen is always on). -->
         <service
             android:name="com.innova.drive.car.InnovaPoiCarAppService"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true"
             android:label="@string/car_app_label">
             <intent-filter>
@@ -36,12 +36,12 @@
         </service>
 
         <!--
-          Tier 3: experimental full car screen through a Surface (NAVIGATION category).
-          Disabled by default; CarComponentSwitcher enables exactly one of the two services.
+          Tier 3: full car screen through a Surface (NAVIGATION category). Always on (user decision 2026-12-17);
+          CarComponentSwitcher also re-applies it at start-up, since older builds may have stored a disabled state.
         -->
         <service
             android:name="com.innova.drive.car.InnovaSurfaceCarAppService"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true"
             android:label="@string/car_app_label">
             <intent-filter>

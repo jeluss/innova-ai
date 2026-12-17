@@ -9,8 +9,8 @@ paths:
 ---
 # Android Auto rules (binding: ARCHITECTURE.md §1, §4, §5, §6)
 
-- Tier model is fixed: Tier 1 Media3 `MediaLibraryService` (always on) · Tier 2 Car App POI templates (default) ·
-  Tier 3 NAVIGATION + surface (experimental, `android:enabled="false"`, swapped with Tier 2, never both enabled).
+- Tier model is fixed: Tier 1 Media3 `MediaLibraryService` (always on) · Tier 2 Car App POI templates (disabled fallback) ·
+  Tier 3 NAVIGATION + surface (always on since 2026-12-17; Tier 2 POI disabled fallback; never both enabled).
 - No unofficial SDKs (`aauto.aar`, projection hacks, Xposed). Fermata is study material only — never copy GPL code.
 - Safety (`SafetyController`) is non-negotiable: PARKED only with car speed available AND 0 for ≥ 30 s AND GPS agrees;
   no debug flag, preference or manual "park" input may bypass it. Video/TV/browser on the car screen only when PARKED;

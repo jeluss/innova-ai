@@ -119,7 +119,7 @@
     <string name="phone_v3_check_speed_unknown">Araca bağlanınca okunur</string>
     <string name="phone_v3_check_screen_mode">Araç ekranı modu</string>
     <string name="phone_v3_check_mode_templates">Standart</string>
-    <string name="phone_v3_check_mode_surface">Gelişmiş (deneysel)</string>
+    <string name="phone_v3_check_mode_surface">Tam ekran</string>
     <string name="phone_v3_check_not_installed_tap">Yüklü değil</string>
     <string name="phone_v3_restricted_title">Bildirim erişimi açılmıyor mu?</string>
     <string name="phone_v3_restricted_body">Uygulama bilgisi › ⋮ › Kısıtlanmış ayarlara izin ver.</string>

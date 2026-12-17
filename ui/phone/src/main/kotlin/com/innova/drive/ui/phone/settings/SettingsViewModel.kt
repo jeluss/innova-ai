@@ -86,11 +86,6 @@ class SettingsViewModel @Inject constructor(
     fun setAutoSaveParking(v: Boolean) = update { it.copy(autoSaveParking = v) }
     fun setPreTripWeatherAlerts(v: Boolean) = update { it.copy(preTripWeatherAlerts = v) }
 
-    /**
-     * Experimental car screen. The `:car` CarComponentSwitcher observes this setting and swaps the POI and
-     * surface car-app services; Android Auto picks it up after the phone reconnects.
-     */
-    fun setAdvancedCarScreen(v: Boolean) = update { it.copy(advancedCarScreenEnabled = v) }
 
     /** Re-opens the first-run wizard from step 1. */
     fun restartOnboarding() {
