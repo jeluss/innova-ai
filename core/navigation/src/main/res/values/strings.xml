@@ -14,4 +14,7 @@
     <string name="nav_average_value">%1$d km/sa</string>
     <string name="nav_tunnel">Tünel</string>
     <string name="nav_no_gps">GPS sinyali yok</string>
+    <string name="nav_offline">Çevrimdışı</string>
+    <string name="nav_offline_reroute">Çevrimdışı · yeni rota bekleniyor</string>
+    <string name="nav_reroute_pending">Yeni rota bekleniyor</string>
 </resources>

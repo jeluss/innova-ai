@@ -32,10 +32,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.innova.drive.core.model.AverageSpeedZone
 import com.innova.drive.core.model.CameraAhead
+import com.innova.drive.core.model.NavSession
 import com.innova.drive.core.model.RouteCameraKind
 import com.innova.drive.core.model.Signpost
 import com.innova.drive.core.design.components.SpeedLimitSign
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.GpsOff
 import androidx.compose.material.icons.outlined.Landscape
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -251,6 +253,48 @@ fun DeadReckoningPill(inTunnel: Boolean, modifier: Modifier = Modifier) {
             stringResource(if (inTunnel) R.string.nav_tunnel else R.string.nav_no_gps),
             style = TextStyle(color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
             maxLines = 1,
+        )
+    }
+}
+
+/** Connection status of a running guidance, for [ConnectionPill]. */
+enum class GuidanceConnection { OFFLINE, OFFLINE_REROUTE, REROUTE_PENDING }
+
+/** What [ConnectionPill] shows for [s]; null = nothing (online, nothing pending, or arrived). Pure. */
+fun guidanceConnection(s: NavSession): GuidanceConnection? = when {
+    s.arrived -> null
+    s.offline && s.reroutePending -> GuidanceConnection.OFFLINE_REROUTE
+    s.offline -> GuidanceConnection.OFFLINE
+    s.reroutePending -> GuidanceConnection.REROUTE_PENDING
+    else -> null
+}
+
+/** Small pill on the map: "Çevrimdışı", "Çevrimdışı · yeni rota bekleniyor" or "Yeni rota bekleniyor". */
+@Composable
+fun ConnectionPill(status: GuidanceConnection, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        modifier
+            .clip(shape)
+            .background(GuidanceColors.panel)
+            .border(1.dp, GuidanceColors.panelStroke, shape)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .testTag("navi_offline"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Text(
+            stringResource(
+                when (status) {
+                    GuidanceConnection.OFFLINE -> R.string.nav_offline
+                    GuidanceConnection.OFFLINE_REROUTE -> R.string.nav_offline_reroute
+                    GuidanceConnection.REROUTE_PENDING -> R.string.nav_reroute_pending
+                },
+            ),
+            style = TextStyle(color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

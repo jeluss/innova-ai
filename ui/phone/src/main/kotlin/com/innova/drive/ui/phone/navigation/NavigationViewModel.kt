@@ -40,6 +40,8 @@ import com.innova.drive.core.model.SettingsRepository
 import com.innova.drive.core.model.TripRepository
 import com.innova.drive.core.model.UiState
 import com.innova.drive.core.model.VehicleRepository
+import com.innova.drive.core.navigation.GuidanceConnection
+import com.innova.drive.core.navigation.guidanceConnection
 import com.innova.drive.ui.phone.common.safeCall
 import com.innova.drive.ui.phone.common.toUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -63,7 +65,15 @@ sealed interface NavPhase {
     data class Preview(val destination: Destination, val plan: RoutePlan, val selected: Int, val extras: RouteExtras, val stops: List<Destination> = emptyList()) : NavPhase {
         val route: Route get() = plan.routes[selected.coerceIn(0, plan.routes.lastIndex)]
     }
-    data class Active(val destination: Destination, val route: Route, val progress: RouteProgress?, val rerouting: Boolean, val stops: List<Destination> = emptyList()) : NavPhase
+    data class Active(
+        val destination: Destination,
+        val route: Route,
+        val progress: RouteProgress?,
+        val rerouting: Boolean,
+        val stops: List<Destination> = emptyList(),
+        /** Offline / new route pending (guidance goes on from the loaded route); null = online, nothing pending. */
+        val connection: GuidanceConnection? = null,
+    ) : NavPhase
     data class Arrived(val destination: Destination) : NavPhase
     data class Failed(val destination: Destination?, val error: AppError) : NavPhase
 }
@@ -148,7 +158,7 @@ class NavigationViewModel @Inject constructor(
                     when {
                         ns != null && ns.arrived -> s.copy(phase = NavPhase.Arrived(ns.destination), muted = ns.muted)
                         ns != null -> s.copy(
-                            phase = NavPhase.Active(ns.destination, ns.route, ns.progress, ns.rerouting, ns.stops),
+                            phase = NavPhase.Active(ns.destination, ns.route, ns.progress, ns.rerouting, ns.stops, guidanceConnection(ns)),
                             muted = ns.muted,
                             here = ns.position ?: s.here,
                             headingDegrees = ns.headingDegrees ?: s.headingDegrees,

@@ -208,6 +208,17 @@ class NavigationViewModelTest {
         assertEquals(0, routes.requests.size)
     }
 
+    @Test fun offlineSessionShowsConnectionStatus() = runTest {
+        val session = Session(NavSession(Destination("Y", NavTestData.destination), NavTestData.main, offline = true, reroutePending = true))
+        val v = vm(Routes(), emptyMap(), session)
+        advanceUntilIdle()
+        val active = v.state.value.phase as com.innova.drive.ui.phone.navigation.NavPhase.Active
+        assertEquals(com.innova.drive.core.navigation.GuidanceConnection.OFFLINE_REROUTE, active.connection)
+        session.session.value = session.session.value!!.copy(offline = false, reroutePending = false)
+        advanceUntilIdle()
+        assertEquals(null, (v.state.value.phase as com.innova.drive.ui.phone.navigation.NavPhase.Active).connection)
+    }
+
     @Test fun routeBuilderEncodesNameAndAddress() {
         val r = PhoneRoutes.navTo(Destination("Örnek & Eczane", GeoPoint(41.03, 29.04), "Cad. No:1/2"))
         assertTrue(r.startsWith("home/nav?lat=41.030000&lon=29.040000"))

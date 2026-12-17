@@ -2,6 +2,8 @@ package com.innova.drive.core.navigation
 
 import android.content.Context
 import com.innova.drive.core.common.ApplicationScope
+import com.innova.drive.core.common.Backoff
+import com.innova.drive.core.model.AppError
 import com.innova.drive.core.common.TimeSource
 import com.innova.drive.core.location.LocationFix
 import com.innova.drive.core.location.LocationProvider
@@ -23,6 +25,7 @@ import dagger.hilt.components.SingletonComponent
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -51,6 +54,12 @@ import kotlinx.serialization.json.Json
  * [CameraWatch]. Tunnel mode: without a usable fix the car is carried along the route ([DeadReckoning]; the car's own
  * speed from [SafetyController.state] when known) — display and guidance only, nothing flows back into safety.
  * Fix, tick, reroute and camera results are applied one at a time ([lock]).
+ *
+ * Offline: everything guidance needs (route, turns, voice, arrival time, cameras, tunnel mode) is local, so it goes on
+ * without internet. A reroute that cannot be fetched keeps guiding on the old route ([NavSession.reroutePending]);
+ * no request is made while [NetworkState] says offline (each one would count against the TomTom budget), failed
+ * requests are retried with [Backoff] (≥ [REROUTE_RETRY_MIN_MS] apart, at most [REROUTE_MAX_ATTEMPTS] per episode) and
+ * once more right when the connection returns. Back on the old route, the pending reroute is dropped.
  */
 @Singleton
 class NavigationSessionImpl @Inject constructor(
@@ -63,6 +72,7 @@ class NavigationSessionImpl @Inject constructor(
     settings: SettingsRepository,
     private val cameras: SpeedCameraRepository,
     private val safety: SafetyController,
+    private val network: NetworkState,
 ) : NavigationSession {
     /** Routing preferences and voice default (Ayarlar › Navigasyon), always current. */
     private val prefs: StateFlow<AppSettings> = settings.settings.stateIn(scope, SharingStarted.Eagerly, AppSettings())
@@ -83,6 +93,15 @@ class NavigationSessionImpl @Inject constructor(
     private var cameraJob: Job? = null
     private var reckoner: DeadReckoning? = null
     private var cameraWatch: CameraWatch? = null
+    /** Connectivity watch while guiding (offline flag, immediate reroute retry when back online). */
+    private var netJob: Job? = null
+    /** Backoff timer of a pending reroute. */
+    private var retryJob: Job? = null
+    /** Failed reroute requests in the current pending episode. */
+    private var rerouteAttempts = 0
+    /** The pending reroute was asked for by the user (stops changed): it stays pending even on the old route. */
+    private var pendingForced = false
+    private val backoff = Backoff(baseDelayMs = REROUTE_RETRY_MIN_MS, maxDelayMs = REROUTE_RETRY_MAX_MS)
     /** Camera phrases held back for one update because a turn instruction was spoken (TTS would cut one of them). */
     private val pendingPhrases = ArrayList<String>()
 
@@ -97,13 +116,15 @@ class NavigationSessionImpl @Inject constructor(
         arrivalJob?.cancel()
         arrivalJob = null
         tickJob?.cancel()
+        clearPending()
+        netJob?.cancel()
         val muted = _session.value?.muted ?: !prefs.value.navVoiceGuidance
         val e = NavigationEngine(route, time.nowMillis())
         engine = e
         reckoner = DeadReckoning(route)
         cameraWatch = null
         pendingPhrases.clear()
-        _session.value = NavSession(destination, route, muted = muted, stops = stops)
+        _session.value = NavSession(destination, route, muted = muted, stops = stops, offline = !network.online.value)
         scope.launch { recentStore.add(destination) }
         if (!muted) route.instructions.firstOrNull()?.message?.let(voice::speak)
         loadCameras(route, carry = null)
@@ -118,6 +139,22 @@ class NavigationSessionImpl @Inject constructor(
                 delay(TICK_MS)
                 lock.withLock { onTick() }
             }
+        }
+        netJob = scope.launch {
+            network.online.collect { online -> lock.withLock { onConnectivity(online) } }
+        }
+    }
+
+    private fun onConnectivity(online: Boolean) {
+        val cur = _session.value ?: return
+        if (cur.offline == !online) return
+        _session.value = cur.copy(offline = !online)
+        // Connection back: a pending reroute is tried right away, with a fresh retry budget.
+        if (online && cur.reroutePending && !cur.arrived) {
+            retryJob?.cancel()
+            retryJob = null
+            rerouteAttempts = 0
+            requestReroute()
         }
     }
 
@@ -145,18 +182,23 @@ class NavigationSessionImpl @Inject constructor(
         val reached = stops.firstOrNull()?.takeIf { it.location.distanceTo(fix.point) <= STOP_REACHED_M }
         if (reached != null && !cur.muted) voice.speak("Durağınıza ulaştınız")
         // Cameras are measured along the route: off it they mean nothing.
-        val cams = if (u.progress.offRouteMeters <= NavigationEngine.OFF_ROUTE_MIN_M) cameraWatch?.update(u.progress.alongMeters, speed, now) else null
+        val backOnRoute = u.progress.offRouteMeters <= NavigationEngine.OFF_ROUTE_MIN_M
+        val cams = if (backOnRoute) cameraWatch?.update(u.progress.alongMeters, speed, now) else null
+        // Back on the old route before a new one came: nothing to fetch any more (a user's stop change still is).
+        if (backOnRoute && cur.reroutePending && !pendingForced) clearPending()
         _session.value = cur.copy(
             progress = u.progress, position = shown, headingDegrees = heading, speedKmh = speed,
             stops = if (reached != null) stops.drop(1) else stops,
             camera = cams?.ahead, averageSpeed = cams?.zone,
             deadReckoning = false, inTunnel = RouteGeometry.inTunnel(eng.route, u.progress.alongMeters),
+            reroutePending = _session.value?.reroutePending ?: false,
         )
         speak(cur.muted, u.announcements, cams?.phrases.orEmpty())
         when {
             u.progress.arrived -> {
                 if (!cur.muted) voice.speak("Hedefinize ulaştınız")
-                _session.update { it?.copy(arrived = true, camera = null, averageSpeed = null) }
+                clearPending()
+                _session.update { it?.copy(arrived = true, camera = null, averageSpeed = null, reroutePending = false) }
                 // Arrival stays on screen briefly, then guidance (and GPS) ends.
                 arrivalJob?.cancel()
                 arrivalJob = scope.launch {
@@ -165,7 +207,7 @@ class NavigationSessionImpl @Inject constructor(
                 }
                 engine = null
             }
-            u.rerouteNeeded -> reroute(cur.destination, fix.point, fix.bearingDegrees)
+            u.rerouteNeeded -> requestReroute()
         }
     }
 
@@ -238,59 +280,124 @@ class NavigationSessionImpl @Inject constructor(
         }
     }
 
-    private fun reroute(destination: Destination, from: GeoPoint, heading: Float?) {
+    /**
+     * A new route from the car's current position. While one is in flight, a backoff timer runs, or the retry budget
+     * of this episode is used up, further requests wait (the engine asks again every 20 s while off the route).
+     * Offline: no request at all, the reroute stays pending until the connection returns.
+     */
+    private fun requestReroute() {
         val cur = _session.value ?: return
-        if (cur.rerouting) return
+        if (cur.arrived || cur.rerouting) return
+        if (retryJob?.isActive == true) return
+        if (cur.reroutePending && rerouteAttempts >= REROUTE_MAX_ATTEMPTS) return
+        if (!network.online.value) {
+            if (!cur.reroutePending) _session.value = cur.copy(reroutePending = true)
+            return
+        }
+        val from = cur.position ?: return
+        val destination = cur.destination
+        val heading = cur.headingDegrees
         _session.value = cur.copy(rerouting = true)
         rerouteJob?.cancel()
         rerouteJob = scope.launch {
             val stops = _session.value?.stops.orEmpty()
             val req = RouteRequest(from, destination.location, heading, alternatives = 0, waypoints = stops.map { it.location }).withPreferences(prefs.value)
-            val r = navigation.calculate(req)
+            val r = try {
+                navigation.calculate(req)
+            } catch (c: CancellationException) {
+                throw c
+            } catch (e: Exception) {
+                // Repositories should not throw; a transport failure that slips through is treated as no network.
+                DataResult.Error(if (e is java.io.IOException) AppError.NoNetwork else AppError.Unknown(e.message))
+            }
             lock.withLock {
                 // The session may have ended (stop / arrival) while the request ran: nothing to apply then.
                 if (_session.value?.destination != destination) return@withLock
-                when (r) {
-                    is DataResult.Success -> {
-                        val route = r.data.routes.firstOrNull()
-                        if (route == null) {
-                            _session.update { it?.copy(rerouting = false) }
-                            return@withLock
-                        }
-                        val along = _session.value?.progress?.alongMeters ?: 0.0
-                        val carry = cameraWatch?.carry(along)
-                        engine = NavigationEngine(route, time.nowMillis())
-                        reckoner = DeadReckoning(route)
-                        cameraWatch = null
-                        _session.update { it?.copy(route = route, rerouting = false, progress = null, camera = null, averageSpeed = null, deadReckoning = false, inTunnel = false) }
-                        loadCameras(route, carry)
-                        if (_session.value?.muted == false) voice.speak("Rota yeniden hesaplandı")
+                val route = (r as? DataResult.Success)?.data?.routes?.firstOrNull()
+                if (route != null) {
+                    clearPending()
+                    val along = _session.value?.progress?.alongMeters ?: 0.0
+                    val carry = cameraWatch?.carry(along)
+                    engine = NavigationEngine(route, time.nowMillis())
+                    reckoner = DeadReckoning(route)
+                    cameraWatch = null
+                    _session.update {
+                        it?.copy(
+                            route = route, rerouting = false, reroutePending = false, progress = null, camera = null,
+                            averageSpeed = null, deadReckoning = false, inTunnel = false,
+                        )
                     }
-                    is DataResult.Error -> _session.update { it?.copy(rerouting = false) }
+                    loadCameras(route, carry)
+                    if (_session.value?.muted == false) voice.speak("Rota yeniden hesaplandı")
+                    return@withLock
+                }
+                val error = (r as? DataResult.Error)?.error
+                if (error != null && retryable(error)) {
+                    // Keep guiding on the old route; try again later (or when the connection returns).
+                    rerouteAttempts++
+                    _session.update { it?.copy(rerouting = false, reroutePending = true) }
+                    scheduleRetry()
+                } else {
+                    // No route / no key / budget used up: retrying soon changes nothing (the engine asks again later).
+                    clearPending()
+                    _session.update { it?.copy(rerouting = false, reroutePending = false) }
                 }
             }
         }
     }
 
+    private fun scheduleRetry() {
+        retryJob?.cancel()
+        retryJob = null
+        if (rerouteAttempts >= REROUTE_MAX_ATTEMPTS) return
+        val wait = backoff.delayFor(rerouteAttempts - 1).coerceAtLeast(REROUTE_RETRY_MIN_MS)
+        retryJob = scope.launch {
+            delay(wait)
+            lock.withLock {
+                retryJob = null
+                if (_session.value?.reroutePending == true) requestReroute()
+            }
+        }
+    }
+
+    /** Ends a pending reroute episode (new route applied, back on the old route, arrival, new session, stop). */
+    private fun clearPending() {
+        retryJob?.cancel()
+        retryJob = null
+        rerouteAttempts = 0
+        pendingForced = false
+        if (_session.value?.reroutePending == true) _session.update { it?.copy(reroutePending = false) }
+    }
+
+    /** Errors that can go away by themselves (connection, timeout, server trouble). */
+    private fun retryable(error: AppError): Boolean = when (error) {
+        AppError.NoNetwork, AppError.Timeout, is AppError.Unknown -> true
+        is AppError.Http -> error.code >= 500 || error.code == 408
+        else -> false
+    }
+
     override fun addStop(stop: Destination) {
         val cur = _session.value ?: return
         _session.value = cur.copy(stops = cur.stops + stop)
-        val from = cur.position ?: return
-        forceReroute(cur.destination, from, cur.headingDegrees)
+        forceReroute()
     }
 
     override fun removeStop(index: Int) {
         val cur = _session.value ?: return
         if (index !in cur.stops.indices) return
         _session.value = cur.copy(stops = cur.stops.filterIndexed { i, _ -> i != index })
-        val from = cur.position ?: return
-        forceReroute(cur.destination, from, cur.headingDegrees)
+        forceReroute()
     }
 
     /** New route through the current stops now (user changed them), even while a reroute is pending. */
-    private fun forceReroute(destination: Destination, from: GeoPoint, heading: Float?) {
+    private fun forceReroute() {
+        if (_session.value?.position == null) return
+        rerouteJob?.cancel()
+        rerouteJob = null
+        clearPending()
+        pendingForced = true
         _session.update { it?.copy(rerouting = false) }
-        reroute(destination, from, heading)
+        requestReroute()
     }
 
     override fun stop() {
@@ -304,6 +411,9 @@ class NavigationSessionImpl @Inject constructor(
         tickJob = null
         cameraJob?.cancel()
         cameraJob = null
+        netJob?.cancel()
+        netJob = null
+        clearPending()
         engine = null
         reckoner = null
         cameraWatch = null
@@ -325,6 +435,11 @@ class NavigationSessionImpl @Inject constructor(
         const val TICK_MS = 1_000L
         /** A car speed sample older than this is not used for dead reckoning. */
         const val CAR_SPEED_MAX_AGE_MS = 5_000L
+        /** Reroute retries: never closer than this, backoff doubles up to [REROUTE_RETRY_MAX_MS]. */
+        const val REROUTE_RETRY_MIN_MS = 10_000L
+        const val REROUTE_RETRY_MAX_MS = 300_000L
+        /** Failed reroute requests per episode before waiting for the connection to come back. */
+        const val REROUTE_MAX_ATTEMPTS = 8
     }
 }
 
@@ -365,4 +480,5 @@ class RecentDestinations @Inject constructor(@ApplicationContext context: Contex
 abstract class NavigationSessionModule {
     @Binds @Singleton abstract fun session(impl: NavigationSessionImpl): NavigationSession
     @Binds abstract fun voice(impl: AndroidVoiceGuide): VoiceGuide
+    @Binds abstract fun network(impl: ConnectivityNetworkState): NetworkState
 }

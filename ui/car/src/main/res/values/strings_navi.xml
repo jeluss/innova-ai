@@ -30,7 +30,7 @@
     <string name="car_navi_key_invalid">TomTom anahtarı geçersiz</string>
     <string name="car_navi_no_route">Rota bulunamadı</string>
     <string name="car_navi_quota">Bu ayki ücretsiz TomTom kullanımı doldu</string>
-    <string name="car_navi_network">Bağlantı yok</string>
+    <string name="car_navi_network">İnternet yok</string>
     <string name="car_navi_location">Konum alınamadı</string>
     <string name="car_navi_failed">Rota alınamadı</string>
     <string name="car_navi_add_stop">Durak ekle</string>

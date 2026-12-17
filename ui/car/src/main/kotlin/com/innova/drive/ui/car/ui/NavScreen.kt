@@ -69,6 +69,8 @@ import com.innova.drive.core.navigation.SpeedReadout
 import com.innova.drive.core.navigation.AverageSpeedChip
 import com.innova.drive.core.navigation.CameraBadge
 import com.innova.drive.core.navigation.DeadReckoningPill
+import com.innova.drive.core.navigation.ConnectionPill
+import com.innova.drive.core.navigation.guidanceConnection
 import com.innova.drive.core.navigation.SignpostRow
 import com.innova.drive.core.navigation.ManeuverGlyph
 import com.innova.drive.ui.car.R
@@ -245,11 +247,38 @@ private fun PickDestination(state: NavScreenState, holders: CarStateHolders, pla
                     VoiceSearchButton(state)
                 }
                 Spacer(Modifier.height(InnovaTheme.spacing.s))
+                val defaultItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+                    favorites.firstOrNull { it.kind == FavoriteKind.HOME }?.let { f ->
+                        item(key = "home") {
+                            ListRow(homeName, subtitle = f.address, leading = { Icon(InnovaIcons.Home, null, tint = InnovaTheme.colors.textSecondary) }, onClick = { state.planTo(Destination(homeName, f.location, f.address)) }, modifier = Modifier.testTag("navi_home"))
+                        }
+                    }
+                    favorites.firstOrNull { it.kind == FavoriteKind.WORK }?.let { f ->
+                        item(key = "work") {
+                            ListRow(workName, subtitle = f.address, leading = { Icon(InnovaIcons.Work, null, tint = InnovaTheme.colors.textSecondary) }, onClick = { state.planTo(Destination(workName, f.location, f.address)) }, modifier = Modifier.testTag("navi_work"))
+                        }
+                    }
+                    if (saved.isNotEmpty()) item(key = "saved_label") { GroupLabel(stringResource(R.string.car_navi_saved)) }
+                    items(saved, key = { "saved" + it.id }) { p ->
+                        ListRow(p.name, subtitle = p.address, leading = { Icon(InnovaIcons.Bookmarked, null, tint = InnovaTheme.colors.textSecondary) }, onClick = { state.planTo(Destination(p.name, p.location, p.address)) }, modifier = Modifier.testTag("navi_saved_${p.id}"))
+                    }
+                    // One row per place: the same spot twice would also crash the list (duplicate keys).
+                    val recentRows = recents.distinctBy { it.location }
+                    if (recentRows.isNotEmpty()) item(key = "recents_label") { GroupLabel(stringResource(R.string.car_navi_recents)) }
+                    items(recentRows, key = { "rec" + it.location.latitude + "," + it.location.longitude }) { d ->
+                        ListRow(d.name, subtitle = d.address, leading = { Icon(InnovaIcons.History, null, tint = InnovaTheme.colors.textSecondary) }, onClick = { state.planTo(d) })
+                    }
+                    if (favorites.isEmpty() && recents.isEmpty() && saved.isEmpty()) item(key = "empty") { BlockLine(stringResource(R.string.car_navi_empty)) }
+                }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("navi_pick_list"), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     val results = search.results
                     when {
                         search.loading -> item(key = "searching") { BlockLine(stringResource(R.string.car_navi_searching)) }
-                        search.error != null -> item(key = "search_error") { BlockLine(stringResource(searchErrorText(search.error!!))) }
+                        search.error != null -> {
+                            item(key = "search_error") { BlockLine(stringResource(searchErrorText(search.error!!))) }
+                            // Offline: home, work, saved and recent places still work (routes need the connection back).
+                            if (search.error == AppError.NoNetwork || search.error == AppError.Timeout) defaultItems()
+                        }
                         results != null && results.isEmpty() -> item(key = "no_results") { BlockLine(stringResource(R.string.car_navi_no_results)) }
                         results != null -> items(results, key = { "r" + it.id }) { r ->
                             ListRow(
@@ -261,29 +290,7 @@ private fun PickDestination(state: NavScreenState, holders: CarStateHolders, pla
                                 modifier = Modifier.testTag("navi_result_${r.id}"),
                             )
                         }
-                        else -> {
-                            favorites.firstOrNull { it.kind == FavoriteKind.HOME }?.let { f ->
-                                item(key = "home") {
-                                    ListRow(homeName, subtitle = f.address, leading = { Icon(InnovaIcons.Home, null, tint = InnovaTheme.colors.textSecondary) }, onClick = { state.planTo(Destination(homeName, f.location, f.address)) }, modifier = Modifier.testTag("navi_home"))
-                                }
-                            }
-                            favorites.firstOrNull { it.kind == FavoriteKind.WORK }?.let { f ->
-                                item(key = "work") {
-                                    ListRow(workName, subtitle = f.address, leading = { Icon(InnovaIcons.Work, null, tint = InnovaTheme.colors.textSecondary) }, onClick = { state.planTo(Destination(workName, f.location, f.address)) }, modifier = Modifier.testTag("navi_work"))
-                                }
-                            }
-                            if (saved.isNotEmpty()) item(key = "saved_label") { GroupLabel(stringResource(R.string.car_navi_saved)) }
-                            items(saved, key = { "saved" + it.id }) { p ->
-                                ListRow(p.name, subtitle = p.address, leading = { Icon(InnovaIcons.Bookmarked, null, tint = InnovaTheme.colors.textSecondary) }, onClick = { state.planTo(Destination(p.name, p.location, p.address)) }, modifier = Modifier.testTag("navi_saved_${p.id}"))
-                            }
-                            // One row per place: the same spot twice would also crash the list (duplicate keys).
-                            val recentRows = recents.distinctBy { it.location }
-                            if (recentRows.isNotEmpty()) item(key = "recents_label") { GroupLabel(stringResource(R.string.car_navi_recents)) }
-                            items(recentRows, key = { "rec" + it.location.latitude + "," + it.location.longitude }) { d ->
-                                ListRow(d.name, subtitle = d.address, leading = { Icon(InnovaIcons.History, null, tint = InnovaTheme.colors.textSecondary) }, onClick = { state.planTo(d) })
-                            }
-                            if (favorites.isEmpty() && recents.isEmpty() && saved.isEmpty()) item(key = "empty") { BlockLine(stringResource(R.string.car_navi_empty)) }
-                        }
+                        else -> defaultItems()
                     }
                 }
             }
@@ -562,12 +569,21 @@ private fun ActiveGuidance(s: NavSession, state: NavScreenState, holders: CarSta
             ),
         )
         LocalCarMap.current(model, Modifier.fillMaxSize())
-        if (s.deadReckoning && !s.arrived) {
-            // Tunnel mode: a small pill just above the bottom cards, centred in the free map area (near the car).
-            Box(
-                Modifier.fillMaxSize().padding(start = maxWidth * model.insets.left.coerceIn(0f, 0.6f), bottom = maxHeight * model.insets.bottom.coerceIn(0f, 0.6f) + 8.dp),
-                contentAlignment = Alignment.BottomCenter,
-            ) { DeadReckoningPill(s.inTunnel) }
+        val connection = guidanceConnection(s)
+        if ((s.deadReckoning && !s.arrived) || connection != null) {
+            // Tunnel mode / offline: small pills just above the bottom cards, centred in the free map area (near the car).
+            Column(
+                Modifier.fillMaxSize().padding(
+                    start = maxWidth * model.insets.left.coerceIn(0f, 0.6f) + ov.margin,
+                    end = ov.margin,
+                    bottom = maxHeight * model.insets.bottom.coerceIn(0f, 0.6f) + 8.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                connection?.let { ConnectionPill(it) }
+                if (s.deadReckoning && !s.arrived) DeadReckoningPill(s.inTunnel)
+            }
         }
         if (speedBeside) {
             Row(Modifier.padding(start = ov.margin, top = ov.cardTop), horizontalArrangement = Arrangement.spacedBy(ov.margin)) {

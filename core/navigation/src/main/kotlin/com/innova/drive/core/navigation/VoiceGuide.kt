@@ -95,6 +95,8 @@ class AndroidVoiceGuide @Inject constructor(@ApplicationContext private val cont
     @Volatile private var ready = false
     private val pending = ArrayDeque<String>()
     private var chosen: String? = null
+    /** Connectivity the current voice was picked for; a change re-picks it (a network voice stalls without internet). */
+    private var pickedOnline: Boolean? = null
     private var utterances = 0L
     @Volatile private var latest: String? = null
     private val _selected = MutableStateFlow<String?>(null)
@@ -144,7 +146,10 @@ class AndroidVoiceGuide @Inject constructor(@ApplicationContext private val cont
     private fun applyVoice() {
         val engine = tts ?: return
         val all = voices()
-        val pick = chosen?.let { n -> all.firstOrNull { it.name == n } } ?: VoiceRanking.best(all, online())
+        val online = online()
+        pickedOnline = online
+        // A chosen network voice is used only while online; offline the best on-device voice speaks instead.
+        val pick = chosen?.let { n -> all.firstOrNull { it.name == n && (online || !it.requiresNetwork) } } ?: VoiceRanking.best(all, online)
         val voice = pick?.let { p -> runCatching { engine.voices?.firstOrNull { it.name == p.name } }.getOrNull() }
         if (voice != null && runCatching { engine.setVoice(voice) }.getOrDefault(TextToSpeech.ERROR) == TextToSpeech.SUCCESS) {
             _selected.value = voice.name
@@ -181,6 +186,7 @@ class AndroidVoiceGuide @Inject constructor(@ApplicationContext private val cont
     }.getOrDefault(false)
 
     private fun say(text: String) {
+        runCatching { if (pickedOnline != null && pickedOnline != online()) applyVoice() }
         runCatching {
             val id = "$UTTERANCE-${++utterances}"
             latest = id

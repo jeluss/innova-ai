@@ -130,10 +130,15 @@ class NavigationSessionImplTest {
         settings: FakeSettings = FakeSettings(com.innova.drive.core.model.AppSettings(navSpeedCameras = true)),
         cameras: FakeCameras = FakeCameras(),
         safety: FakeSafety = FakeSafety(),
+        network: FakeNetwork = FakeNetwork(),
     ) = NavigationSessionImpl(
         location, routes, voice, TimeSource { testScheduler.currentTime }, backgroundScope,
-        RecentDestinations(ApplicationProvider.getApplicationContext()), settings, cameras, safety,
+        RecentDestinations(ApplicationProvider.getApplicationContext()), settings, cameras, safety, network,
     )
+
+    private class FakeNetwork(online: Boolean = true) : NetworkState {
+        override val online = MutableStateFlow(online)
+    }
 
     @Test fun startTracksPositionAndSpeaksFirstInstruction_stopEndsGps() = runTest {
         val loc = FakeLocation()
@@ -498,5 +503,225 @@ class NavigationSessionImplTest {
         assertFalse(v.deadReckoning)
         assertTrue(v.progress!!.alongMeters - from <= DeadReckoning.CAP_METERS)
         assertFalse(v.arrived)
+    }
+
+    // ---------------- Offline guidance / reroute
+
+    /** TEST-ONLY routing: fails (thrown IOException or [error]) while [failing]; then answers a route with id 9. */
+    private inner class FlakyRoutes(var failing: Boolean = true, val throwIo: Boolean = true, val error: AppError = AppError.NoNetwork) : NavigationRepository {
+        val requests = mutableListOf<RouteRequest>()
+        override suspend fun calculate(request: RouteRequest): DataResult<RoutePlan> {
+            requests += request
+            if (failing) {
+                if (throwIo) throw java.io.IOException("offline")
+                return DataResult.Error(error)
+            }
+            return DataResult.Success(RoutePlan(request, listOf(route.copy(id = 9)), Instant.EPOCH), DataProvenance("t", Instant.EPOCH))
+        }
+        override suspend fun quota(): List<QuotaStatus> = emptyList()
+    }
+
+    private val offRoute = GeoPoint(41.003, 29.01)
+
+    private fun TestScope.goOffRoute(loc: FakeLocation) {
+        advanceTimeBy(NavigationEngine.REROUTE_MIN_INTERVAL_MS + 1)
+        repeat(NavigationEngine.OFF_ROUTE_SAMPLES) { loc.send(offRoute) }
+        runCurrent()
+    }
+
+    @Test fun failedReroute_keepsGuidingOnOldRoute_withPendingFlag() = runTest {
+        val loc = FakeLocation()
+        val voice = FakeVoice()
+        val routes = FlakyRoutes()
+        val s = session(loc, voice, routes)
+        s.start(dest, route)
+        runCurrent()
+        goOffRoute(loc)
+        assertEquals(1, routes.requests.size)
+        val v = s.session.value!!
+        assertEquals(0, v.route.id)
+        assertTrue(v.reroutePending)
+        assertFalse(v.rerouting)
+        assertEquals(GuidanceConnection.REROUTE_PENDING, guidanceConnection(v))
+        // Back on the old route: progress, arrival time and turns go on from the loaded route; nothing pending.
+        loc.send(pts[5])
+        runCurrent()
+        val back = s.session.value!!
+        assertEquals(cum[5], back.progress!!.alongMeters, 1.0)
+        assertTrue(back.progress!!.arrival.toEpochMilli() > testScheduler.currentTime)
+        assertFalse(back.reroutePending)
+        // No retry after that.
+        advanceTimeBy(30 * 60_000L)
+        runCurrent()
+        assertEquals(1, routes.requests.size)
+    }
+
+    @Test fun failedReroute_retriesWithBackoff_underVirtualTime_thenApplies() = runTest {
+        val loc = FakeLocation()
+        val routes = FlakyRoutes(throwIo = false, error = AppError.Timeout)
+        val s = session(loc, FakeVoice(), routes)
+        s.start(dest, route)
+        runCurrent()
+        goOffRoute(loc)
+        assertEquals(1, routes.requests.size)
+        // First retry not before the minimum interval.
+        advanceTimeBy(NavigationSessionImpl.REROUTE_RETRY_MIN_MS - 1)
+        runCurrent()
+        assertEquals(1, routes.requests.size)
+        advanceTimeBy(2)
+        runCurrent()
+        assertEquals(2, routes.requests.size)
+        // Second retry: backoff doubles (10–20 s), never sooner than the minimum.
+        advanceTimeBy(NavigationSessionImpl.REROUTE_RETRY_MIN_MS - 1)
+        runCurrent()
+        assertEquals(2, routes.requests.size)
+        advanceTimeBy(NavigationSessionImpl.REROUTE_RETRY_MIN_MS + 2)
+        runCurrent()
+        assertEquals(3, routes.requests.size)
+        // Server fine again: the next retry applies the new route and clears the status.
+        routes.failing = false
+        advanceTimeBy(NavigationSessionImpl.REROUTE_RETRY_MAX_MS)
+        runCurrent()
+        assertEquals(4, routes.requests.size)
+        val v = s.session.value!!
+        assertEquals(9, v.route.id)
+        assertFalse(v.reroutePending)
+        assertFalse(v.rerouting)
+    }
+
+    @Test fun offline_noRequestAtAll_thenImmediateRerouteWhenConnectionReturns() = runTest {
+        val loc = FakeLocation()
+        val routes = FlakyRoutes(failing = false)
+        val net = FakeNetwork(online = false)
+        val s = session(loc, FakeVoice(), routes, network = net)
+        s.start(dest, route)
+        runCurrent()
+        assertTrue(s.session.value!!.offline)
+        goOffRoute(loc)
+        // Keep driving off the route for 10 minutes: offline, so not a single (quota-counted) request.
+        repeat(120) {
+            advanceTimeBy(5_000)
+            loc.send(offRoute)
+            runCurrent()
+        }
+        assertEquals(0, routes.requests.size)
+        val v = s.session.value!!
+        assertTrue(v.reroutePending)
+        assertEquals(GuidanceConnection.OFFLINE_REROUTE, guidanceConnection(v))
+        assertEquals(0, v.route.id)
+        // Connection back: one request right away.
+        net.online.value = true
+        runCurrent()
+        assertEquals(1, routes.requests.size)
+        val after = s.session.value!!
+        assertEquals(9, after.route.id)
+        assertFalse(after.offline)
+        assertFalse(after.reroutePending)
+        assertEquals(null, guidanceConnection(after))
+    }
+
+    @Test fun failingWhileOnline_isCapped_noRerouteLoop_thenConnectionReturnRetriesOnce() = runTest {
+        val loc = FakeLocation()
+        val routes = FlakyRoutes()
+        val net = FakeNetwork(online = true)
+        val s = session(loc, FakeVoice(), routes, network = net)
+        s.start(dest, route)
+        runCurrent()
+        goOffRoute(loc)
+        // Two hours off the route with fixes every 5 s: engine asks again and again, the session stays capped.
+        repeat(1_440) {
+            advanceTimeBy(5_000)
+            loc.send(offRoute)
+            runCurrent()
+        }
+        assertEquals(NavigationSessionImpl.REROUTE_MAX_ATTEMPTS, routes.requests.size)
+        assertTrue(s.session.value!!.reroutePending)
+        assertEquals(0, s.session.value!!.route.id)
+        // Lost and regained connection: a fresh attempt at once.
+        net.online.value = false
+        runCurrent()
+        assertTrue(s.session.value!!.offline)
+        net.online.value = true
+        runCurrent()
+        assertEquals(NavigationSessionImpl.REROUTE_MAX_ATTEMPTS + 1, routes.requests.size)
+    }
+
+    @Test fun connectionRegainedCancelsBackoffTimer_andRetriesNow() = runTest {
+        val loc = FakeLocation()
+        val routes = FlakyRoutes()
+        val net = FakeNetwork(online = true)
+        val s = session(loc, FakeVoice(), routes, network = net)
+        s.start(dest, route)
+        runCurrent()
+        goOffRoute(loc)
+        assertEquals(1, routes.requests.size)
+        net.online.value = false
+        runCurrent()
+        // The backoff timer fires while offline: no request.
+        advanceTimeBy(NavigationSessionImpl.REROUTE_RETRY_MAX_MS)
+        runCurrent()
+        assertEquals(1, routes.requests.size)
+        routes.failing = false
+        net.online.value = true
+        runCurrent()
+        assertEquals(2, routes.requests.size)
+        assertEquals(9, s.session.value!!.route.id)
+        // No timer left behind.
+        advanceTimeBy(NavigationSessionImpl.REROUTE_RETRY_MAX_MS * 4)
+        runCurrent()
+        assertEquals(2, routes.requests.size)
+    }
+
+    @Test fun nonRetryableError_noBackoffRetries() = runTest {
+        val loc = FakeLocation()
+        val routes = FlakyRoutes(throwIo = false, error = AppError.RateLimited(null))
+        val s = session(loc, FakeVoice(), routes)
+        s.start(dest, route)
+        runCurrent()
+        goOffRoute(loc)
+        assertEquals(1, routes.requests.size)
+        assertFalse(s.session.value!!.reroutePending)
+        assertFalse(s.session.value!!.rerouting)
+        advanceTimeBy(NavigationSessionImpl.REROUTE_RETRY_MAX_MS)
+        runCurrent()
+        assertEquals(1, routes.requests.size)
+    }
+
+    @Test fun stopWhilePending_cancelsRetries() = runTest {
+        val loc = FakeLocation()
+        val routes = FlakyRoutes()
+        val s = session(loc, FakeVoice(), routes)
+        s.start(dest, route)
+        runCurrent()
+        goOffRoute(loc)
+        s.stop()
+        advanceTimeBy(NavigationSessionImpl.REROUTE_RETRY_MAX_MS * 4)
+        runCurrent()
+        assertEquals(1, routes.requests.size)
+        assertNull(s.session.value)
+    }
+
+    @Test fun addStopOffline_staysPendingOnRoute_andIsFetchedWhenOnline() = runTest {
+        val loc = FakeLocation()
+        val routes = FlakyRoutes(failing = false)
+        val net = FakeNetwork(online = false)
+        val s = session(loc, FakeVoice(), routes, network = net)
+        s.start(dest, route)
+        runCurrent()
+        loc.send(pts[2])
+        runCurrent()
+        s.addStop(Destination("Durak", pts[6]))
+        runCurrent()
+        assertTrue(s.session.value!!.reroutePending)
+        // Driving on the old route does not drop a stop change.
+        loc.send(pts[3])
+        runCurrent()
+        assertTrue(s.session.value!!.reroutePending)
+        assertEquals(0, routes.requests.size)
+        net.online.value = true
+        runCurrent()
+        assertEquals(1, routes.requests.size)
+        assertEquals(listOf(pts[6]), routes.requests.single().waypoints)
+        assertFalse(s.session.value!!.reroutePending)
     }
 }

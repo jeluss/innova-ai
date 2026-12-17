@@ -46,7 +46,7 @@
     <string name="phone_nav_err_key_invalid">TomTom anahtarı geçersiz</string>
     <string name="phone_nav_err_no_route">Rota bulunamadı</string>
     <string name="phone_nav_err_quota">Bu ayki ücretsiz TomTom kullanımı doldu</string>
-    <string name="phone_nav_err_network">Bağlantı yok</string>
+    <string name="phone_nav_err_network">İnternet yok</string>
     <string name="phone_nav_err_location">Konum alınamadı</string>
     <string name="phone_nav_err_generic">Rota alınamadı</string>
     <string name="phone_nav_speed_limit_cd">Hız sınırı %1$d</string>

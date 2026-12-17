@@ -46,6 +46,28 @@ class MapLookTest {
         assertFalse(hiddenWhileGuiding("Places - City", "places"))
     }
 
+    @Test fun offlineHidesOnlyLiveTrafficLayers() {
+        assertTrue(isLiveTrafficLayer("Traffic flow", null))
+        assertTrue(isLiveTrafficLayer("TrafficIncidents - Jam delay marker", "Traffic incident points"))
+        assertTrue(isLiveTrafficLayer("TrafficIncidents - Closed road", "Traffic incident lines"))
+        assertFalse(isLiveTrafficLayer("TransitLabels - Road", "roads"))
+        assertFalse(isLiveTrafficLayer("POI - Traffic signals", "poi"))
+        assertFalse(isLiveTrafficLayer("Buildings - Fill", "buildings"))
+    }
+
+    @Test fun fallbackStyleIsCanvasOnlyAndOffline() {
+        val json = fallbackStyleJson(0xFF0A0C10.toInt())
+        assertTrue(json.contains("\"background-color\":\"#0A0C10\""))
+        assertTrue(json.contains("\"sources\":{}"))
+        assertFalse(json.contains("http"))
+        val parsed = kotlinx.serialization.json.Json.parseToJsonElement(json)
+        assertEquals(8, (parsed as kotlinx.serialization.json.JsonObject)["version"].toString().toInt())
+    }
+
+    @Test fun ambientCacheIsSized() {
+        assertTrue(InnovaMapSetup.AMBIENT_CACHE_BYTES in 100L * 1024 * 1024..200L * 1024 * 1024)
+    }
+
     @Test fun buildingShadowKeepsItsOwnColour() {
         assertTrue(isBuildingShadow("Buildings - Shadow"))
         assertTrue(isBuildingShadow("Buildings - Underground"))
