@@ -224,4 +224,46 @@ class NavigationTest {
         show(NavUiState(keyConfigured = true, phase = NavPhase.Failed(dest, AppError.InvalidApiKey(ApiService.TOMTOM_TRAFFIC))))
         rule.onNodeWithText("TomTom anahtarı geçersiz").assertIsDisplayed()
     }
+
+    @Test fun offlineStart_saysNoInternet_withRetry_andRecentAndSavedPlacesStillListed() {
+        var retried = 0
+        val picked = mutableListOf<Destination>()
+        val recent = Destination("Son Gidilen", GeoPoint(41.02, 29.02), "Örnek Mahallesi")
+        val saved = com.innova.drive.core.model.SavedPlace(7, "Kayıtlı Yer", GeoPoint(41.03, 29.03))
+        show(
+            NavUiState(
+                keyConfigured = true,
+                phase = NavPhase.Failed(dest, AppError.NoNetwork),
+                // The failed destination itself is not repeated in the list.
+                recents = listOf(dest, recent),
+                saved = listOf(saved),
+            ),
+            NavActions(onRetry = { retried++ }, onPick = { picked += it }),
+        )
+        rule.onNodeWithText("İnternet yok").assertIsDisplayed()
+        rule.onNodeWithTag("nav_retry").performClick()
+        assertEquals(1, retried)
+        rule.onNodeWithText("Kayıtlı Yer").assertIsDisplayed()
+        rule.onNodeWithText("Son Gidilen").performClick()
+        assertEquals(listOf(recent), picked)
+        rule.onNodeWithTag("nav_offline_pick_2").assertDoesNotExist()
+    }
+
+    @Test fun activeOffline_showsConnectionPill_andKeepsGuidance() {
+        val p = NavigationEngine.progress(route, GeoPoint(41.0051, 29.0041), 0, TestData.now.toEpochMilli())
+        show(
+            NavUiState(
+                here = NavTestData.origin, keyConfigured = true,
+                phase = NavPhase.Active(dest, route, p, false, connection = com.innova.drive.core.navigation.GuidanceConnection.OFFLINE_REROUTE),
+            ),
+        )
+        rule.onNodeWithText("Çevrimdışı · yeni rota bekleniyor").assertIsDisplayed()
+        rule.onNodeWithTag("nav_maneuver").assertIsDisplayed()
+    }
+
+    @Test fun activeOnline_noConnectionPill() {
+        val p = NavigationEngine.progress(route, GeoPoint(41.0051, 29.0041), 0, TestData.now.toEpochMilli())
+        show(NavUiState(here = NavTestData.origin, keyConfigured = true, phase = NavPhase.Active(dest, route, p, false)))
+        rule.onNodeWithTag("navi_offline", useUnmergedTree = true).assertDoesNotExist()
+    }
 }

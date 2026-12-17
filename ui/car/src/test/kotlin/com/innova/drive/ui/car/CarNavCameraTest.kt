@@ -168,6 +168,32 @@ class CarNavCameraTest {
     @Test fun tunnel_1280x720() = tunnel("1280x720")
     @Test @Config(qualifiers = "w1920dp-h720dp-land-mdpi") fun tunnel_1920x720() = tunnel("1920x720")
 
+    /** Offline with a reroute pending (and in a tunnel): status pill over the map, clear of every card and the host pill. */
+    private fun offline(name: String, tunnel: Boolean) {
+        show(
+            sessionAt(1_200.0, 40f) {
+                it.copy(offline = true, reroutePending = true, deadReckoning = tunnel, inTunnel = tunnel, speedKmh = if (tunnel) null else 40f)
+            },
+        )
+        rule.onNodeWithTag("navi_offline", useUnmergedTree = true).assertIsDisplayed()
+        // Guidance goes on: the maneuver and the arrival time from the loaded route stay on screen.
+        rule.onNodeWithTag("navi_maneuver", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag("navi_arrival", useUnmergedTree = true).assertIsDisplayed()
+        val tags = listOf("navi_maneuver", "navi_eta", "navi_media_own", "navi_offline") + (if (tunnel) listOf("navi_tunnel") else listOf("navi_speed"))
+        assertLayout("offline_${name}_${if (tunnel) "tunnel" else "road"}", tags)
+    }
+
+    @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun offline_800x480() = offline("800x480", tunnel = false)
+    @Test @Config(qualifiers = "w800dp-h480dp-land-mdpi") fun offlineInTunnel_800x480() = offline("800x480", tunnel = true)
+    @Test @Config(qualifiers = "w800dp-h314dp-land-mdpi") fun offline_800x314() = offline("800x314", tunnel = false)
+    @Test fun offline_1280x720() = offline("1280x720", tunnel = true)
+    @Test @Config(qualifiers = "w1920dp-h720dp-land-mdpi") fun offline_1920x720() = offline("1920x720", tunnel = false)
+
+    @Test fun online_noOfflinePill() {
+        show(sessionAt(500.0, 50f) { it })
+        rule.onNodeWithTag("navi_offline", useUnmergedTree = true).assertDoesNotExist()
+    }
+
     @Test fun noCameraNoZone_noBadge_noPill() {
         show(sessionAt(500.0, 50f) { it })
         rule.onNodeWithTag("navi_camera", useUnmergedTree = true).assertDoesNotExist()

@@ -71,6 +71,7 @@ import com.innova.drive.core.navigation.RouteSketch
 import com.innova.drive.core.navigation.maneuverIcon
 import com.innova.drive.core.navigation.RouteProgressBar
 import com.innova.drive.core.navigation.GuidanceColors
+import com.innova.drive.core.navigation.ConnectionPill
 import com.innova.drive.core.navigation.SpeedReadout
 import com.innova.drive.core.navigation.SignpostRow
 import com.innova.drive.core.navigation.ManeuverGlyph
@@ -204,6 +205,7 @@ fun NavigationScreen(state: NavUiState, actions: NavActions, map: @Composable (M
                         phase.progress?.speedLimitKmh?.let { SpeedSign(it) }
                         SpeedReadout(state.speedKmh, phase.progress?.speedLimitKmh)
                     }
+                    phase.connection?.let { ConnectionPill(it, Modifier.padding(top = 8.dp)) }
                 }
                 else -> TopBar(phase, actions)
             }
@@ -223,7 +225,7 @@ fun NavigationScreen(state: NavUiState, actions: NavActions, map: @Composable (M
                     is NavPhase.Preview -> PreviewPanel(phase, actions)
                     is NavPhase.Active -> ActivePanel(phase, state.muted, actions)
                     is NavPhase.Arrived -> ArrivedPanel(phase.destination, actions)
-                    is NavPhase.Failed -> FailedPanel(phase, actions)
+                    is NavPhase.Failed -> FailedPanel(phase, state, actions)
                 }
             }
         }
@@ -684,7 +686,7 @@ internal fun searchErrorRes(e: AppError): Int = when (e) {
 }
 
 @Composable
-private fun FailedPanel(f: NavPhase.Failed, actions: NavActions) {
+private fun FailedPanel(f: NavPhase.Failed, state: NavUiState, actions: NavActions) {
     when (val e = f.error) {
         is AppError.MissingApiKey -> KeyMissing(actions)
         else -> {
@@ -707,6 +709,25 @@ private fun FailedPanel(f: NavPhase.Failed, actions: NavActions) {
                 }
                 SecondaryButton(stringResource(R.string.phone_nav_back), actions.onBackToBrowse, Modifier.weight(1f).testTag("nav_error_back"))
             }
+            // No connection: the places the user drives to stay one tap away (retry from there when it is back).
+            if (e == AppError.NoNetwork || e == AppError.Timeout) OfflineQuickPicks(state, f.destination, actions)
         }
     }
 }
+
+/** Saved places and recent destinations under the "İnternet yok" state (other than the one that just failed). */
+@Composable
+private fun OfflineQuickPicks(state: NavUiState, failed: Destination?, actions: NavActions) {
+    val saved = state.saved.map { Destination(it.name, it.location, it.address) }
+    val picks = (saved + state.recents)
+        .filter { d -> failed == null || d.location.distanceTo(failed.location) >= 50.0 }
+        .distinctBy { it.location }
+        .take(OFFLINE_PICKS)
+    if (picks.isEmpty()) return
+    Spacer(Modifier.height(8.dp))
+    Column(Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState()).testTag("nav_offline_picks")) {
+        picks.forEachIndexed { i, d -> ListLine(d.name, d.address, "nav_offline_pick_$i") { actions.onPick(d) } }
+    }
+}
+
+private const val OFFLINE_PICKS = 4

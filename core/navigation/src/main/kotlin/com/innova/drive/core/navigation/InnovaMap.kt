@@ -2,6 +2,9 @@ package com.innova.drive.core.navigation
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.SystemClock
 import android.view.animation.LinearInterpolator
 import androidx.compose.foundation.Canvas
@@ -52,6 +55,7 @@ import com.innova.drive.core.model.RouteInstruction
 import kotlin.math.cos
 import okhttp3.OkHttpClient
 import org.maplibre.android.MapLibre
+import org.maplibre.android.offline.OfflineManager
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -164,6 +168,8 @@ const val TOMTOM_STYLE_URL_LIGHT = "https://api.tomtom.com/maps/orbis/assets/sty
  * [install]; MapLibre itself is initialised lazily when the first map is created.
  */
 object InnovaMapSetup {
+    /** MapLibre ambient cache size (MapLibre's default is 50 MB). */
+    const val AMBIENT_CACHE_BYTES = 150L * 1024 * 1024
     @Volatile private var http: (() -> OkHttpClient)? = null
     @Volatile private var keyRefresher: (suspend () -> Boolean)? = null
     @Volatile private var done = false
@@ -186,6 +192,17 @@ object InnovaMapSetup {
             if (done) return
             MapLibre.getInstance(context.applicationContext)
             http?.invoke()?.let { HttpRequestUtil.setOkHttpClient(it) }
+            // Ambient tile/style cache (MapLibre's own, app-private): recently viewed areas — the route driven or
+            // looked at — stay drawable when the connection drops. Nothing is downloaded ahead (no offline regions).
+            runCatching {
+                OfflineManager.getInstance(context.applicationContext).setMaximumAmbientCacheSize(
+                    AMBIENT_CACHE_BYTES,
+                    object : OfflineManager.FileSourceCallback {
+                        override fun onSuccess() = Unit
+                        override fun onError(message: String) = Unit
+                    },
+                )
+            }
             done = true
         }
     }
@@ -228,6 +245,8 @@ fun InnovaMap(
     var loadToken by remember { mutableStateOf(0) }
     var failures by remember { mutableStateOf(0) }
     var failed by remember { mutableStateOf(false) }
+    /** Bumped when the style failed for good: a local blank style keeps the route and car drawable (offline). */
+    var fallbackToken by remember { mutableStateOf(0) }
     val follower = remember { CameraFollower() }
     val mapView = remember {
         InnovaMapSetup.ensure(context)
@@ -261,7 +280,7 @@ fun InnovaMap(
             when {
                 loadedDark == false -> { loadedDark = true; loadToken += 1 }
                 failures <= AUTO_RETRIES -> loadToken += 1
-                else -> { failed = true; currentError?.invoke() }
+                else -> { failed = true; fallbackToken += 1; currentError?.invoke() }
             }
         }
         mapView.addOnDidFailLoadingMapListener(failListener)
@@ -307,10 +326,34 @@ fun InnovaMap(
         failed = false
         runCatching { loadStyle(context, m, dark) { s -> style = s; failures = 0 } }
     }
-    // Guidance: POI icons, house numbers and jam pills step back; street names stay.
-    LaunchedEffect(style, model.follow) {
+    // Style failed (offline with nothing cached, key trouble): a local canvas-only style so route, car and junction
+    // arrow still draw. The real style is tried again by "Tekrar dene" or when a connection comes back.
+    LaunchedEffect(map, fallbackToken) {
+        val m = map ?: return@LaunchedEffect
+        if (fallbackToken == 0) return@LaunchedEffect
+        style = null
+        runCatching { loadFallbackStyle(context, m) { s -> style = s } }
+    }
+    // Connection: TomTom's live traffic layers hide while offline (cached flow tiles would show old traffic as now);
+    // a style that failed for want of a connection is loaded again once it is back.
+    val online by rememberOnline(context)
+    var sawOffline by remember { mutableStateOf(false) }
+    LaunchedEffect(online) {
+        if (!online) {
+            sawOffline = true
+        } else if (sawOffline) {
+            sawOffline = false
+            if (failed) { failures = 0; loadToken += 1 }
+        }
+    }
+    LaunchedEffect(style, online, model.follow) {
         val s = style ?: return@LaunchedEffect
-        runCatching { setGuidanceDeclutter(s, model.follow) }
+        runCatching { setLiveTraffic(s, online, guiding = model.follow) }
+    }
+    // Guidance: POI icons, house numbers and jam pills step back; street names stay.
+    LaunchedEffect(style, model.follow, online) {
+        val s = style ?: return@LaunchedEffect
+        runCatching { setGuidanceDeclutter(s, model.follow, liveTraffic = online) }
     }
     LaunchedEffect(style, model.buildings3d) {
         val s = style ?: return@LaunchedEffect
@@ -406,7 +449,8 @@ fun InnovaMap(
     }) {
         val recenterBottom = if (recenterAboveInsets) maxHeight * model.insets.bottom.coerceIn(0f, 0.6f) + 4.dp else 0.dp
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize().testTag("innova_map"))
-        if (failed) {
+        // With a route on screen the fallback canvas still shows it; the full cover is only for an empty map.
+        if (failed && model.routes.isEmpty()) {
             Box(Modifier.fillMaxSize().background(MapPalette.canvas).testTag("map_failed"), contentAlignment = Alignment.Center) {
                 androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     androidx.compose.material3.Text(stringResource(R.string.nav_map_failed), color = MapPalette.label)
@@ -462,6 +506,46 @@ private const val RETRY_DELAY_MS = 2_000L
 private const val MANEUVER_ARROW_M = 800.0
 private const val ARROW_BEFORE_M = 45.0
 private const val ARROW_AFTER_M = 30.0
+
+/** Canvas-only style from memory (no network): the INNOVA overlay (route, car, junction arrow) draws on it. */
+private fun loadFallbackStyle(context: Context, m: MapLibreMap, onLoaded: (Style) -> Unit) {
+    m.setStyle(Style.Builder().fromJson(fallbackStyleJson(MapPalette.canvas.toArgb()))) { s ->
+        runCatching { addImages(context, s) }
+        runCatching { addOverlay(s) }
+        onLoaded(s)
+    }
+}
+
+/** Minimal MapLibre style: one background layer in [argb]. Pure. */
+internal fun fallbackStyleJson(argb: Int): String {
+    val hex = String.format(java.util.Locale.ROOT, "#%06X", argb and 0xFFFFFF)
+    return """{"version":8,"name":"innova-offline","sources":{},"layers":[{"id":"innova-offline-bg","type":"background","paint":{"background-color":"$hex"}}]}"""
+}
+
+/** Whether the default network is validated (internet works), updated by a ConnectivityManager callback. */
+@Composable
+private fun rememberOnline(context: Context): androidx.compose.runtime.State<Boolean> {
+    val cm = remember(context) { context.getSystemService(ConnectivityManager::class.java) }
+    val state = remember(cm) {
+        mutableStateOf(
+            runCatching { cm?.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true }
+                .getOrDefault(true),
+        )
+    }
+    DisposableEffect(cm) {
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                val v = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                main.post { state.value = v }
+            }
+            override fun onLost(network: Network) { main.post { state.value = false } }
+        }
+        val registered = cm != null && runCatching { cm.registerDefaultNetworkCallback(cb) }.isSuccess
+        onDispose { if (registered) runCatching { cm?.unregisterNetworkCallback(cb) } }
+    }
+    return state
+}
 
 private fun loadStyle(context: Context, m: MapLibreMap, dark: Boolean, onLoaded: (Style) -> Unit) {
     m.setStyle(Style.Builder().fromUri(if (dark) TOMTOM_STYLE_URL else TOMTOM_STYLE_URL_LIGHT)) { s ->
@@ -603,12 +687,43 @@ internal fun hiddenWhileGuiding(id: String, sourceLayer: String?): Boolean {
         ("trafficincidents" in l && "jam" in l && "marker" in l)
 }
 
-private fun setGuidanceDeclutter(style: Style, guiding: Boolean) {
+private fun setGuidanceDeclutter(style: Style, guiding: Boolean, liveTraffic: Boolean) {
     val vis = PropertyFactory.visibility(if (guiding) Property.NONE else Property.VISIBLE)
     for (layer in style.layers) {
         if (layer !is SymbolLayer) continue
         val sourceLayer = runCatching { layer.sourceLayer }.getOrNull()
+        // Offline the live traffic layers stay hidden ([setLiveTraffic]).
+        if (!liveTraffic && isLiveTrafficLayer(layer.id, sourceLayer)) continue
         if (hiddenWhileGuiding(layer.id, sourceLayer)) runCatching { layer.setProperties(vis) }
+    }
+}
+
+/**
+ * TomTom's live traffic layers of the Orbis style ("Traffic flow", "TrafficIncidents - …", source layer "Traffic
+ * incident points"); not base-map features such as traffic signals. Pure.
+ */
+internal fun isLiveTrafficLayer(id: String, sourceLayer: String?): Boolean {
+    val l = id.lowercase()
+    val sl = sourceLayer?.lowercase().orEmpty()
+    return ("traffic" in l || "traffic" in sl) && "signal" !in l && "signal" !in sl
+}
+
+/** Shows or hides the live traffic layers (hidden offline). The INNOVA overlay is never touched. */
+private fun setLiveTraffic(style: Style, visible: Boolean, guiding: Boolean) {
+    val vis = PropertyFactory.visibility(if (visible) Property.VISIBLE else Property.NONE)
+    for (layer in style.layers) {
+        if (layer.id.startsWith("innova-")) continue
+        val sourceLayer = when (layer) {
+            is LineLayer -> runCatching { layer.sourceLayer }.getOrNull()
+            is FillLayer -> runCatching { layer.sourceLayer }.getOrNull()
+            is SymbolLayer -> runCatching { layer.sourceLayer }.getOrNull()
+            is CircleLayer -> runCatching { layer.sourceLayer }.getOrNull()
+            else -> null
+        }
+        if (!isLiveTrafficLayer(layer.id, sourceLayer)) continue
+        // Back online: jam markers stay hidden while guiding ([setGuidanceDeclutter] owns them).
+        if (visible && guiding && hiddenWhileGuiding(layer.id, sourceLayer)) continue
+        runCatching { layer.setProperties(vis) }
     }
 }
 

@@ -141,6 +141,13 @@ data class NavSession(
     val deadReckoning: Boolean = false,
     /** The car is in a tunnel of the route ([Route.tunnels]). */
     val inTunnel: Boolean = false,
+    /** No internet connection right now. Guidance, voice and arrival time go on from the loaded route. */
+    val offline: Boolean = false,
+    /**
+     * A new route is needed (off the route, or stops changed) but could not be fetched yet; guidance stays on [route]
+     * while the session retries (backoff, and at once when the connection returns).
+     */
+    val reroutePending: Boolean = false,
 )
 
 /** A camera of [SpeedCameraRepository.camerasAlong] ahead of the car, [distanceMeters] along the route. */
