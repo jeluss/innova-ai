@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 // ---------------- Radio ----------------
@@ -297,6 +298,11 @@ class YouTubeScreenState(
     fun setQuery(q: String) {
         _query.value = q
     }
+
+    /** Car keyboard: atomic on the stored query, so two taps before a redraw never overwrite each other. */
+    fun appendQuery(text: String) = _query.update { it + text }
+
+    fun deleteLast() = _query.update { it.dropLast(1) }
 
     /** In-app search needs the optional API key; without it the car UI shows the keyless hint instead. */
     fun search(q: String = _query.value) {

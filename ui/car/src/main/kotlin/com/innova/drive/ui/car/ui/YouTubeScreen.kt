@@ -103,8 +103,8 @@ internal fun YouTubeScreen(state: YouTubeScreenState, safety: SafetyController, 
             val r = results
             if (typing && searchAllowed && hasKey == true) {
                 CarKeyboard(
-                    onText = { state.setQuery(query + it) },
-                    onBackspace = { state.setQuery(query.dropLast(1)) },
+                    onText = { state.appendQuery(it) },
+                    onBackspace = { state.deleteLast() },
                     onSubmit = {
                         typing = false
                         state.search()

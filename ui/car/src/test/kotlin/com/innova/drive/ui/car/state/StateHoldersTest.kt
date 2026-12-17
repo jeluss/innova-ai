@@ -312,6 +312,20 @@ class StateHoldersTest {
     }
 
     @Test
+    fun youtube_keyboardAppendsAtomically_noLostTaps() = runTest {
+        val state = YouTubeScreenState(backgroundScope, FakeYouTubeRepository(hasKey = true))
+        // Two taps before any recomposition: both letters must land.
+        state.appendQuery("ş")
+        state.appendQuery("e")
+        assertEquals("şe", state.query.value)
+        state.deleteLast()
+        assertEquals("ş", state.query.value)
+        state.deleteLast()
+        state.deleteLast()
+        assertEquals("", state.query.value)
+    }
+
+    @Test
     fun youtube_withoutSubscriptions_hasNoFeed() = runTest {
         val repo = FakeYouTubeRepository(hasKey = true)
         val state = YouTubeScreenState(backgroundScope, repo)
