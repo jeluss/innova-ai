@@ -343,3 +343,4 @@ Only `:ui:phone` changed (no core:design / ui:car edits).
 - 🟡 Nav: ETA/km from TomTom-scaled route metrics (traffic-weighted time, arrival hysteresis), junction diagram + "Sonra" row, traffic bar "+n dk", green/blue signposts, own Turkish voice phrases, Google TTS best tr voice + ducking (TTS_SERVICE query in manifest).
 - 🟡 Speed cameras (OSM via Overpass, tile cache 7 d): badge + "500 metre sonra hız kamerası" + average-speed corridor; **opt-in** Ayarlar › Navigasyon › Hız kamerası uyarıları, off by default (KTY md. 101).
 - 🟡 Tunnel mode: dead reckoning along the route (no fix >2 s / accuracy >50 m, cap 3 km / 3 min), no reroute while estimating, smooth recovery; "Tünel" pill.
+- 🟡 (2026-12-17) Phone Ayarlar redesign: 7 groups of value/switch/chevron rows, no footers or explainer subtitles (`SettingsGroup` has no `footer`), new Sürüş yardımı + Yakıt sub-screens, API anahtarları list + per-key sheet, Veri kaynakları plain list. `:ui:phone` 265/265.
